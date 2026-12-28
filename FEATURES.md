@@ -103,6 +103,39 @@ The numbers are those of the request from 28 December 2026.
 - [x] 14.7 D compiler: LDC or DMD, and the version
 - [x] 14.8 What describes one video is in the project, not in Settings
 
-## Later
-- Codex as a third assistant
-- Upload to YouTube as a private video
+# Feedback after the first use
+
+The numbers go on from the list above.
+
+## 15. Recording and playback
+- [ ] 15.1 Recording works in Firefox and Chromium, and is on disk while you speak
+- [ ] 15.2 Every take is kept, also an unfinished sentence, also when the script changed meanwhile
+- [ ] 15.3 The sound wave is visible while recording and afterwards
+- [ ] 15.4 Play from any position, on Record and on Tracks
+
+## 16. Tracks
+- [ ] 16.1 Add, name, reorder, hide, mute, lock and delete tracks
+- [ ] 16.2 Delete, copy, split and move items: right-click menu, "..." button, keys
+- [ ] 16.3 More elements: text, lower third, callout, shapes, arrow, highlight, blur, background, captions
+- [ ] 16.4 No voice on the track where nothing was recorded
+- [ ] 16.5 Move and resize in the preview
+
+## 17. Saving
+- [ ] 17.1 Autosave that can be seen, a Save button, versions to go back to
+- [ ] 17.2 Keep, Discard or Stay when leaving with changes
+
+## 18. AI panel
+- [ ] 18.1 The button is called AI; tabs only for assistants that are set up
+- [ ] 18.2 A real chat
+
+## 19. Schedule
+- [ ] 19.1 Flexible repeat rules with a cron line, next dates, an end
+- [ ] 19.2 "Made from" shows every choice
+
+## 20. Projects
+- [ ] 20.1 Grid or list
+- [ ] 20.2 Folders to open, a New folder button, moving several at once
+
+## 21. All of it
+- [ ] 21.1 The AI can do everything above by command and MCP
+- [ ] 21.2 Every page looked at again as a new user

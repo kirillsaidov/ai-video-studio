@@ -194,5 +194,4 @@ The pictures of a video are code. The studio shows them in a closed frame that c
 
 ## Roadmap
 
-- Codex as a third assistant
-- Upload to YouTube as a private video
+Long-term plans are in [ROADMAP.md](ROADMAP.md).
