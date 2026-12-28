@@ -37,7 +37,7 @@ The same `edit` works there for everything placed over the clips; the scenes the
 - `lower` names a person or place, `callout` and `shape` arrow point at something, `highlight` darkens the rest, `blur` hides passwords and faces,
   `captions` writes what is said into the picture. One at a time is usually enough.
 - Fade in and out (`enter`, `leave`) quietly and the same way in the whole video.
-- After placing something, look at it: `frames <video> <second>`. It must not cover what the scene shows.
+- After placing something, look at it: `frames <video> <second>` for footage, `stills <video> <scene>:<second>` for a script. It must not cover what the scene shows.
 - Before a large change, `do versions.save '{"project":"...","name":"before the new ending"}'`; `versions.list` and `versions.restore` go back.
 
 ## 4. Check

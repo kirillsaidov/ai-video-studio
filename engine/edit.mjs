@@ -46,7 +46,7 @@ Placed over the clips. Each needs "time", or "clip" and "offset" (it then follow
   {"op":"title","text":"..","sub":".."}        pos (center, lower, top), size (0.4 to 2), chapter (a name for YouTube)
   {"op":"text","text":".."}                    free text: size (0.3 to 5), bold (true, false), outline (color)
   {"op":"lower","text":"name","sub":"role"}    a name plate at the bottom: accent, box (colors), size
-  {"op":"callout","text":".."}                 a note with a line to a point: toX, toY, box, size
+  {"op":"callout","text":".."}                 a note at x, y with a line to the point toX, toY: box, size
   {"op":"shape","shape":"rect"}                rect, circle, line or arrow: color, fill, stroke (width), radius; line and arrow go from x, y to toX, toY
   {"op":"highlight"}                           everything outside the box gets darker: shape (rect, circle), dim (0 to 1)
   {"op":"blur"}                                hides a part of the picture, such as a password: amount (4 to 80)

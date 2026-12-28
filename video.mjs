@@ -157,10 +157,10 @@ if(cmd==='voice')try{const [w,a,b]=rest,[s,k]=(w||'').split(':').map(Number),sce
     if(a==='remove')L.removeLines(name,s,scene,[k-1]);else if(a==='cut'||a==='keep')L.editLine(name,s,scene,k-1,{steps:[{[a]:span(b)}]});else if((a==='volume'||a==='pause')&&Number.isFinite(+b))L.editLine(name,s,scene,k-1,{[a]:+b});else die(HELP);console.log('Done. Take it back with: voice '+name+' '+s+' undo')}process.exit()}catch(e){die(e)}
 if(cmd==='times'){let t=0;for(const s of T){console.log(`${mmss(t)}  ${s.duration.toFixed(1).padStart(5)}s  ${s.title}`);t+=s.duration}console.log(`total ${mmss(t)}`)}
 else if(cmd==='stills'){const out=V+'/build/stills';fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
-  const at=rest[0]?rest[0].split(',').map(x=>x.split(':').map(Number)):T.flatMap((s,i)=>[.12,.3,.5,.7,.85,.98].map(f=>[i+1,+(s.duration*f).toFixed(1)]));
-  const b=await browser(),p=await open(b,true);
-  for(const [n,t] of at){await ready(p,n);await p.evaluate(async t=>{seek(t,true);await window._wait},t);await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:`${out}/${pad(n)}_${String(Math.round(t*10)).padStart(4,'0')}.png`})}
-  await b.close();for(const n of new Set(at.map(a=>a[0])))ff(['-pattern_type','glob','-i',`${out}/${pad(n)}_*.png`,'-vf','scale=960:-1,tile=2x3:padding=8','-frames:v','1',`${out}/sheet${pad(n)}.png`]);console.log(out)}
+  const bare=rest.includes('clean'),at=rest[0]&&rest[0]!=='clean'?rest[0].split(',').map(x=>x.split(':').map(Number)):T.flatMap((s,i)=>[.12,.3,.5,.7,.85,.98].map(f=>[i+1,+(s.duration*f).toFixed(1)]));
+  const b=await browser(),p=await open(b,!bare),shots=[];
+  for(const [n,t] of at){await ready(p,n);await p.evaluate(async t=>{seek(t,true);await window._wait},t);await p.evaluate(()=>document.fonts.ready);const file=`${out}/${pad(n)}_${String(Math.round(t*10)).padStart(4,'0')}.png`;await p.screenshot({path:file});shots.push({file,time:T.slice(0,n-1).reduce((a,s)=>a+s.duration,0)+t})}
+  await b.close();await(await import('./engine/film.mjs')).cover(name,shots);for(const n of new Set(at.map(a=>a[0])))ff(['-pattern_type','glob','-i',`${out}/${pad(n)}_*.png`,'-vf','scale=960:-1,tile=2x3:padding=8','-frames:v','1',`${out}/sheet${pad(n)}.png`]);console.log(out)}
 else if(cmd==='guide'||cmd==='clean')console.log(await picture(cmd));
 else if(cmd==='final'){
   const gaps=T.flatMap((s,i)=>L.recordedIn(name,i+1,s).map((r,k)=>r?null:`scene ${i+1}, sentence ${k+1}`)).filter(Boolean);
