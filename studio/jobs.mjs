@@ -19,7 +19,7 @@ function run(j){j.state='running';served=[...served.filter(u=>u!==j.user),j.user
   const c=j.child=spawn(process.execPath,[C.ROOT+'/video.mjs',j.cmd,...(j.project?[j.project]:[]),...j.args],{cwd:C.ROOT,env:{...process.env,STUDIO:'1',STUDIO_USER:j.user},detached:true});
   let buf='';c.stdout.on('data',d=>{buf+=d;const x=buf.split('\n');buf=x.pop();for(const l of x){const m=/^@([\d.]+) (.*)/.exec(l);if(m){j.p=+m[1];j.text=m[2]}}});c.stderr.on('data',d=>j.log=(j.log+d).slice(-4000));
   c.on('error',e=>{if(j.state==='running'){j.state='failed';j.error=e.message}setTimeout(next)});
-  c.on('close',k=>{if(j.state==='running'){j.state=k?'failed':'done';if(k)j.error=j.log.trim().split('\n').slice(-3).join('\n')||'It stopped unexpectedly.'}delete j.child;setTimeout(next)})}
+  c.on('close',k=>{if(j.state==='running'){j.state=k?'failed':'done';if(!k){j.p=1;j.text='Done'}if(k)j.error=j.log.trim().split('\n').slice(-3).join('\n')||'It stopped unexpectedly.'}delete j.child;setTimeout(next)})}
 const kill=j=>{if(!live(j))return;j.state='stopped';if(j.child)try{process.kill(-j.child.pid)}catch{}};
 export function stop(user,id){for(const j of id?mine(user).filter(j=>j.id===id):mine(user))kill(j);next()}
 export const stopAll=()=>jobs.forEach(kill);

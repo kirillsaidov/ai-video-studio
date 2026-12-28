@@ -34,7 +34,7 @@ The user makes a token for MCP under Settings > Connections; you cannot do it fo
 
 ## Keys
 - Best: the user pastes a key on the Settings page under Keys. It then never appears in this chat. Say so once.
-- If they give you a key here anyway, or ask you to save it, do it, without repeating it in your answer:
+- In the studio's own chat you cannot save a key; send them to the Settings page. Elsewhere, if they give you a key anyway, or ask you to save it, do it, without repeating it in your answer:
   `node video.mjs settings key openrouter <<'KEY'` with the key on the next line, then `KEY`. Never put a key in the command itself, in a file or in a script.
 - One OpenRouter key is enough for everything. A separate one for a purpose (`openrouter.voice`, `.listen`, `.images`, `.video`, `.assistant`) is useful
   when the user wants OpenRouter to limit what that purpose can spend.

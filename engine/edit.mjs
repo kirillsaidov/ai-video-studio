@@ -26,14 +26,15 @@ export function tidy(e,voice=true){const src=v=>pick(NAME.test(v),[true],'src')&
   const r={clips,over,tracks:Array.isArray(e.tracks)?cleanTracks(e.tracks):starters(voice||over.some(o=>o.type==='voice')),base:cleanBase(e.base)},ok=new Map(r.tracks.map(t=>[t.id,t.kind]));for(const o of over)if(ok.get(o.track)!==kindOf(o.type)){delete o.track;const usual=r.tracks.find(t=>t.id===HOME[o.type]&&t.kind===kindOf(o.type))||r.tracks.find(t=>t.kind===kindOf(o.type));o.track=clips.length||!usual?autoTrack(r,o):usual.id} // scenes are not known here
   return {version:Math.max(1,Math.floor(+e.version)||1),format:['wide','tall','both'].includes(e.format)?e.format:'wide',...r}}
 export const tidyMedia=x=>Object.fromEntries(Object.entries(x&&typeof x==='object'?x:{}).filter(([k,m])=>NAME.test(k)&&m&&typeof m.file==='string'&&['video','image','audio'].includes(m.kind)).map(([k,m])=>{m={...m};for(const f of ['width','height','duration','fps'])if(m[f]!==undefined&&!(typeof m[f]==='number'&&Number.isFinite(m[f])&&m[f]>=0&&m[f]<1e7))delete m[f];return [k,m]}));
+const bare=t=>String(t).replace(/^\d+\.\s*/,''),rejoin=(clips,over)=>clips.length?over.map(o=>{const mine=clips.find(c=>c.id===o.clip),same=c=>o.scene&&bare(c.title)===bare(o.scene);return {...o,clip:(mine&&same(mine)?mine:clips.find(same)||mine||clips.at(-1)).id}}):[];
 export function load(n){const e=tidy(C.readJson(file(n),{}),film(n));if(film(n))return {...e,fps:fpsOf(n)};const T=L.timings(n),clips=T.map((s,i)=>({id:'s'+(i+1),src:'scene',title:s.title,in:0,out:s.duration}));
   // Things stay with their scene when scenes are added, moved or renumbered
-  const bare=t=>String(t).replace(/^\d+\.\s*/,''),over=clips.length?e.over.map(o=>{const c=clips.find(c=>o.scene&&bare(c.title)===bare(o.scene))||clips.find(c=>c.id===o.clip)||clips.at(-1);return {...o,clip:c.id}}):[];return {version:e.version,format:'wide',fps:fpsOf(n),clips,over,tracks:e.tracks,base:e.base}}
+  const over=rejoin(clips,e.over);return {version:e.version,format:'wide',fps:fpsOf(n),clips,over,tracks:e.tracks,base:e.base}}
 const store=(n,e)=>{const {fps,...x}=e;return film(n)?x:{version:e.version,tracks:e.tracks,base:e.base,over:e.over.map(o=>({...o,scene:e.clips.find(c=>c.id===o.clip)?.title}))}};
-const back=(n,x)=>film(n)?x:{...load(n),over:x.over,tracks:x.tracks,base:x.base};
+const back=(n,x)=>{if(film(n))return x;const e=load(n);return {...e,over:rejoin(e.clips,x.over),tracks:x.tracks,base:x.base}};
 export const media=n=>tidyMedia(C.readJson(list(n),{}));
 export const HELP=`Operations, as one JSON object or an array of them. They are applied together or not at all, and undone together.
-Times are in seconds. "in" and "out" are places in the source; "time" is a place on the timeline.
+<media> is the name of a file on the timeline: the "id" from files.list, for example beach for beach.mp4. Times are in seconds. "in" and "out" are places in the source; "time" is a place on the timeline.
   {"op":"add","src":"<media>","in":2,"out":6}       a clip at the end; or with "index":0, "before":"c3", "after":"c3"
   {"op":"set","id":"c1", ...}                       change a clip or anything placed over it (null puts a value back):
       clip: in, out, speed (0.25 to 8), volume (dB; -60 = silent), fade (crossfade from the clip before, seconds),
@@ -52,12 +53,13 @@ Placed over the clips. Each needs "time", or "clip" and "offset" (it then follow
   {"op":"blur"}                                hides a part of the picture, such as a password: amount (4 to 80)
   {"op":"background","color":"#12161f"}        covers the whole picture: color2 for a gradient
   {"op":"captions"}                            what is said, written into the picture for the whole video, or give "time" and "dur": size, box, shade
-  {"op":"picture","src":"<media>"}             a photo or a muted clip: width (0 to 1), in, volume. Here x and y are the place in the free room
+  {"op":"picture","src":"<media>"}             a photo or a muted clip: width (0 to 1), in, volume. Here x and y are the place in the free room: 0 and 1 touch the edges
   {"op":"voice","text":".."}                   voice-over, only for footage; record it in the studio or generate it with "speak"
   {"op":"sound","src":"<media>"}               in, volume
       all that is seen: x and y (the middle, 0 to 1), width and height, opacity (0 to 1), rotate (degrees),
       enter and leave (none, fade, left, right, up, down), enterTime and leaveTime (seconds)
-      all with text: color, box (color behind the text), font (sans, hand, mono), align (left, center, right)
+      all with text: size 1 is the usual one; white if no color is given, so choose a dark one over a light picture;
+      color, box (color behind the text), font (sans, hand, mono), align (left, center, right)
   {"op":"duplicate","id":"o3","time":9}             a copy right after it, or at "time"
   {"op":"trim","id":"o3","side":"start","time":5}   cut it off at this place of the timeline; side: start or end. Also for clips
   {"op":"split","id":"o3","time":6}                 for everything placed too
@@ -86,7 +88,7 @@ delete OVER.highlight.opacity;
 const newId=(e,p)=>{let k=1;const used=new Set([...e.clips,...e.over].map(x=>x.id));for(const x of used){const m=/^[a-z](\d+)$/.exec(x);if(m)k=Math.max(k,+m[1]+1)}return p+k};
 function span(m,a,b,id){a=num(a,0,1e6,'in');b=num(b,0,1e6,'out');if(m.kind!=='image'){if(a>=m.duration)throw Error(`"${id}" is only ${m.duration.toFixed(1)} s long.`);b=Math.min(b,Math.floor(m.duration*1000)/1000)}if(b-a<.1)throw Error('A clip must be at least 0.1 s long.');return [a,b]}
 const SCENES='The scenes follow the script: change SCRIPT.md and scenes.js instead. Titles, pictures and sounds can be placed over them.';
-function change(e,M,q){const scripted=e.clips[0]?.src==='scene';const isClip=e.clips.some(c=>c.id===q.id);if(scripted&&(['add','cut','move','format'].includes(q.op)||q.op==='split'&&q.id===undefined||isClip&&!q.op.startsWith('track-')))throw Error(SCENES);if(q.op===undefined)throw Error('Give an operation.\n'+HELP);if(scripted&&q.op==='voice')throw Error('What is said belongs in SCRIPT.md.');
+function change(e,M,q,scripted){const isClip=e.clips.some(c=>c.id===q.id);if(scripted&&(['add','cut','move','format'].includes(q.op)||q.op==='split'&&q.id===undefined||isClip&&!q.op.startsWith('track-')))throw Error(SCENES);if(q.op===undefined)throw Error('Give an operation.\n'+HELP);if(scripted&&q.op==='voice')throw Error('What is said belongs in SCRIPT.md.');
   const clipAt=id=>{const i=e.clips.findIndex(c=>c.id===id);if(i<0)throw Error(`There is no clip "${id}". Clips: ${e.clips.map(c=>c.id).join(', ')||'none'}.`);return i},get=id=>{const m=M[id];if(!m)throw Error(`There is no media "${id}". Media: ${Object.keys(M).join(', ')||'none yet, add some first'}.`);return m};
   const spot=()=>{if(q.before!==undefined)return clipAt(q.before);if(q.after!==undefined)return clipAt(q.after)+1;if(q.index!==undefined)return Math.max(0,Math.min(e.clips.length,num(q.index,-1e4,1e4,'index')));return e.clips.length};
   const props=(o,rules)=>{for(const [k,v] of Object.entries(q)){if(['op','id','src','time','clip','offset','dur','index','before','after','type','track'].includes(k)||(k in o&&!rules[k]&&['in','out'].includes(k)))continue;if(!rules[k])throw Error(`"${k}" cannot be used here. Possible: ${Object.keys(rules).join(', ')}.`);if(v===null)delete o[k];else o[k]=rules[k](v)}};
@@ -100,7 +102,7 @@ function change(e,M,q){const scripted=e.clips[0]?.src==='scene';const isClip=e.c
   const drop=id=>{e.clips.splice(clipAt(id),1);e.over=e.over.filter(o=>o.clip!==id)};
   switch(q.op){
     case 'add':{const m=get(q.src);if(m.kind==='audio')throw Error('Sound has no picture. Use "sound" to place it.');const [a,b]=span(m,q.in??0,q.out??(m.kind==='image'?(q.in??0)+4:m.duration),q.src),c={id:newId(e,'c'),src:q.src,in:a,out:b},i=spot();props(c,CLIP);e.clips.splice(i,0,c);return c.id}
-    case 'set':{const i=e.clips.findIndex(c=>c.id===q.id);if(i>=0){const c=e.clips[i],was=c.in,sp=c.speed||1;if('in' in q||'out' in q)[c.in,c.out]=span(get(c.src),q.in??c.in,q.out??c.out,c.src);props(c,CLIP);if(c.in!==was)shift(c.id,(c.in-was)/sp);return c.id}
+    case 'set':{for(const k of ['src','index','before','after'])if(k in q)throw Error(k==='src'?'"src" cannot be changed. Remove it and add the other one.':`Use "move" to change the order, not "${k}".`);const i=e.clips.findIndex(c=>c.id===q.id);if(i>=0){const c=e.clips[i],was=c.in,sp=c.speed||1;if('in' in q||'out' in q)[c.in,c.out]=span(get(c.src),q.in??c.in,q.out??c.out,c.src);props(c,CLIP);if(c.in!==was)shift(c.id,(c.in-was)/sp);return c.id}
       const o=item(q.id);const said=o.text;props(o,OVER[o.type]);if(o.whole&&('time' in q||'dur' in q)){const x=placeOf(o);delete o.whole;o.dur=r3(x.end-x.start)}if('time' in q||'clip' in q||'offset' in q)anchor(o);if('dur' in q&&o.type!=='voice')o.dur=num(q.dur,.1,36000,'dur');if('track' in q)onto(o,q.track);if(o.type==='voice'&&o.text!==said){delete o.file;delete o.kind;delete o.in;o.dur=guess(o.text)}return o.id}
     case 'trim':{const at=num(q.time,0,1e6,'time'),side=pick(q.side,['start','end'],'side'),l=layout(e);if(isClip){const c=l.clips.find(c=>c.id===q.id),raw=e.clips[c.index],s=r3(c.in+(at-c.start)*(c.speed||1));if(at<=c.start+.05||at>=c.end-.05)throw Error('This place is not inside the clip.');if(side==='end')raw.out=s;else{const by=(s-c.in)/(c.speed||1);raw.in=s;shift(c.id,by)}return c.id}
       const o=item(q.id),p=placeOf(o);if(at<=p.start+.05||at>=p.end-.05)throw Error('This place is not inside it.');if(o.whole){delete o.whole;o.clip=l.clips[0].id;o.offset=0;o.dur=r3(p.end)}if(side==='end')o.dur=r3(at-p.start);else later(o,at-p.start);return o.id}
@@ -130,10 +132,10 @@ const locked=(n,f)=>C.locked(L.dir(n)+'/.edit-lock',f);
 export const changeMedia=(n,f)=>locked(n,()=>{const m=media(n),r=f(m);C.saveJson(list(n),m);return r});
 // ops: one or many. version: the timeline the change was based on; if it is older than the current one, the change is refused.
 export const apply=(n,ops,{version}={})=>locked(n,()=>{ops=Array.isArray(ops)?ops:[ops];if(!ops.length||ops.some(q=>!q||typeof q!=='object'))throw Error('Give an operation.\n'+HELP);
-  const now=load(n),h=C.readJson(past(n),{undo:[],redo:[]});if(version!==undefined&&+version!==now.version)throw Object.assign(Error('The timeline was changed in the meantime. Look at it again, then repeat your change.'),{conflict:true});
+  const now=load(n);if(!film(n)&&!now.clips.length)throw Error('SCRIPT.md has no scenes at the moment, so there is nothing to place things on. Each scene starts with a line like "## 1. Opening".');const h=C.readJson(past(n),{undo:[],redo:[]});if(version!==undefined&&+version!==now.version)throw Object.assign(Error('The timeline was changed in the meantime. Look at it again, then repeat your change.'),{conflict:true});
   let e=structuredClone(now);const ids=[];
   if(ops[0].op==='undo'||ops[0].op==='redo'){const a=ops[0].op,b=a==='undo'?'redo':'undo';if(ops.length>1)throw Error(`Use "${a}" on its own.`);if(!h[a].length)throw Error(`There is nothing to ${a}.`);h[b].push(store(n,now));e=back(n,tidy(h[a].pop(),film(n)))}
-  else{const M=media(n);ops.forEach((q,i)=>{try{ids.push(change(e,M,q))}catch(x){throw Error(ops.length>1?`Operation ${i+1} (${q.op}): ${x.message}`:x.message)}});h.undo.push(store(n,now));h.undo=h.undo.slice(-200);h.redo=[]}
+  else{const M=media(n);ops.forEach((q,i)=>{try{ids.push(change(e,M,q,!film(n)))}catch(x){throw Error(ops.length>1?`Operation ${i+1} (${q.op}): ${x.message}`:x.message)}});h.undo.push(store(n,now));h.undo=h.undo.slice(-200);h.redo=[]}
   e.version=now.version+1;C.saveJson(past(n),h);C.saveJson(file(n),store(n,e));return {ids,edit:{...e,fps:now.fps}}});
 // Attach a recorded, uploaded or generated voice to a voice-over; not an undo step of its own
 export const setVoice=(n,id,pcm,kind)=>locked(n,()=>{const e=load(n),o=e.over.find(o=>o.id===id&&o.type==='voice');if(!o)throw Error('There is no such voice-over.');if(pcm.length<L.RATE*.1)throw Error('There is no sound in it.');

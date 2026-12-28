@@ -21,7 +21,7 @@ function load(n){
   const full=T.lines.map(l=>l.text).join(' ');
   const starts=[];let o=0;for(const l of T.lines){starts.push(o);o+=l.text.length+1}
   const time=i=>{let k=starts.length-1;while(starts[k]>i)k--;const l=T.lines[k];return l.start+(l.end-l.start)*clamp((i-starts[k])/l.text.length)};
-  const find=p=>{const i=full.indexOf(p);if(i<0)throw Error(`scene ${n+1}: phrase not in script: "${p}"`);if(full.indexOf(p,i+1)>=0)throw Error(`scene ${n+1}: phrase is ambiguous: "${p}"`);return i};
+  const find=p=>{const i=full.indexOf(p);if(i<0)throw Error(`Scene ${n+1}: scenes.js waits for the words "${p}", which are not in the script of this scene.`);if(full.indexOf(p,i+1)>=0)throw Error(`Scene ${n+1}: the words "${p}" are in the script more than once, so scenes.js cannot tell which place is meant.`);return i};
   const c={
     T,dur:T.duration,
     at:p=>time(find(p)), after:p=>time(find(p)+p.length-1),

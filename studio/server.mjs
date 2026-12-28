@@ -40,11 +40,11 @@ function isolated(req,res,url){const [,,t,area,...rest]=url.split('/'),v=views.g
     if(!f)return send(res,404,{error:'Not found.'});return sendFile(req,res,f,{'access-control-allow-origin':'*','referrer-policy':'no-referrer','content-security-policy':`sandbox allow-scripts; default-src ${own} data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'`})})}
 
 // ---- links that work once or for a short time, so another app can send and fetch large files without knowing a password
-const links=new Map(),HOUR=36e5;
-const link=(req,x)=>{for(const [k,v] of links)if(v.end<Date.now())links.delete(k);const k=crypto.randomBytes(24).toString('base64url');links.set(k,{...x,user:C.user(),end:Date.now()+HOUR});return `${base(req)}/t/${k}`};
+const links=new Map(),HOUR=36e5,sha=t=>crypto.createHash('sha256').update(t).digest('hex'),bearerOf=req=>/^Bearer (\S+)$/i.exec(req.headers.authorization||'')?.[1]||'';
+const link=(req,x)=>{for(const [k,v] of links)if(v.end<Date.now())links.delete(k);const k=crypto.randomBytes(24).toString('base64url');links.set(k,{...x,user:C.user(),...(bearerOf(req)?{app:sha(bearerOf(req))}:{}),end:Date.now()+HOUR});return `${base(req)}/t/${k}`};
 const base=req=>`${req.headers['x-forwarded-proto']==='https'?'https':'http'}://${req.headers.host}`;
-async function linked(req,res,url){const k=url.slice(3),x=links.get(k);if(!x||x.end<Date.now()||U.PANEL&&!U.actor(x.user))return send(res,404,{error:'This link has expired.'});
-  return C.asUser(x.user,async()=>{if(x.kind==='download'&&['GET','HEAD'].includes(req.method))return x.zip?Zip.write(zipHead(res,x.name),bundle(x.project,'project')):sendFile(req,res,Files.where(x.project,x.file),{'content-disposition':disposition(path.basename(x.file))});
+async function linked(req,res,url){const k=url.slice(3),x=links.get(k);if(!x||x.end<Date.now()||U.PANEL&&!U.actor(x.user)||x.app&&!U.hasKey(x.app))return send(res,404,{error:'This link has expired.'});
+  return C.asUser(x.user,async()=>{if(x.kind==='download'&&['GET','HEAD'].includes(req.method))return x.zip?Zip.write(zipHead(res,x.name),bundle(x.project,'project',x.footage===false)):sendFile(req,res,Files.where(x.project,x.file),{'content-disposition':disposition(path.basename(x.file))});
     if(['PUT','POST'].includes(req.method)&&x.kind==='upload'){links.delete(k);return send(res,200,await upload(req,x.project,x.name))}if(['PUT','POST'].includes(req.method)&&x.kind==='order'){links.delete(k);const f=Inbox.place(x.name);await save(req,f.path);return send(res,200,{file:f.file})}if(['PUT','POST'].includes(req.method)&&x.kind==='import'){links.delete(k);return send(res,200,await importing(req,x.name))}send(res,405,{error:'Use this link to '+x.kind+'.'})})}
 const disposition=n=>`attachment; filename="${n.replace(/[^\x20-\x7e]|["\\]/g,'_')}"; filename*=UTF-8''${encodeURIComponent(n)}`;
 const zipHead=(res,name)=>{res.writeHead(200,{'content-type':'application/zip','content-disposition':disposition(name),'cache-control':'no-store'});return res};
@@ -58,7 +58,7 @@ function openPath(req,p){const roots=[L.videos(),C.home(),L.footage(),L.reposDir
   const cmd=process.env.STUDIO_OPEN||(mac?'open':win?'explorer':'xdg-open');return new Promise(ok=>{const c=spawn(cmd,[dir],{detached:true,stdio:'ignore'});c.on('error',()=>ok({opened:false,path:host}));c.on('spawn',()=>{c.unref();ok({opened:true,path:host})})})}
 
 const start=(project,cmd,args=[])=>J.start(C.user(),project,cmd,args.map(String));
-const context=(req,via)=>({via,url:base(req),token:cookie(req),job:start,jobs:all=>all?J.all().reverse().map(j=>({...j,who:U.find(j.user)?.login||''})):J.list(C.user()),stopJob:id=>J.stop(C.user(),id),open:p=>openPath(req,p),halt,link:x=>link(req,x),
+const context=(req,via)=>({via,url:base(req),token:cookie(req),job:start,jobs:all=>all?J.all().reverse().map(j=>({...j,who:U.find(j.user)?.login||''})):J.list(C.user()),stopJob:id=>{if(id!=='all'&&!J.list(C.user()).some(j=>j.id===id))throw Error('There is no such job.');J.stop(C.user(),id==='all'?undefined:id)},open:p=>openPath(req,p),halt,link:x=>link(req,x),
   // Nothing may be using a project that is moved or renamed
   free(n){if(n===undefined?J.any():J.busy(C.user(),n))throw Error('Wait for the current work to finish, or cancel it.');if(n!==undefined)for(const [id,t] of terms)if(id.startsWith(`${C.user()}/${n}/`))t.pty.kill()},
   // The first admin's id is empty, so their terminals start with "/"
@@ -70,7 +70,7 @@ const film=n=>L.kind(n)==='footage';
 // Pictures and clips in assets/, with a note on what was generated
 const assets=n=>{const g=new Map(G.made(n).map(x=>[x.file,x])),d=L.dir(n)+'/assets';return {assets:(fs.existsSync(d)?fs.readdirSync(d,{recursive:true}).map(String):[]).filter(f=>M.TYPES.image.test(f)||M.TYPES.video.test(f)||/\.svg$/i.test(f)).sort().map(f=>({file:'assets/'+f,at:mtime(`${d}/${f}`),clip:M.TYPES.video.test(f),generated:g.get('assets/'+f)?.prompt})),generated:G.used(n).length,waiting:G.open(n).length}};
 // layers are left out: they can change while someone records
-const extra=n=>['layers.json','media.json','look.json'].map(f=>mtime(`${L.dir(n)}/${f}`)).join('-');
+const extra=n=>['layers.json','media.json','look.json','publish.json','output'].map(f=>mtime(`${L.dir(n)}/${f}`)).join('-');
 const version=n=>film(n)?['edit.json','media.json','project.json','thumbnail.js'].map(f=>mtime(`${L.dir(n)}/${f}`)).join('-'):[look(n),mtime(L.dir(n)+'/SCRIPT.md'),mtime(L.dir(n)+'/project.json'),L.audioStamp(n)].join('-');
 const outputs=n=>{const d=L.dir(n)+'/output',l=fs.existsSync(d)?fs.readdirSync(d):[];return [...l.filter(f=>Out.FILE.test(f)).sort((a,b)=>a.length-b.length||a.localeCompare(b)),...['captions.srt','chapters.txt','thumbnail.png'].filter(f=>l.includes(f))]};
 const publish=n=>{let x={};try{x=JSON.parse(fs.readFileSync(L.dir(n)+'/publish.json'))}catch{}return {title:String(x.title||''),description:String(x.description||''),tags:Array.isArray(x.tags)?x.tags.map(String):[]}};
@@ -125,7 +125,7 @@ async function api(req,res,url,me){
   if(p[0]==='projects'&&L.exists(p[1])){const n=p[1];
     if(!p[2]&&GET){const back=await Takes.recover(n);await Ver.begin(n);return send(res,200,{...project(n),...(back.length?{recovered:back.length}:{})})}
     if(p[2]==='takes'&&POST){if(!p[3])return send(res,200,Takes.begin(n,await q()));if(p[4]==='finish'){const r=await Takes.finish(n,p[3],(await q()).stop);return send(res,200,{...r,project:project(n)})}return send(res,200,Takes.add(n,p[3],+SPACE(req).get('at'),await body(req,3e7)))}
-    if(p[2]==='version'&&GET)return send(res,200,{version:version(n),extra:extra(n),saved:Ver.status(n)});
+    if(p[2]==='version'&&GET)return send(res,200,{version:version(n),extra:extra(n),saved:Ver.status(n),job:J.current(C.user(),n)?.id||''});
     if(p[2]==='preview'&&POST)return send(res,200,{url:preview(n)});
     if(p[2]==='files'&&p[3]==='upload'&&POST)return send(res,200,await upload(req,n,SPACE(req).get('name')));
     if(p[2]==='files'&&p[3]==='get'&&GET){const f=SPACE(req).get('file'),real=Files.where(n,f);return sendFile(req,res,real,{'content-security-policy':'sandbox',...(SPACE(req).has('download')?{'content-disposition':disposition(path.basename(real))}:{})})}
@@ -204,7 +204,7 @@ const terms=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:1e6});
 function term(n,kind,cols,rows){
   if(kind==='ai')kind=C.get('assistant.tool');const id=`${C.user()}/${n}/${kind}`;if(terms.has(id))return terms.get(id);
   let cmd=process.env.SHELL||'bash',args=[],env={...process.env,PATH:K.PATH(),STUDIO_USER:C.user()};
-  if(Object.hasOwn(A.ASSISTANTS,kind)){const a=A.ASSISTANTS[kind];({args,env}=a.panel(n));cmd=K.findBin(a.bin)}
+  if(Object.hasOwn(A.ASSISTANTS,kind)){const no=A.blocked(kind);if(no)throw Error(no);const a=A.ASSISTANTS[kind];({args,env}=a.panel(n));cmd=K.findBin(a.bin)}
   Object.assign(env,{TERM:'xterm-256color',COLORTERM:'truecolor'});
   const t={log:'',clients:new Set()};t.pty=pty.spawn(cmd,args,{name:'xterm-256color',cols,rows,cwd:L.dir(n),env});
   t.pty.onData(d=>{t.log=(t.log+d).slice(-200000);for(const c of t.clients)c.send(d)});

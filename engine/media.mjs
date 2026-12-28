@@ -16,7 +16,7 @@ async function examine(f){const kind=typeOf(f);let j;try{j=JSON.parse(await run(
   if(kind!=='audio'){const turn=Math.abs(Math.round(v.side_data_list?.find(s=>s.rotation!==undefined)?.rotation||0))%180===90;[m.width,m.height]=turn?[v.height,v.width]:[v.width,v.height];if(/smpte2084|arib-std-b67/.test(v.color_transfer||''))m.hdr=true;if(kind==='video'&&(!v.color_space||v.color_space==='unknown')&&Math.min(m.width,m.height)>=720)m.matrix='bt709';if(kind==='video'){const [p,q]=(v.avg_frame_rate||'30/1').split('/');m.fps=+(p/(q||1)).toFixed(2)}}
   if(kind==='image'&&/jpe?g$/i.test(f)&&!v.side_data_list?.some(s=>s.rotation!==undefined)){const t=orientation(f);if(t>4)[m.width,m.height]=[m.height,m.width]}
   const when=j.format.tags?.creation_time;if(when)m.taken=when.slice(0,19);return m}
-const idFor=(all,f)=>{const b=path.basename(f).replace(/\.[^.]+$/,'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'media';let id=b,k=2;while(all[id])id=`${b}-${k++}`;return id};
+const idFor=(all,f)=>{const b=path.basename(f).replace(/\.[^.]+$/,'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'media';let id=b==='scene'?'scene-1':b,k=2;while(all[id])id=`${b}-${k++}`;return id};
 export async function add(n,what,progress=()=>{},extra={}){ // a file or folder; returns the new names
   const roots=[L.footage(),L.dir(n)].filter(d=>d&&fs.existsSync(d)).map(d=>fs.realpathSync(d));let f;for(const c of [path.isAbsolute(what)?what:null,L.footage()&&path.join(L.footage(),what),path.join(L.dir(n),what)])if(c&&fs.existsSync(c)){f=fs.realpathSync(c);break}
   if(!f)throw Error(`"${what}" was not found${L.footage()?` in ${L.footage()}`:'. Set FOOTAGE_DIR in .env to your footage folder, or upload files in the studio'}.`);const base=roots.find(r=>f===r||f.startsWith(r+path.sep));if(!base)throw Error('Footage must be in the footage folder or in the video\'s own folder.');
@@ -43,7 +43,7 @@ export async function prepare(n,id,progress=()=>{}){const m=E.media(n)[id];if(!m
   if(m.kind!=='audio')await run('ffmpeg',['-y','-loglevel','error',...(m.kind==='video'?['-ss',String(Math.min(1,m.duration/3))]:[]),'-i',`${d}/proxy.${m.kind==='video'?'mp4':'jpg'}`,'-vf','scale=-2:120','-frames:v','1','-q:v','4',d+'/thumb.jpg']);
   C.saveJson(done,info);progress(1)}
 // Take footage out of the project again. The original stays where it is.
-export const forget=(n,id)=>E.changeMedia(n,all=>{if(!all[id])throw Error(`There is no media "${id}".`);const e=E.load(n);if([...e.clips,...e.over].some(x=>x.src===id))throw Error(`"${id}" is used on the timeline. Remove it there first.`);delete all[id];fs.rmSync(home(n,id),{recursive:true,force:true})});
+export const forget=(n,id)=>E.changeMedia(n,all=>{if(!all[id])throw Error(`There is no media "${id}".`);const e=E.load(n);if([...e.clips,...e.over].some(x=>x.src===id))throw Error(`"${id}" is used on the timeline. Remove it there first.`);delete all[id];fs.rmSync(home(n,id),{recursive:true,force:true});fs.rmSync(`${L.dir(n)}/transcripts/${id}.json`,{force:true})});
 export const measured=(n,id)=>C.readJson(home(n,id)+'/ready.json',null);
 export const transcript=(n,id)=>C.readJson(`${L.dir(n)}/transcripts/${id}.json`,null);
 // Pictures from the footage with their times, for people and for an AI that can only see still pictures

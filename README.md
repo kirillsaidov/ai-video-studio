@@ -54,7 +54,7 @@ Nothing optional is downloaded until you choose it. **Settings** shows what is m
 
 What belongs to one video is not in Settings. You choose it with **New video** and can change it on its **Project** page: style, size, frame rate, quality, voice, pace, language.
 
-Or ask the assistant: "help me set up the studio". It follows the same list, and can save a key you give it.
+Or ask the assistant: "help me set up the studio". It follows the same list. Keys are better entered on the Settings page: what you write in the chat is kept in the conversation.
 Keys are kept in the data folder (`DATA_DIR`), readable only by you. The page and the assistant see only their last four characters.
 
 Every paid request shows its price first where the service publishes one, and is refused if it would pass the limit.
@@ -119,7 +119,7 @@ None of this uses speech recognition.
 ## Scheduled videos
 
 **Schedule** takes an order: what the video is about, made from a script, your footage folder or files you upload there, its style, size and voice, and when: now, once, or again and again.
-A repeating order runs on chosen days of the week or month, several times a day, every few hours, or by a cron line; the page shows the next dates. It can end after a date or a number of videos. Times are in the time zone of the studio (`TZ` in `.env` for Docker). **Edit** changes it later. You can also ask the assistant to plan, change or stop one.
+A repeating order runs on chosen days of the week (every week, every second one, or for example the first Monday of the month) or days of the month, several times a day, every few hours, or by a cron line; the page shows the next dates. It can end after a date or a number of videos. Times are in the time zone of the studio (`TZ` in `.env` for Docker). **Edit** changes it later. You can also ask the assistant to plan, change or stop one.
 The assistant works through the stages, and the studio checks each one itself, down to the length, sound and picture of the finished file.
 After three failed attempts, or when it cannot go on, the video shows **Needs you** with one question. Your answer continues it.
 With your own voice, it prepares everything and waits for your recordings. You upload the finished video yourself.

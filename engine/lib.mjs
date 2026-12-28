@@ -25,11 +25,14 @@ export const settings=n=>{const x={wpm:140,...json(dir(n)+'/project.json',{})},f
 export function upgrade(){const o=C.upgrade();if(!o)return;const v=o['voice.source'],add={...(o.pace?{wpm:o.pace}:{}),...(v&&v!=='own'?{voice:{provider:v,model:o['voice.model']||'',voice:o['voice.voice']||'',speed:o['voice.speed']||1}}:{}),...(o['listen.language']?{language:o['listen.language']}:{})};if(Object.keys(add).length)for(const n of list())save(dir(n)+'/project.json',{...add,...json(dir(n)+'/project.json',{})})}
 export const setSettings=(n,x)=>save(dir(n)+'/project.json',{...json(dir(n)+'/project.json',{}),...x});
 export const repos=()=>reposDir()&&fs.existsSync(REPOS)?fs.readdirSync(REPOS,{withFileTypes:true}).filter(d=>!d.name.startsWith('.')&&fs.statSync(`${REPOS}/${d.name}`,{throwIfNoEntry:false})?.isDirectory()).map(d=>d.name).sort():[];
+// Long work leaves a mark in the project while it runs, so that no other process renames or removes it meanwhile
+export function working(n){const d=dir(n)+'/build',f=`${d}/working-${process.pid}`;fs.mkdirSync(d,{recursive:true});fs.writeFileSync(f,'');process.on('exit',()=>fs.rmSync(f,{force:true}))}
+export const inWork=n=>{const d=dir(n)+'/build';return fs.existsSync(d)&&fs.readdirSync(d).some(f=>{const p=+/^working-(\d+)$/.exec(f)?.[1];return p&&p!==process.pid&&C.alive(p)})};
 export function create(n,repo,{footage,format='wide',options={}}={}){options=Options.checkAll(options,footage?'footage':'script');
   if(!validName(n))throw Error('Use lowercase letters, digits and dashes for the name.');
   if(fs.existsSync(dir(n)))throw Error(`A project named "${n}" already exists.`);
   if(repo&&!repos().includes(repo))throw Error('That repository folder was not found.');
-  if(footage){if(!['wide','tall','both'].includes(format))throw Error('Choose wide, tall or both.');fs.mkdirSync(dir(n));save(dir(n)+'/edit.json',{version:1,format,clips:[],over:[]});fs.copyFileSync(ROOT+'/template/PLAN.md',dir(n)+'/PLAN.md');fs.copyFileSync(ROOT+'/template/thumbnail.js',dir(n)+'/thumbnail.js')}
+  if(footage){if(!['wide','tall','both'].includes(format))throw Error('Choose wide, tall or both.');fs.mkdirSync(dir(n),{recursive:true});save(dir(n)+'/edit.json',{version:1,format,clips:[],over:[]});fs.copyFileSync(ROOT+'/template/PLAN.md',dir(n)+'/PLAN.md');fs.copyFileSync(ROOT+'/template/thumbnail.js',dir(n)+'/thumbnail.js')}
   else fs.cpSync(ROOT+'/template',dir(n),{recursive:true});
   for(const d of footage?['footage','assets','audio','notes','output']:['assets','audio','code','notes','output'])fs.mkdirSync(`${dir(n)}/${d}`,{recursive:true});
   setSettings(n,{wpm:140,created:Date.now(),...(repo?{repo}:{})});const {repo:_,format:__,...rest}=options;Options.write(n,rest);
@@ -56,10 +59,12 @@ const newId=()=>new Date().toISOString().replace(/[:.]/g,'-')+'-'+crypto.randomB
 export function recorded(n,s,texts){ // one entry per sentence, or null. Matched by text, so editing one sentence keeps the others.
   // lines.json may come from an imported project: a recording is always a file beside it
   const have=[].concat(json(recFile(n,s),{lines:[]}).lines||[]).filter(r=>r&&/^[\w-]+$/.test(r.take)&&Number.isFinite(r.at)&&Number.isFinite(r.dur)).map(r=>Number.isFinite(r.pause)?r:(({pause,...x})=>x)(r));
-  return texts.map(t=>{const i=have.findIndex(r=>r.text===t);return i<0?null:have.splice(i,1)[0]});
+  // The same words can be there twice: then the place decides
+  const out=texts.map((t,k)=>{const i=have.findIndex(r=>r.text===t&&r.line===k);return i<0?null:have.splice(i,1)[0]});
+  return out.map((r,k)=>{if(r)return r;const i=have.findIndex(r=>r.text===texts[k]);return i<0?null:have.splice(i,1)[0]});
 }
 export const recordedIn=(n,s,scene)=>recorded(n,s,scene.lines.map(l=>l.text));
-function keep(n,s,lines){const old=json(recFile(n,s),{lines:[]});save(recFile(n,s),{lines:lines.filter(Boolean),undo:[...(old.undo||[]),old.lines].slice(-30)})}
+function keep(n,s,lines){const old=json(recFile(n,s),{lines:[]});save(recFile(n,s),{lines:lines.map((l,line)=>l&&{...l,line}).filter(Boolean),undo:[...(old.undo||[]),old.lines].slice(-30)})}
 // A take read along with the video. `lines` are the sentences as they were when it began, `from` the scene second where the sound begins.
 // Everything that was said is kept: whole sentences, the one that was stopped in the middle (part), and sound that no longer fits the script (loose, in Media).
 export function addTake(n,s,id,x,{first,from,lines:was,stop}){const step=RATE/100,v=loudness(x,step),th=speechLevel(v);let top=0;for(const q of x)top=Math.max(top,Math.abs(q));
@@ -73,6 +78,8 @@ export function addTake(n,s,id,x,{first,from,lines:was,stop}){const step=RATE/10
   scene.lines.forEach((l,i)=>{const k=said.findIndex(q=>same?q.i===i:q.text===l.text);if(k<0)return;const {i:_,...q}=said.splice(k,1)[0];if(q.part&&lines[i]&&!lines[i].part){kept=true;next=i;return}lines[i]={...q,...(lines[i]?.pause?{pause:lines[i].pause}:{})};done++;part=!!q.part;next=q.part?i:i+1});
   if(done)keep(n,at+1,lines);return {done,next,part,kept,scene:at+1}}
 export function addClips(n,s,scene,clips){ // [{line,pcm,kind,pause}] each clip is one whole sentence; one undo step
+  // The script may have changed since it was read: then a clip goes to the sentence with its words, or stays a file in Media
+  const cur=timings(n)[s-1];if(cur&&(cur.lines.length!==scene.lines.length||cur.lines.some((l,i)=>l.text!==scene.lines[i].text))){clips=clips.flatMap(c=>{const line=cur.lines.findIndex(l=>l.text===scene.lines[c.line]?.text);if(line>=0)return [{...c,line}];fs.mkdirSync(recDir(n,s),{recursive:true});fs.writeFileSync(`${recDir(n,s)}/${newId()}.wav`,writeWav(c.pcm));return []});scene=cur;if(!clips.length)return}
   const lines=recordedIn(n,s,scene);fs.mkdirSync(recDir(n,s),{recursive:true});
   for(const {line,pcm,kind,pause} of clips){if(!scene.lines[line])throw Error('No such sentence.');if(pcm.length<RATE*.1)throw Error('There is no sound in it.');
     const id=newId();fs.writeFileSync(`${recDir(n,s)}/${id}.wav`,writeWav(pcm));const p=pause??lines[line]?.pause;
@@ -118,7 +125,7 @@ export function readWav(b){ // 16-bit mono at 48 kHz, as the studio records
 export function writeWav(x){const b=Buffer.alloc(44+x.length*2);b.write('RIFF',0);b.writeUInt32LE(36+x.length*2,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(RATE,24);b.writeUInt32LE(RATE*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(x.length*2,40);for(let i=0;i<x.length;i++)b.writeInt16LE(x[i],44+i*2);return b}
 // The voice of one scene: sentences from different recordings, joined where it is quietest around the sentence start.
 export const voice=(n,s,scene,frames,fps)=>mix(n,s,scene,frames,fps).out;
-export function sentence(n,s,scene,k){const r=recordedIn(n,s,scene)[k];if(!r)throw Error('This sentence has no recording.');if(r.kind!=='mic')return readWav(fs.readFileSync(`${recDir(n,s)}/${r.take}.wav`));const {out,cuts}=mix(n,s,scene);return out.slice(Math.max(0,cuts[k]),cuts[k+1])}
+export function sentence(n,s,scene,k){const r=recordedIn(n,s,scene)[k];if(!r)throw Error('This sentence has no recording.');if(r.kind!=='mic')return readWav(fs.readFileSync(`${recDir(n,s)}/${r.take}.wav`));const {out,cuts}=mix(n,s,scene),x=out.slice(Math.max(0,cuts[k]),cuts[k+1]),y=trimSilence(x);return y.length>RATE*.2?y:x}
 export function setPause(n,s,scene,k,pause){const l=recordedIn(n,s,scene);if(!l[k])throw Error('This sentence has no recording.');const {pause:_,...x}=l[k];l[k]=pause>0?{...x,pause}:x;keep(n,s,l)}
 function mix(n,s,scene,frames=Math.round(scene.duration*FPS),fps=FPS){
   const total=Math.round(frames/fps*RATE),out=new Int16Array(total),rec=recordedIn(n,s,scene),files={};

@@ -1,5 +1,5 @@
 // Optional parts of the studio. Nothing here is downloaded until someone chooses it, in Settings or with `node video.mjs components add <name>`.
-import fs from 'fs';import path from 'path';import {execFile,spawn,execFileSync} from 'child_process';import crypto from 'crypto';import * as C from './config.mjs';
+import fs from 'fs';import path from 'path';import {execFile,spawn} from 'child_process';import crypto from 'crypto';import * as C from './config.mjs';
 const BASE=C.DATA+'/components',ARCH=process.arch==='arm64'?'aarch64':'x86_64',VOSK=process.env.VOSK_URL||'https://alphacephei.com/vosk/models';
 const MB=1e6,where=n=>`${BASE}/${n}`;
 const model=(lang,label,size,file,bytes)=>({name:`vosk-${lang}-${size}`,group:'listen',label:`Vosk ${label}, ${size}`,bytes,help:size==='small'?'Fast. Good for clear speech close to the microphone.':'More accurate. Uses several GB of memory while it listens.',lang,size,file});
@@ -31,6 +31,7 @@ export const PATH=()=>[...bins(),process.env.PATH].join(':');
 export const findBin=b=>PATH().split(':').map(d=>path.join(d,b)).find(f=>{try{fs.accessSync(f,fs.constants.X_OK);return fs.statSync(f).isFile()}catch{return false}});
 const ours=c=>fs.existsSync(dir(c)+'/.done');
 export const known=n=>!!part(n);
+export function checkSetting(name,v){if(name==='d.active'&&v&&!dCompilers().some(c=>c.name===v))throw Error(`This compiler is not installed. Installed: ${dCompilers().map(c=>c.name).join(', ')||'none'}.`)}
 export const installed=n=>{if(n==='d')return !!dActive();const c=part(n);return !!c&&(ours(c)||!!(c.bin&&findBin(c.bin)))};
 export const list=()=>[...LIST.map(({file,npm,bin,...c})=>({...c,installed:installed(c.name),ours:ours(c)})),...dCompilers().map(c=>({...c,installed:true,ours:!!c.ours,active:dActive()?.name===c.name}))];
 export const voskModels=()=>LIST.filter(c=>c.lang&&ours(c)).map(c=>({lang:c.lang,size:c.size,dir:where(c.name)}));

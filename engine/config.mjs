@@ -42,7 +42,7 @@ export const SETTINGS=[
   {name:'d.active',studio:true,type:'text',default:'',label:'Compiler in use',help:'Compiles and runs the D code shown in videos.',hidden:true},
   {name:'look.design',type:'choice',options:DESIGNS,default:'default',label:'Design',help:'Changes the studio, never your videos.'},
   {name:'look.mode',type:'choice',options:{system:'Like the system',light:'Light',dark:'Dark'},default:'system',label:'Light or dark',help:''},
-  {name:'studio.jobs',studio:true,type:'number',min:1,max:8,step:1,default:1,label:'Videos made at the same time',help:'More needs a faster computer. Others wait in line.'},
+  {name:'studio.jobs',studio:true,type:'number',min:1,max:8,step:1,default:1,label:'Videos made at the same time',help:'More needs a faster computer. Others wait in line. Of one user\'s scheduled videos, one is made at a time.'},
 ].map(s=>({...s,group:s.name.split('.')[0]}));
 export const PURPOSES={assistant:'AI assistant',voice:'Voice',listen:'Speech recognition',images:'Images',video:'Video clips'};
 export const KEYS=[
