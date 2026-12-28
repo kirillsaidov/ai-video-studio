@@ -31,7 +31,8 @@ services:
       - ${FOOTAGE_DIR:-./footage}:/footage:ro # originals are only read
       - data:/data # settings, keys, spending, schedule, and what you download in the app
       - claude:/home/node/.claude # Claude Code login and conversations
-      - opencode:/home/node/.local/share # opencode conversations
+      - opencode:/home/node/.local/share # OpenCode logins and conversations
+      - opencode-config:/home/node/.config/opencode # OpenCode settings
       - dub:/home/node/.dub # downloaded D packages
     shm_size: 1gb
 
@@ -39,4 +40,5 @@ volumes:
   data:
   claude:
   opencode:
+  opencode-config:
   dub:

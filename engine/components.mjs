@@ -182,7 +182,12 @@ export const installed = n => {
   return !!c && (ours(c) || !!(c.bin && findBin(c.bin)));
 };
 export const list = () => [
-  ...LIST.map(({ file, npm, bin, ...c }) => ({ ...c, installed: installed(c.name), ours: ours(c) })),
+  ...LIST.map(({ file, npm, bin, ...c }) => ({
+    ...c,
+    installed: installed(c.name),
+    ours: ours(c),
+    image: !!process.env.STUDIO_DOCKER,
+  })),
   ...dCompilers().map(c => ({ ...c, installed: true, ours: !!c.ours, active: dActive()?.name === c.name })),
 ];
 export const voskModels = () =>

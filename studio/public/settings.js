@@ -211,7 +211,7 @@ export function settingsPage({ $, api, post, act: run }) {
                 draw();
               });
           })
-        : el('span', 'dim', 'Installed on this computer')
+        : el('span', 'dim', c.image ? 'Included in the image' : 'Installed on this computer')
       : button(`Download ${c.about ? 'about ' : ''}${size(c.bytes)}`, () =>
           act(b, n, async () => {
             await post('settings/components', { name: c.name, action: 'add' });

@@ -31,6 +31,13 @@ Open <http://localhost:4600>.
 To bind more folders, copy `compose.override.example.yaml` to `compose.override.yaml` and list them there.
 On Linux, set `PUID` and `PGID` to the output of `id -u` and `id -g`, then build again.
 
+Claude Code and OpenCode are part of the image and independent of those on your computer: nothing of their logins or settings is shared.
+
+- **Claude Code:** open a video, then AI, then the Claude Code tab, and log in once with your plan. Or save an Anthropic key in Settings.
+- **OpenCode:** save your OpenRouter key and choose a model in Settings. The studio always starts it with these two. What you set up yourself, in the Terminal tab with `opencode`, counts only there.
+- Logins, settings and conversations are in Docker volumes and survive a rebuild. `docker compose down -v` deletes them.
+- For newer versions: `docker compose build --build-arg ASSISTANTS=$(date +%F)`, then `docker compose up -d`.
+
 ## Start without Docker
 
 Needs Linux, Node 22 or later, ffmpeg with libx264 and vidstab, and a C++ compiler for the terminal. Vosk also needs Python 3.11 or later with `venv`.
