@@ -1,0 +1,23 @@
+---
+name: plan-video
+description: Plan a narrated programming video and write its script (PLAN.md and SCRIPT.md). Use when starting a video, or when its story or narration should change.
+---
+# Plan a video
+
+1. **Know the subject.** Read the library's README, docs, examples and the source behind anything you will claim. Run the examples.
+2. **Agree on the plan.** Ask who it is for and what they should be able to do afterwards, if that is unclear. Then propose, briefly:
+   the one idea, the thread that carries it (usually one small real program that grows), the scenes, and the length. Wait for agreement.
+3. **PLAN.md**: audience, the idea, scenes, and every fact with where it was checked, including limits and what must not be claimed.
+4. **SCRIPT.md**: show it to the user and revise it with them before any scene is built.
+
+## The script
+- One story in the user's voice. Each scene follows from the last: something is needed, missing or surprising, so the next thing happens.
+  If scenes could be reordered without harm, it is a list; rewrite it.
+- Open with the subject and why it exists. No "in this video we will", no feature list, no promises about other videos unless asked.
+- Written for speaking: short sentences, plain words, nothing that is hard to say aloud. Code is shown, not read out.
+- Say what a number was measured against. Mention real limits.
+- About 140 words are one minute. `node video.mjs times <video>` prints the length.
+
+## Format
+- One `## ` heading per scene (it becomes the YouTube chapter), a blank line between paragraphs, one or more sentences in each.
+- The user records sentence by sentence. Changing a sentence discards its recording, so after recording starts, edit only what was asked.

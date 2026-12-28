@@ -1,0 +1,27 @@
+---
+name: images-and-clips
+description: Generate pictures or short video clips with OpenRouter, for scenes, backgrounds or thumbnails. Use when the user asks for generated images or video, or when a scene needs an illustration that cannot be drawn with code.
+---
+# Generated pictures and clips
+
+They cost money and the description is sent to OpenRouter. Draw diagrams, code, charts and text with scene parts instead: that is free, exact and sharp.
+
+- `node video.mjs image <video> "<description>" [--ratio 16:9] [--from assets/x.png] [--name lake]`
+- `node video.mjs clip <video> "<description>" [--seconds 5] [--from assets/first.png]`
+  Both print the price first. Tell the user, and add `--yes` after they agree. In a scheduled video the limit decides.
+- The file lands in `assets/`; in a footage project also in the library. Look at it before you use it, and make it again only for a reason you can name.
+- `clip <video> resume` collects a clip that was paid for while the studio stopped.
+- The model is chosen in Settings; `settings models images` and `settings models video` list them with prices.
+
+## Description
+Subject, place, light, viewpoint, style, in one or two plain sentences. For clips add one movement of the subject or the camera. No text in the picture: add it as a title.
+For several pictures in one video, repeat the same words for style and light, or start from the first picture with `--from`.
+A clip that continues a picture: make the picture first, then `clip --from` it.
+
+## In scenes
+`<img src="assets/lake.png">` with a scene part, or `P.clip(c,{src:'assets/x.mp4',from:0,dur:4,...})`.
+
+## Limits
+- No real or recognizable people, no imitation of a living artist's style, no brands. Never change real people in the user's photos or footage.
+- Never show generated material as if it were real footage, a real product or a real result.
+- The studio marks what was generated. If it looks real, YouTube requires "Altered content: Yes" when uploading; remind the user.

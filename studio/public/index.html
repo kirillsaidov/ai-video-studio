@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Video studio</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23e0584d'/></svg>">
+<link rel="stylesheet" href="/node_modules/@xterm/xterm/css/xterm.css"><link rel="stylesheet" href="/studio/style.css"></head>
+<body>
+<main id="home" hidden>
+  <header class="homehead"><h1>Videos</h1><span class="grow"></span><a class="button" href="#schedule">Schedule</a><a class="button" href="#settings">Settings</a><button id="new" class="primary">New video</button></header>
+  <div id="setup" hidden></div><div id="making" hidden></div>
+  <ul id="cards"></ul><p id="where" class="dim"></p>
+</main>
+<main id="settings" class="sheet" hidden></main><main id="schedule" class="sheet" hidden></main>
+<main id="work" hidden>
+  <header id="top"><a href="#/" id="back">Videos</a><h1 id="title"></h1><span id="total" class="dim"></span><div id="views" role="tablist"><button role="tab" data-view="record" aria-selected="true">Record</button><button role="tab" data-view="pictures" aria-selected="false">Pictures</button><button role="tab" data-view="music" aria-selected="false">Music</button><button role="tab" data-view="publish" aria-selected="false">Publish</button></div><span class="grow"></span>
+    <span id="job" role="status"></span><button id="stopjob" hidden>Cancel</button><button id="watch" hidden>Watch video</button><button id="make" class="primary">Make video</button><button id="toggleterm" aria-pressed="true">Assistant</button></header>
+  <nav id="scenes" aria-label="Scenes"></nav>
+  <section id="center">
+    <div id="view"><iframe id="stage" title="Video preview"></iframe><p id="problem" hidden></p></div>
+    <div id="bar"><div id="fill"></div></div>
+    <div id="controls">
+      <button id="rec" class="rec"><i></i><span>Record</span></button><button id="play">Play</button><button id="undo">Undo</button>
+      <span id="clock">0:00</span><span class="grow"></span>
+      <label>Pace <input id="wpm" type="range" min="100" max="190" step="5"><output id="wpmout"></output></label>
+      <label class="mic"><span class="sr">Microphone</span><select id="mic"><option value="">Default microphone</option></select></label>
+      <div id="meter" title="Microphone level"><b></b></div>
+    </div>
+    <div id="linebar"><span class="dim">Selected sentence</span><button id="edit">Edit</button><button id="upload">Upload</button><button id="speak">Generate voice</button><button id="remove">Remove recording</button></div>
+    <p id="hint" role="status"></p>
+  </section>
+  <section id="film" hidden></section>
+  <section id="pictures" class="page" hidden></section><section id="music" class="page" hidden></section><section id="publish" class="page" hidden></section>
+  <div id="grip" role="separator" aria-orientation="vertical" aria-label="Resize terminal"></div>
+  <aside id="side"><div class="tabs"><button data-kind="ai" aria-pressed="true">Assistant</button><button data-kind="shell" aria-pressed="false">Terminal</button><span class="grow"></span><button id="restart" hidden>Start again</button></div><div id="term"></div></aside>
+</main>
+<dialog id="newbox"><form method="dialog"><h2>New video</h2>
+  <label>Name <input id="nname" autocomplete="off" placeholder="streamlitd" pattern="[a-z0-9][a-z0-9\-]*" required></label>
+  <fieldset><legend>Made from</legend><label><input type="radio" name="nkind" value="script" checked> A script, with drawn scenes</label><label><input type="radio" name="nkind" value="film"> Your own footage</label></fieldset>
+  <label id="nformatbox" hidden>Format <select id="nformat"><option value="wide">Wide 16:9, for YouTube</option><option value="tall">Vertical 9:16, for Shorts</option><option value="both">Both</option></select></label>
+  <label id="repobox">Repository it is about <select id="nrepo"></select></label>
+  <p class="dim" id="nohint"></p><p class="bad" id="nerr"></p>
+  <menu><button value="no" formnovalidate>Cancel</button><button value="yes" class="primary" id="ncreate">Create video</button></menu></form></dialog>
+<dialog id="editbox"><h2>Edit sentence</h2><p id="etext" class="dim"></p><canvas id="ewave" tabindex="0" aria-label="Waveform. Drag to select a part."></canvas>
+  <p id="esel" class="dim"></p><div class="row"><button id="eplay">Play</button><button id="ecut">Delete selection</button><button id="ekeep">Keep only selection</button><button id="ereset">Start over</button></div>
+  <div class="row"><label>Volume <input id="evol" type="range" min="-12" max="12" step="1"><output id="evolout"></output></label><label>Pause before <input id="epause" type="range" min="0" max="3" step="0.1"><output id="epauseout"></output></label></div>
+  <p class="bad" id="eerr"></p><menu><button id="ecancel">Cancel</button><button id="esave" class="primary">Save</button></menu></dialog>
+<dialog id="upbox"><h2>Upload a recording</h2><label>What is in the file <select id="upscope"><option value="line">Selected sentence</option><option value="scene">This scene</option><option value="all">The whole video</option></select></label>
+  <label>Audio file <input id="upfile" type="file" accept="audio/*,video/mp4,video/webm"></label><p class="dim">A longer recording is divided into sentences at your pauses. You can correct the cuts before saving.</p><p class="bad" id="uperr"></p><menu><button id="upcancel">Cancel</button><button id="upgo" class="primary">Upload</button></menu></dialog>
+<dialog id="splitbox"><h2>Check the cuts</h2><p id="splitnote" class="dim"></p><canvas id="swave"></canvas><input id="sscroll" type="range" min="0" step="0.01" aria-label="Scroll the recording"><ol id="slist"></ol><p class="bad" id="serr"></p><menu><button id="scancel">Cancel</button><button id="ssave" class="primary">Save sentences</button></menu></dialog>
+<dialog id="speakbox"><h2>Generate voice</h2><p id="gnone"></p><div id="gform"><label>Provider <select id="gprov"></select></label><label>Model <select id="gmodel"></select></label><label>Voice <select id="gvoice"></select></label><label>Speed <span><input id="gspeed" type="range" min="0.7" max="1.2" step="0.05"><output id="gspeedout"></output></span></label>
+  <label>For <select id="gscope"></select></label><p class="dim" id="gcost"></p></div><p class="bad" id="gerr"></p><menu><button id="gcancel">Cancel</button><button id="ggo" class="primary">Generate</button></menu></dialog>
+<dialog id="fbox"><h2>Add footage</h2><p id="fnote" class="dim"></p><ul id="flist"></ul><label>Upload from this computer <input id="fup" type="file" multiple accept="video/*,image/*,audio/*"></label><p class="bad" id="ferr"></p><menu><button id="fclose">Close</button></menu></dialog>
+<dialog id="player"><video controls></video><p id="files"></p><menu><button id="closeplayer">Close</button></menu></dialog>
+<script src="/node_modules/@xterm/xterm/lib/xterm.js"></script><script src="/node_modules/@xterm/addon-fit/lib/addon-fit.js"></script><script type="module" src="/studio/app.js"></script>
+</body></html>

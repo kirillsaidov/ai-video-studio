@@ -1,0 +1,195 @@
+#!/usr/bin/env node
+// Command line for every video. Run `node video.mjs` for help. The studio (npm start) uses the same commands.
+import {spawn,execFileSync} from 'child_process';import fs from 'fs';import os from 'os';import * as L from './engine/lib.mjs';import * as C from './engine/config.mjs';import * as K from './engine/components.mjs';import * as Spend from './engine/spend.mjs';import {browser as chromium} from './engine/browser.mjs';import {TIDY,master} from './engine/mix.mjs';
+const {ROOT,FPS,COUNT,RATE,pad,mmss}=L,ARGS=process.argv.slice(2),YES=ARGS.includes('--yes'),[cmd,name,...rest]=ARGS.filter(a=>a!=='--yes');
+const HELP=`node video.mjs list                       list the videos
+node video.mjs new    <video> [--repo <folder in REPOS_DIR>] | [--footage wide|tall|both]   start a video with a script, or one made from footage
+node video.mjs times  <video>             scene lengths and start times
+node video.mjs stills <video> [1:5,2:10]  review images (scene:second), plus one contact sheet per scene
+node video.mjs review <video>             look for cut-off or overlapping text, empty pictures and script mismatches
+node video.mjs check  <video>             compile and run the D code shown on screen (code/check.json)
+node video.mjs guide  <video>             video with the narration strip -> output/guide.mp4
+node video.mjs clean  <video>             the picture only, no sound -> output/clean.mp4
+node video.mjs final  <video>             picture and your voice, captions, chapters -> output/final.mp4
+node video.mjs voice  <video> <2:3> cut 1.2-1.9 | keep 0-3 | volume 3 | pause 0.5 | remove     change the recording of scene 2, sentence 3
+node video.mjs voice  <video> <2> undo    take back the last change to the voice in scene 2
+node video.mjs repo   <video> files [folder] | search "<regular expression>" [folder] | read <file> [1-80] | copy <file>     the repository it is about; copy puts a file in assets/
+node video.mjs verify <video>             check the finished video file and the text for YouTube
+
+Videos made from footage (their timeline is edit.json; change it only with these commands):
+node video.mjs media  <video>             the footage, photos and sounds in this video
+node video.mjs media  <video> add <file or folder>    from the footage folder or the video's own folder
+node video.mjs media  <video> <name>      what is in it: shots, shake, sharpness, loudness, words
+node video.mjs media  <video> <name> pictures [from-to]    still pictures with their times, to look at
+node video.mjs media  <video> <name> remove    take it out of the project; the original stays
+node video.mjs transcribe <video> [name]  speech recognition
+node video.mjs transcribe <video> <name> text "<corrected text>"
+node video.mjs timeline <video>           the timeline as text
+node video.mjs edit   <video> '<operations>'    change it; @file reads them from a file; without operations, explains them
+node video.mjs frames <video> 3,12.5 [tall] [keep]    pictures of the timeline at these seconds, as they will look; keep saves them in assets/
+node video.mjs speak  <video> [id|all]    generate voice-overs that have no voice
+
+For both kinds:
+node video.mjs image  <video> "<description>" [--ratio 16:9] [--size 2K] [--from assets/x.png] [--name lake]     generated picture -> assets/
+node video.mjs clip   <video> "<description>" [--seconds 5] [--ratio 16:9] [--size 1080p] [--from assets/x.png] [--sound]     generated video clip -> assets/
+node video.mjs clip   <video> resume      collect clips that were not finished when the studio stopped
+node video.mjs thumbnail <video>          thumbnail.js -> output/thumbnail.png
+node video.mjs speak  <video> [2|2:3|all] generate the voice for sentences without one, for scene 2, for its sentence 3, or for all
+node video.mjs music  <video> <style> [seed]     simple background music made here: ambient, lofi, calm, energetic
+node video.mjs compose <video> "<description>"   instrumental music from ElevenLabs
+
+Settings of the studio, the same as on its Settings page:
+node video.mjs settings                   everything: settings, keys (never shown in full), components, spending
+node video.mjs settings set <name> <value>
+node video.mjs settings key <name>        save a key; it is read from standard input. An empty one removes it
+node video.mjs settings test <key name>   try a key
+node video.mjs settings models <chat|voice|listen|images|video>    models at OpenRouter, with prices
+node video.mjs settings voices            voices at ElevenLabs
+node video.mjs components [add|remove <name>]    optional downloads
+
+Videos made on a schedule, by an AI alone (the studio has to be running):
+node video.mjs schedule                   what is planned, being made, or waiting for an answer
+node video.mjs schedule add '<order>'     without an order, explains it
+node video.mjs schedule run|remove <id>   start a planned one now, or take it off the plan
+node video.mjs schedule answer <id> "<text>" | stop <id> | continue <id> | log <id>
+
+Only scenes that changed are rendered again. Commands that cost money first say how much; add --yes after the user agreed.`;
+const die=m=>{console.error(C.hide(m?.message||m));process.exit(1)};
+const progress=(p,text)=>{if(process.env.STUDIO)console.log(`@${p.toFixed(3)} ${text}`)};
+// A person agrees to a price by pressing the button in the studio or with --yes. In scheduled videos the limits decide.
+function agree(what,usd){const no=Spend.refusal(name,usd);if(no)die(no);if(process.env.STUDIO||YES||Spend.unattended())return;console.error(`${what} costs ${usd===null?'money, but the price is not known in advance':'about '+Spend.money(usd)}. Ask the user first, then run the same command with --yes.`);process.exit(2)}
+// Nobody is watching: an AI may work on its own video only, and may not change the rules it works under
+if(Spend.unattended()&&cmd!=='work'){const P=process.env.STUDIO_PROJECT;if(cmd==='settings'&&['set','key','test'].includes(name)||cmd==='components'&&name||cmd==='schedule'||cmd==='new')die('This is not possible while a scheduled video is being made.');if(P&&name&&!['settings','components','list'].includes(cmd)&&name!==P)die(`Only the video "${P}" can be changed now.`);if(cmd==='edit'&&rest[0]?.startsWith('@')){let f='';try{f=fs.realpathSync(rest[0].slice(1))}catch{}if(!f.startsWith(fs.realpathSync(L.dir(P))+'/'))die('Read operations from a file in the video\'s own folder.')}}
+if(cmd==='schedule'||cmd==='work'||cmd==='ask')try{const R=await import('./engine/runner.mjs'),when=t=>t?new Date(t).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'';
+  if(cmd==='work')await R.make(name);
+  else if(cmd==='ask'){const id=process.env.STUDIO_RUN_ID;if(!id)die('Only a scheduled video asks this way. Ask the user directly.');await R.ask(id,rest.join(' '));console.log('Asked. Stop working now; you continue when the user has answered.')}
+  else if(name==='add'){if(!rest.length)die('An order looks like this:\n'+R.HELP);let x;try{x=JSON.parse(rest.join(' '))}catch(e){die('This is not valid JSON: '+e.message)}const i=await R.add(x);console.log(`Planned: ${i.id}, ${i.next<=Date.now()?'as soon as the studio is free':when(i.next)}.${C.get('schedule.on')?'':' Scheduled videos are still turned off in Settings (schedule.on).'}`)}
+  else if(name==='remove'){await R.remove(rest[0]);console.log('Removed.')}else if(name==='run'){await R.runNow(rest[0]);console.log('It starts as soon as the studio is free.')}
+  else if(name==='answer'){await R.answer(rest[0],rest.slice(1).join(' '));console.log('It continues.')}else if(name==='continue'){await R.resume(rest[0]);console.log('It continues.')}
+  else if(name==='stop'){const r=R.load(rest[0]);await R.markStopped(r.id);if(r.state==='running'&&r.pid)try{process.kill(r.pid,'SIGTERM')}catch{}console.log('Stopped.')}
+  else if(name==='log')for(const l of R.load(rest[0]).log)console.log(`${when(l.at)}  ${l.text}`);
+  else if(name)die(HELP);else{if(!C.get('schedule.on'))console.log('Scheduled videos are turned off in Settings (schedule.on).\n');for(const i of R.items())if(i.next)console.log(`planned  ${i.id}  ${i.title}  ${when(i.next)}${['daily','weekly'].includes(i.when.type)?`, then ${i.when.type}`:''}`);for(const r of R.runs())console.log(`${r.state.padEnd(8)} ${r.id}  ${r.project||r.title}  ${r.state==='done'?'':R.stagesOf(r.kind)[r.stage]||''}${r.question?`\n         ${r.question.text.replace(/\n/g,'\n         ')}`:''}${r.error?`\n         ${r.error}`:''}`)}
+  process.exit()}catch(e){die(e)}
+if(cmd==='settings')try{const [a,...b]=rest;
+  if(!name){let g='';for(const s of C.all()){if(s.group!==g)console.log(`\n${C.GROUPS[g=s.group]}`);console.log(`  ${s.name} = ${s.value===null?`(${s.empty||'empty'})`:s.value===''?'(not chosen)':s.value}\n      ${s.label}. ${s.help}${s.options?` Choices: ${Object.keys(s.options).join(', ')}.`:''}`)}
+    console.log('\nKeys');for(const k of C.keys())console.log(`  ${k.name}: ${k.set?`set, ends in ${k.ends}${k.from==='.env'?', from .env':''}`:'not set'}`);
+    console.log('\nComponents');for(const c of K.list())console.log(`  ${c.name}: ${c.installed?'installed':`not installed, ${c.about?'about ':''}${K.size(c.bytes)} to download`}`);
+    console.log(`\nSpent this month: ${Spend.money(Spend.totals('').month)}`)}
+  else if(name==='set'){const v=C.set(a,b.join(' '));console.log(`${a} = ${v===null?'(empty)':v}`)}
+  else if(name==='key'){if(b.length)die('Give the key on standard input, so it does not appear in the list of running programs.');C.setKey(a,fs.readFileSync(0,'utf8'));const k=C.keys().find(k=>k.name===a);console.log(k.set?`Saved, ends in ${k.ends}. Try it with: node video.mjs settings test ${a}`:'Removed.')}
+  else{const S=await import('./engine/services.mjs');if(name==='test')console.log(await S.testKey(a));
+    else if(name==='models')for(const m of await S.models(a))console.log(`${m.id}  ${m.note||''}${m.durations?`${m.durations.join('/')} s, ${m.resolutions.join('/')}, ${m.ratios.join(' ')}`:''}`);
+    else if(name==='voices')for(const v of await S.elevenVoices())console.log(`${v.id}  ${v.name}${v.own?' (yours)':''}`);else die(HELP)}
+  process.exit()}catch(e){die(e)}
+if(cmd==='components')try{if(name==='add'){await K.add(rest[0],(p,t)=>process.env.STUDIO?progress(p,t):process.stderr.isTTY?process.stderr.write(`\r${t} ${Math.round(p*100)}%   `):0);console.log(`${rest[0]} is installed.`)}else if(name==='remove'){K.remove(rest[0]);console.log('Removed.')}else for(const c of K.list())console.log(`${c.installed?'installed    ':'not installed'}  ${c.name.padEnd(16)} ${K.size(c.bytes).padStart(7)}  ${c.label}. ${c.help}`);process.exit()}catch(e){die(e)}
+if(cmd==='list'){console.log(L.list().join('\n'));process.exit()}
+if(!cmd||!name)die(HELP);
+if(cmd==='new'){const film=rest[0]==='--footage',repo=rest[0]==='--repo'?rest[1]:undefined;if(rest[0]&&!film&&!repo)die(HELP);try{L.create(name,repo,film?{footage:true,format:rest[1]||'wide'}:{})}catch(e){die(e.message)}console.log(film?`Created ${L.dir(name)}. Add footage with: node video.mjs media ${name} add <file or folder>`:`Created ${L.dir(name)}. Start with SCRIPT.md, then scenes.js.`);process.exit()}
+if(!L.exists(name))die(`No video called "${name}". Videos: ${L.list().join(', ')||'none yet'}`);
+const V=L.dir(name),FILM=L.kind(name)==='footage',T=L.timings(name),JOBS=Math.max(1,Math.min(+process.env.RENDER_JOBS||4,os.cpus().length));
+const browser=()=>chromium().catch(die);
+async function open(b,guide,extra=''){const p=await b.newPage({viewport:{width:1920,height:guide?1380:1080}});p.on('pageerror',e=>die('scenes.js: '+e.message));
+  // Scenes are code, sometimes written by an AI alone: they may load the studio's and this video's files, nothing else on this computer
+  const own=[ROOT+'/engine',ROOT+'/node_modules',V].map(d=>fs.realpathSync(d)+'/');await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.protocol==='file:'){let f='';try{f=fs.realpathSync(decodeURIComponent(u.pathname))}catch{}return own.some(d=>f.startsWith(d))?r.continue():r.abort()}return ['data:','blob:'].includes(u.protocol)||!Spend.unattended()?r.continue():r.abort()});
+  await p.goto(`file://${ROOT}/engine/page.html?video=${name}&base=${encodeURIComponent(`file://${V}/`)}${extra}`);if(guide)await p.evaluate(()=>document.body.classList.add('guide'));return p}
+const ready=async(p,n)=>{await p.evaluate(n=>{window.CLIPS=[];load(n)},n-1).catch(()=>{});await clipFrames(p);await p.evaluate(async n=>{load(n);seek(0,true);await window._wait;await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode()))},n-1).catch(e=>die('scenes.js: '+e.message.split('\n')[0].replace(/^page.evaluate: (Error: )?/,'')))};
+// P.clip: footage inside a drawn scene is turned into single pictures, so every frame is exact
+async function clipFrames(p){const list=await p.evaluate(()=>window.CLIPS||[]),M=list.length&&await import('./engine/media.mjs');for(const c of list){const f=M.source(name,{file:c.src}),key=L.hash('1',c.src,String(fs.statSync(f).mtimeMs),JSON.stringify([c.in,c.dur,c.w])),d=`${V}/build/clips/${key}`;if(!fs.existsSync(d+'/done')){fs.mkdirSync(d,{recursive:true});ff(['-ss',String(c.in),'-t',c.dur.toFixed(3),'-i',f,'-an','-vf',`fps=${FPS},scale=${c.w}:-2`,'-q:v','3',d+'/%05d.jpg']);fs.writeFileSync(d+'/done','')}
+  await p.evaluate(([k,d,n])=>{(window.FRAMES??={})[k]={d,n}},[c.key,`build/clips/${key}`,fs.readdirSync(d).length-1])}}
+const ff=a=>execFileSync('ffmpeg',['-y','-loglevel','error',...a],{stdio:['ignore','inherit','inherit']});
+const frames=(n,lead)=>Math.round((T[n-1].duration+lead)*FPS);
+
+async function picture(kind){ // renders the scenes that changed and joins them; returns the file
+  const guide=kind==='guide',out=`${V}/build/${kind}`,lead=guide?COUNT:0;fs.mkdirSync(out,{recursive:true});fs.mkdirSync(V+'/output',{recursive:true});
+  const files=f=>fs.existsSync(f)?fs.readdirSync(f,{recursive:true}).map(x=>`${f}/${x}`).filter(x=>fs.statSync(x).isFile()).sort():[];
+  const look=L.hash('v1',kind,...['page.html','style.css','engine.js','parts.js'].map(f=>fs.readFileSync(`${ROOT}/engine/${f}`)),fs.readFileSync(V+'/scenes.js'),...files(V+'/assets').flatMap(f=>[f.slice(V.length),fs.readFileSync(f)]));
+  const key=n=>L.hash(look,String(n),String(T.length),JSON.stringify(T[n-1])),mp4=n=>`${out}/${pad(n)}.mp4`,mark=n=>`${out}/${pad(n)}.key`;
+  const q=T.map((_,i)=>i+1).filter(n=>!(fs.existsSync(mp4(n))&&fs.existsSync(mark(n))&&fs.readFileSync(mark(n),'utf8')===key(n))).sort((a,b)=>T[b-1].duration-T[a-1].duration);
+  const all=q.reduce((a,n)=>a+frames(n,lead),0),count=q.length;let done=0;
+  if(count){const b=await browser();progress(0,`Drawing ${count} scene${count>1?'s':''}`);
+    await Promise.all(Array.from({length:Math.min(JOBS,count)},async()=>{let n;while((n=q.shift())){const p=await open(b,guide);await ready(p,n);const N=frames(n,lead);fs.rmSync(mark(n),{force:true});
+      const f=spawn('ffmpeg',['-y','-loglevel','error','-f','image2pipe','-c:v','mjpeg','-framerate',FPS,'-i','-','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-preset','fast','-crf','17','-threads','3','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-r',FPS,mp4(n)],{stdio:['pipe','inherit','inherit']});
+      f.on('error',e=>die('ffmpeg: '+e.message));f.stdin.on('error',()=>{});const closed=new Promise(r=>f.on('close',r));
+      let img;for(let i=0;i<N;i++){const changed=await p.evaluate(async([t,g])=>{const h=seek(t,g),c=h!==window._p;window._p=h;await window._wait;return c},[i/FPS-lead,guide]);if(changed||!img)img=await p.screenshot({type:'jpeg',quality:95});
+        if(!f.stdin.write(img))await Promise.race([closed,new Promise(r=>f.stdin.once('drain',r))]);if(++done%45===0)progress(done/all*.95,`Drawing ${count} scene${count>1?'s':''}`)}
+      f.stdin.end();if(await closed)die(`Scene ${n} could not be encoded.`);fs.writeFileSync(mark(n),key(n));await p.close();console.log(`scene ${n}: ${N} frames`)}}));
+    await b.close()}else console.log('No scene has changed.');
+  fs.writeFileSync(out+'/list.txt',T.map((_,i)=>`file '${mp4(i+1).replace(/'/g,"'\\''")}'`).join('\n'));
+  const file=kind==='final'?`${out}/picture.mp4`:`${V}/output/${kind}.mp4`;ff(['-f','concat','-safe','0','-i',out+'/list.txt','-c','copy','-movflags','+faststart',file]);return file}
+
+const span=t=>{const m=/^([\d.]+)-([\d.]+)$/.exec(t||'');if(!m)die('Give the part as from-to in seconds, for example 1.2-1.9.');return [+m[1],+m[2]]};
+if(FILM&&['times','stills','review','check','guide','clean','voice'].includes(cmd))die(`"${name}" is made from footage. Use timeline, frames and edit instead.`);
+if(!FILM&&['transcribe','timeline','edit','frames'].includes(cmd))die(`"${name}" is a video with a script, not one made from footage.`);
+if(FILM&&['final','speak','timeline','edit','frames'].includes(cmd)||['media','transcribe','verify'].includes(cmd))try{
+  const E=await import('./engine/edit.mjs'),M=await import('./engine/media.mjs'),F=await import('./engine/film.mjs');
+  if(cmd==='media'){const [a,b,c]=rest;if(!a)console.log(M.describe(name));else if(a==='add'){if(!b)die('Say which file or folder.');const r=await M.add(name,b,progress);console.log(`Added: ${r.ids.join(', ')}${r.bad.length?`\nNot usable: ${r.bad.join(' ')}`:''}`)}else if(b==='pictures'){const [f,t]=c?span(c):[];console.log((await M.sheet(name,a,f,t)).join('\n'))}else if(b==='remove'){await M.forget(name,a);console.log('Removed. The original file was not touched.')}else if(b)die(HELP);else{await M.prepare(name,a,p=>progress(p,'Preparing footage'));console.log(M.describe(name,a))}}
+  else if(cmd==='transcribe'){const S=await import('./engine/listen.mjs'),[a,b,...c]=rest;if(b==='text'){S.correct(name,a,c.join(' '));console.log('Saved.')}else{const p=S.plan(name,a?[a]:null);if(!p.ids.length)die('Everything with sound already has a transcript.');if(p.provider!=='vosk')agree(`Speech recognition for ${L.mmss(p.seconds)}`,await S.estimate(p));for(const id of await S.transcribe(name,p,progress))console.log(`${id}: ${M.transcript(name,id).words.length} words, ${M.transcript(name,id).language||'language not given'}`)}}
+  else if(cmd==='timeline'){console.log(E.describe(name));const bad=F.problems(name);if(bad.length)console.log('\nTo look at:\n'+bad.join('\n'))}
+  else if(cmd==='edit'){if(!rest.length)die(E.HELP);let q=rest[0]==='-'?fs.readFileSync(0,'utf8'):rest[0].startsWith('@')?fs.readFileSync(rest[0].slice(1),'utf8'):rest.join(' ');try{q=JSON.parse(q)}catch(e){die('This is not valid JSON: '+e.message)}const r=await E.apply(name,q);console.log((r.ids.filter(Boolean).length?`Done: ${r.ids.filter(Boolean).join(', ')}\n`:'Done.\n')+E.describe(name))}
+  else if(cmd==='frames'){const t=(rest[0]||'').split(',').map(Number);if(t.some(x=>!Number.isFinite(x)))die('Give the seconds, for example 3,12.5');let f=await F.stills(name,t,rest.includes('tall')?'tall':rest.includes('wide')?'wide':undefined);if(rest.includes('keep'))f=f.map(x=>{const to=`assets/frame-${(+x.split('/').pop().slice(0,-4)).toFixed(2).replace('.','-')}.jpg`;fs.mkdirSync(V+'/assets',{recursive:true});fs.copyFileSync(x,`${V}/${to}`);return to});console.log(f.join('\n'))}
+  else if(cmd==='final')console.log(await F.render(name,progress));
+  else if(cmd==='verify'){const X=await import('./engine/verify.mjs'),bad=[...await X.verify(name),...X.publishProblems(name)];console.log(bad.join('\n')||'No problems found.');if(bad.length)process.exit(1)}
+  else{const {say,estimate}=await import('./engine/speech.mjs'),vo=L.settings(name).voice;if(!vo?.provider)die('Choose a voice in the studio first.');const all=E.load(name).over.filter(o=>o.type==='voice'),todo=rest[0]==='all'?all:rest[0]?all.filter(o=>o.id===rest[0]):all.filter(o=>!o.file);if(!todo.length)die('There is no voice-over to generate.');agree(`Generating ${todo.length} voice-over${todo.length>1?'s':''}`,await estimate(vo,todo.reduce((a,o)=>a+o.text.length,0)));let k=0;for(const o of todo){progress(k++/todo.length,'Generating the voice');await E.setVoice(name,o.id,await say(name,L.spoken(o.text,vo.say),vo),'voice')}console.log(`${todo.length} voice-overs`)}
+  process.exit()}catch(e){die(e)}
+if(cmd==='repo')try{const R=await import('./engine/repo.mjs'),[a,b,c]=rest;if(!['files','search','read','copy'].includes(a)||a!=='files'&&!b)die(HELP);console.log(R[a](name,b,c));process.exit()}catch(e){die(e)}
+if(cmd==='image'||cmd==='clip')try{const G=await import('./engine/generate.mjs'),o={},w=[];for(let i=0;i<rest.length;i++){const k=/^--(ratio|size|seconds|from|name|sound)$/.exec(rest[i])?.[1];if(k==='sound')o.sound=true;else if(k)o[k==='size'?'resolution':k]=rest[++i];else if(rest[i].startsWith('--'))die(HELP);else w.push(rest[i])}
+  const show=r=>console.log(`${r.file}${r.media?`\nIn the project as: ${r.media}`:''}`);if(cmd==='clip'&&w[0]==='resume'&&w.length===1){const r=await G.resume(name,progress);r.forEach(show);if(!r.length)console.log('Nothing is waiting.');process.exit()}
+  const p=await G.plan(name,cmd,{...o,prompt:w.join(' ')});agree(cmd==='image'?'A picture':`A clip of ${p.seconds} s in ${p.resolution||'standard quality'}`,p.usd);progress(.05,cmd==='image'?'Making the picture':'Making the clip');show(cmd==='image'?await G.image(name,p):await G.clip(name,p,progress));process.exit()}catch(e){die(e)}
+if(cmd==='voice')try{const [w,a,b]=rest,[s,k]=(w||'').split(':').map(Number),scene=T[s-1];if(!scene)die('Say which scene and sentence, for example 2:3.');if(a==='undo')console.log(L.undoRecording(name,s)?'Done.':'There is nothing to undo.');else{if(!scene.lines[k-1])die('There is no such sentence.');
+    if(a==='remove')L.removeLines(name,s,scene,[k-1]);else if(a==='cut'||a==='keep')L.editLine(name,s,scene,k-1,{steps:[{[a]:span(b)}]});else if((a==='volume'||a==='pause')&&Number.isFinite(+b))L.editLine(name,s,scene,k-1,{[a]:+b});else die(HELP);console.log('Done. Take it back with: voice '+name+' '+s+' undo')}process.exit()}catch(e){die(e)}
+if(cmd==='times'){let t=0;for(const s of T){console.log(`${mmss(t)}  ${s.duration.toFixed(1).padStart(5)}s  ${s.title}`);t+=s.duration}console.log(`total ${mmss(t)}`)}
+else if(cmd==='stills'){const out=V+'/build/stills';fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
+  const at=rest[0]?rest[0].split(',').map(x=>x.split(':').map(Number)):T.flatMap((s,i)=>[.12,.3,.5,.7,.85,.98].map(f=>[i+1,+(s.duration*f).toFixed(1)]));
+  const b=await browser(),p=await open(b,true);
+  for(const [n,t] of at){await ready(p,n);await p.evaluate(async t=>{seek(t,true);await window._wait},t);await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:`${out}/${pad(n)}_${String(Math.round(t*10)).padStart(4,'0')}.png`})}
+  await b.close();for(const n of new Set(at.map(a=>a[0])))ff(['-pattern_type','glob','-i',`${out}/${pad(n)}_*.png`,'-vf','scale=960:-1,tile=2x3:padding=8','-frames:v','1',`${out}/sheet${pad(n)}.png`]);console.log(out)}
+else if(cmd==='guide'||cmd==='clean')console.log(await picture(cmd));
+else if(cmd==='final'){
+  const gaps=T.flatMap((s,i)=>L.recordedIn(name,i+1,s).map((r,k)=>r?null:`scene ${i+1}, sentence ${k+1}`)).filter(Boolean);
+  if(gaps.length)die(`Not recorded yet: ${gaps.slice(0,5).join('; ')}${gaps.length>5?`; and ${gaps.length-5} more`:''}.`);
+  const pic=await picture('final');progress(.96,'Adding your voice');
+  const wav=V+'/build/final/voice.wav',parts=T.map((s,i)=>L.voice(name,i+1,s,frames(i+1,0))),x=new Int16Array(parts.reduce((a,p)=>a+p.length,0));let o=0;for(const p of parts){x.set(p,o);o+=p.length}
+  fs.writeFileSync(wav,L.writeWav(x));
+  const out=V+'/output/final.mp4',tmp=V+'/build/final/final.mp4',mu=L.settings(name).music;
+  try{await master({picture:pic,sound:wav,seconds:x.length/RATE,music:mu?.file&&V+'/'+mu.file,level:mu?.level??-14,out:tmp,pre:TIDY})}catch(e){die(e)}
+  fs.renameSync(tmp,out);
+  // captions: up to two lines of 42 characters, split in proportion to length
+  const tc=t=>{const ms=Math.round(t*1000);return `${pad(Math.floor(ms/3600000))}:${pad(Math.floor(ms/60000)%60)}:${pad(Math.floor(ms/1000)%60)},${String(ms%1000).padStart(3,'0')}`};
+  let base=0,k=0,srt='',chap='';T.forEach((s,i)=>{chap+=`${mmss(base)} ${s.title.replace(/^\d+\.\s*/,'')}\n`;for(const l of s.lines){const rows=[''];for(const w of l.text.split(' ')){if(rows.at(-1)&&(rows.at(-1)+' '+w).length>42)rows.push('');rows[rows.length-1]+=(rows.at(-1)?' ':'')+w}
+    let c=0;for(let j=0;j<rows.length;j+=2){const two=rows.slice(j,j+2),len=two.join(' ').length+1,f=x=>base+l.start+(l.end-l.start)*Math.min(1,x/(l.text.length+1));srt+=`${++k}\n${tc(f(c))} --> ${tc(f(c+len))}\n${two.join('\n')}\n\n`;c+=len}}
+    base+=frames(i+1,0)/FPS});
+  fs.writeFileSync(V+'/output/captions.srt',srt);fs.writeFileSync(V+'/output/chapters.txt',chap);progress(1,'Done');console.log(out)}
+else if(cmd==='thumbnail'){if(!fs.existsSync(V+'/thumbnail.js'))die('This video has no thumbnail.js yet.');fs.mkdirSync(V+'/output',{recursive:true});const b=await browser(),p=await open(b,false,'&thumb=1');await ready(p,1);await p.evaluate(()=>seek(1e6,false));
+  const big=V+'/build/thumbnail.png',out=V+'/output/thumbnail.png';await p.screenshot({path:big});await b.close();ff(['-i',big,'-vf','scale=1280:720:flags=lanczos',out]);console.log(out)}
+else if(cmd==='review'){const b=await browser(),p=await open(b,false);const n=await p.evaluate(()=>SCENES.length);let bad=0;const say=(s,t,m)=>{bad++;console.log(`scene ${s}${t===null?'':` at ${t.toFixed(1)}s`}: ${m}`)};
+  if(n!==T.length)say(Math.min(n,T.length)+1,null,`SCRIPT.md has ${T.length} scenes, scenes.js has ${n}`);
+  for(let i=1;i<=Math.min(n,T.length);i++){const e=await p.evaluate(i=>{try{load(i-1);return ''}catch(e){return e.message}},i);if(e){say(i,null,e.replace(/^scene \d+: /,''));continue}
+    await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))});
+    const seen=new Map();let empty=0;for(let t=.5;t<T[i-1].duration;t+=.5){const r=await p.evaluate(t=>{seek(t,false);return problems()},t);for(const m of r.out){const q=seen.get(m)||{t,n:0};q.n++;seen.set(m,q)}empty=r.blank?empty+.5:0;if(empty===2.5)say(i,t-2,'the picture is empty for more than 2 seconds')}
+    for(const [m,q] of seen)if(q.n>1||!m.startsWith('texts'))say(i,q.t,m)} // a single overlap is one part replacing another
+  await b.close();console.log(bad?`${bad} thing${bad>1?'s':''} to look at`:'No problems found.')}
+else if(cmd==='speak'){const {say,estimate}=await import('./engine/speech.mjs'),vo=L.settings(name).voice;if(!vo?.provider)die('Choose a voice in the studio first.');
+  const [a,k]=(rest[0]||'').split(':'),only=a&&a!=='all'?+a:0;if(only&&!T[only-1])die('No such scene.');
+  const todo=T.flatMap((s,i)=>{const r=L.recordedIn(name,i+1,s);return s.lines.map((l,j)=>({s:i+1,j,text:l.text,have:!!r[j],before:s.lines[j-1]?.text,after:s.lines[j+1]?.text}))}).filter(x=>k?x.s===only&&x.j===+k-1:only?x.s===only:a==='all'||!x.have);
+  if(!todo.length)die('Every sentence already has a voice.');const spoken=t=>L.spoken(t,vo.say);
+  {const n=todo.reduce((a,x)=>a+spoken(x.text).length,0);agree(`Generating ${todo.length} sentence${todo.length>1?'s':''}`,await estimate(vo,n))}
+  const got=new Map(),q=[...todo];let n=0,err;progress(0,'Generating the voice');
+  await Promise.all([1,2,3].map(async()=>{let x;while(!err&&(x=q.shift()))try{const pcm=await say(name,spoken(x.text),vo,{before:x.before&&spoken(x.before),after:x.after&&spoken(x.after)});if(!got.has(x.s))got.set(x.s,[]);got.get(x.s).push({line:x.j,pcm,kind:'voice'});progress(++n/todo.length,'Generating the voice')}catch(e){err=e}}));
+  for(const [s,c] of got)L.addClips(name,s,T[s-1],c); // keep what was paid for, even if a later sentence failed
+  if(err)die(err.message);console.log(`${n} sentences`)}
+else if(cmd==='music'||cmd==='compose'){fs.mkdirSync(V+'/audio',{recursive:true});let file;try{
+    if(cmd==='music'){file='audio/music-generated.wav';(await import('./engine/music.mjs')).generate(rest[0],90,+rest[1]||1,V+'/'+file)}
+    else{if(!rest[0])die('Describe the music.');agree('Composing music',null);progress(.1,'Composing music');file='audio/music-composed.mp3';await(await import('./engine/speech.mjs')).compose(name,rest[0],Math.min(300,FILM?(await import('./engine/layout.mjs')).layout((await import('./engine/edit.mjs')).load(name)).duration||60:T.reduce((a,s)=>a+s.duration,0)),V+'/'+file)}}catch(e){die(e.message)}
+  L.setSettings(name,{music:{level:C.get('music.level'),...L.settings(name).music,file,about:rest[0]}});console.log(V+'/'+file)}
+else if(cmd==='check'){const C=V+'/code',list=JSON.parse(fs.readFileSync(C+'/check.json'));if(!K.findBin('ldc2'))die('The D compiler is not installed. Add it in Settings, or with: node video.mjs components add ldc');
+  const env={...process.env,PATH:K.PATH()},opt={cwd:C+'/project',env},out=V+'/build/check';fs.mkdirSync(out,{recursive:true});
+  execFileSync('dub',['build','--compiler=ldc2'],{...opt,stdio:['ignore','ignore','inherit']});
+  const data=k=>execFileSync('dub',['describe','--compiler=ldc2',`--data=${k}`,'--data-list'],{...opt,stdio:['ignore','pipe','ignore']}).toString().split('\n').map(x=>x.trim()).filter(Boolean);
+  const inc=data('import-paths').map(x=>'-I'+x),libs=data('linker-files').filter(x=>x.endsWith('.a'));
+  const b=await browser(),p=await open(b,false);for(const c of list){const x=await p.evaluate(n=>{seek(load(n-1),false);return [...document.querySelector('pre.code').children].map(x=>x.textContent).join('\n')},c.scene);
+    fs.writeFileSync(`${C}/screen${c.scene}.d`,c.wrap?`import std.stdio;\n${(c.imports||[]).map(i=>`import ${i};\n`).join('')}\nvoid main()\n{\n${x}\n}\n`:x+'\n')}await b.close();
+  const run=(x,a)=>new Promise(r=>{let o='';const c=spawn(x,a,{...opt,stdio:['ignore','pipe','pipe']});c.stdout.on('data',d=>o+=d);c.stderr.on('data',d=>o+=d);c.on('close',code=>r([code,o]))});
+  const todo=[...list];await Promise.all([1,2,3].map(async()=>{let c;while((c=todo.shift())){const f=`${C}/screen${c.scene}.d`,x=`${out}/screen${c.scene}`;const [code,log]=await run('ldc2',['-g','-d',...inc,f,...libs,`-od=${out}/obj${c.scene}`,`-of=${x}`]);let ok,txt=log;
+    if(c.error)ok=code!==0&&log.includes(c.error);else{ok=code===0;if(ok){const [rc,o]=await run(x,[]);ok=rc===0;txt=o}}
+    fs.writeFileSync(x+'.txt',txt);if(!ok)process.exitCode=1;console.log(`scene ${c.scene}: ${ok?'ok':'FAILED'}${c.error?' (fails to compile, as intended)':''}  build/check/screen${c.scene}.txt`)}}))}
+else die(HELP);

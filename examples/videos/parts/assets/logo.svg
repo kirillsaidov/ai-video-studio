@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <title>pandaframe</title>
+  <!-- ears -->
+  <circle cx="27" cy="27" r="16" fill="#1e2433"/>
+  <circle cx="101" cy="27" r="16" fill="#1e2433"/>
+  <!-- the face is a table: a frame with a header row and cells -->
+  <rect x="12" y="22" width="104" height="96" rx="20" fill="#ffffff" stroke="#1e2433" stroke-width="6"/>
+  <path d="M15 42 V40 A15 15 0 0 1 30 25 H98 A15 15 0 0 1 113 40 V42 Z" fill="#b03931"/>
+  <g stroke="#d5d9e2" stroke-width="2">
+    <line x1="15" y1="92" x2="113" y2="92"/>
+    <line x1="47" y1="42" x2="47" y2="115"/>
+    <line x1="81" y1="42" x2="81" y2="115"/>
+  </g>
+  <!-- eye patches as two dark cells, eyes, nose -->
+  <rect x="24" y="52" width="30" height="24" rx="10" fill="#1e2433" transform="rotate(-12 39 64)"/>
+  <rect x="74" y="52" width="30" height="24" rx="10" fill="#1e2433" transform="rotate(12 89 64)"/>
+  <circle cx="42" cy="63" r="4.5" fill="#ffffff"/>
+  <circle cx="86" cy="63" r="4.5" fill="#ffffff"/>
+  <ellipse cx="64" cy="82" rx="7" ry="5" fill="#1e2433"/>
+  <path d="M57 98 Q64 104 71 98" fill="none" stroke="#1e2433" stroke-width="3" stroke-linecap="round"/>
+</svg>

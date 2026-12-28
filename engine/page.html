@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><title>video</title>
+<script>
+// page.html?video=<name> : paths inside a video's scenes.js are relative to videos/<name>/
+const VIDEO=new URLSearchParams(location.search).get('video'),ENGINE=new URL('.',location.href).href;
+document.write(`<base href="${new URLSearchParams(location.search).get('base')||new URL('../videos/'+VIDEO+'/',ENGINE).href}"><link rel="stylesheet" href="${ENGINE}style.css">`);
+</script>
+<div id="stage"></div>
+<div id="strip"><div id="bar"></div><div id="now"></div><div id="next"></div><div id="meta"></div><div id="count"></div></div>
+<script>document.write(`<script src="build/timings.js"><\/script><script src="${ENGINE}engine.js"><\/script><script src="${ENGINE}parts.js"><\/script><script src="${new URLSearchParams(location.search).get("thumb")?"thumbnail.js":"scenes.js"}"><\/script>`)</script>

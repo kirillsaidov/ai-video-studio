@@ -1,0 +1,7 @@
+# More folders inside the container: copy this file to compose.override.yaml and edit it.
+# Folders under /repos can be chosen when you create a video.
+services:
+  studio:
+    volumes:
+      - ~/work/another-project:/repos/another-project:ro
+      - ~/Pictures/logos:/repos/logos:ro

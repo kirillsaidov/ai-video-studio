@@ -1,0 +1,35 @@
+services:
+  studio:
+    build:
+      context: .
+      args:
+        PUID: ${PUID:-1000}
+        PGID: ${PGID:-1000}
+    image: video-studio
+    init: true
+    restart: unless-stopped
+    ports:
+      # Only this computer can open it. The studio can run commands, so do not publish it to a network.
+      - "127.0.0.1:${PORT:-4600}:4600"
+    environment:
+      PUBLIC_PORT: ${PORT:-4600}
+      RENDER_JOBS: ${RENDER_JOBS:-4}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      TZ: ${TZ:-UTC} # for scheduled videos
+    volumes:
+      - ${VIDEOS_DIR:-./videos}:/app/videos
+      - ${REPOS_DIR:-./repos}:/repos:${REPOS_MODE:-ro}
+      - ${FOOTAGE_DIR:-./footage}:/footage:ro # originals are only read
+      - data:/data # settings, keys, spending, schedule, and what you download in the app
+      - claude:/home/node/.claude # Claude Code login and conversations
+      - opencode:/home/node/.local/share # opencode conversations
+      - dub:/home/node/.dub # downloaded D packages
+    shm_size: 1gb
+
+volumes:
+  data:
+  claude:
+  opencode:
+  dub:

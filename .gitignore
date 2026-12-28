@@ -1,0 +1,18 @@
+node_modules/
+toolchain/
+repos/
+footage/
+data/
+.env
+compose.override.yaml
+
+# videos: keep the script, scenes and code; recordings and rendered files stay out of git
+videos/*/audio/*
+videos/*/build/
+videos/*/output/
+videos/*/footage/
+videos/*/code/project/report
+examples/videos/*/build/
+examples/videos/*/output/
+.claude/settings.local.json
+.dub/

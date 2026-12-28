@@ -1,0 +1,14 @@
+---
+name: review-video
+description: Check a video's pictures, code and claims before recording or publishing. Use after building or changing scenes, or when asked whether a video is ready.
+---
+# Review a video
+
+1. `node video.mjs review <video>` finds cut-off, tiny or overlapping text, missing images, empty pictures, and phrases missing from the script.
+2. `node video.mjs check <video>` compiles the code, for videos with `code/check.json`.
+3. Look at every scene. `node video.mjs stills <video> 1:3,1:9,2:4` (scene:second) prints the picture files; open them.
+   Choose moments just after something appears and just before it leaves. Look for: attention on the right thing, unused space,
+   text appearing before it is mentioned, highlighted parts matching the words.
+4. Compare the script with PLAN.md: every claim checked, every number with its comparison.
+
+Fix what you find, repeat step 1, and tell the user what you checked and what you could not. You cannot hear the recording; ask the user to listen.

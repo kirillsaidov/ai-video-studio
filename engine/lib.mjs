@@ -1,0 +1,130 @@
+// Shared by video.mjs and the studio: projects, script timing, recordings.
+import fs from 'fs';import {spawn} from 'child_process';import path from 'path';import crypto from 'crypto';import * as C from './config.mjs';
+export const ROOT=C.ROOT;const at=C.place;
+export const VIDEOS=at(process.env.VIDEOS_DIR,'videos');
+export const REPOS=process.env.REPOS_DIR?at(process.env.REPOS_DIR):null;
+export const FOOTAGE=process.env.FOOTAGE_DIR?at(process.env.FOOTAGE_DIR):null;
+export const FPS=30,COUNT=3,RATE=48000;
+const LEAD=.7,GAP=.25,PARA=.8,TAIL=1.2; // seconds: before the first line, between sentences, between paragraphs, after the last line
+export const pad=n=>String(n).padStart(2,'0');
+export const mmss=t=>`${Math.floor(t/60)}:${pad(Math.floor(t%60))}`;
+export const validName=n=>typeof n==='string'&&/^[a-z0-9][a-z0-9-]{0,60}$/.test(n);
+export const dir=n=>`${VIDEOS}/${n}`;
+// Two kinds of video: a script with drawn pictures (SCRIPT.md), or a timeline of footage (edit.json)
+export const kind=n=>fs.existsSync(dir(n)+'/edit.json')?'footage':'script';
+export const exists=n=>validName(n)&&(fs.existsSync(dir(n)+'/SCRIPT.md')||fs.existsSync(dir(n)+'/edit.json'));
+export const list=()=>fs.existsSync(VIDEOS)?fs.readdirSync(VIDEOS).filter(exists).sort():[];
+const json=C.readJson,save=C.saveJson;
+export const hash=(...x)=>x.reduce((h,v)=>h.update(v).update('\0'),crypto.createHash('sha256')).digest('hex').slice(0,16);
+// project.json: {wpm, repo, voice, music}. What it does not say comes from the studio's settings.
+const usual=()=>{const v=Object.fromEntries(['source','model','voice','speed'].map(k=>[k,C.get('voice.'+k)]));return {wpm:C.get('pace'),...(v.source==='own'?{}:{voice:{provider:v.source,model:v.model,voice:v.voice,speed:v.speed}})}};
+export const settings=n=>({...usual(),...json(dir(n)+'/project.json',{})});
+export const setSettings=(n,x)=>save(dir(n)+'/project.json',{...json(dir(n)+'/project.json',{}),...x});
+export const repos=()=>REPOS&&fs.existsSync(REPOS)?fs.readdirSync(REPOS,{withFileTypes:true}).filter(d=>!d.name.startsWith('.')&&fs.statSync(`${REPOS}/${d.name}`,{throwIfNoEntry:false})?.isDirectory()).map(d=>d.name).sort():[];
+export function create(n,repo,{footage,format='wide'}={}){
+  if(!validName(n))throw Error('Use lowercase letters, digits and dashes for the name.');
+  if(fs.existsSync(dir(n)))throw Error(`A project named "${n}" already exists.`);
+  if(repo&&!repos().includes(repo))throw Error('That repository folder was not found.');
+  if(footage){if(!['wide','tall','both'].includes(format))throw Error('Choose wide, tall or both.');fs.mkdirSync(dir(n));save(dir(n)+'/edit.json',{version:1,format,clips:[],over:[]});fs.copyFileSync(ROOT+'/template/PLAN.md',dir(n)+'/PLAN.md');fs.copyFileSync(ROOT+'/template/thumbnail.js',dir(n)+'/thumbnail.js')}
+  else fs.cpSync(ROOT+'/template',dir(n),{recursive:true});
+  for(const d of footage?['footage','assets','audio','notes','output']:['assets','audio','code','notes','output'])fs.mkdirSync(`${dir(n)}/${d}`,{recursive:true});
+  setSettings(n,{wpm:C.get('pace'),...(repo?{repo}:{})});
+}
+// SCRIPT.md -> scenes with the time of every sentence. This is the timing of the recording and of the video.
+export function timings(n){
+  if(kind(n)==='footage'){fs.mkdirSync(dir(n)+'/build',{recursive:true});fs.writeFileSync(dir(n)+'/build/timings.js','window.TIMINGS=[]');return []}
+  const wpm=settings(n).wpm;
+  const T=fs.readFileSync(dir(n)+'/SCRIPT.md','utf8').split(/^## /m).slice(1).map(x=>{const [h,...r]=x.split('\n');
+    return {title:h.trim(),paras:r.join('\n').split(/\n\s*\n/).filter(p=>p.trim()).map(p=>p.trim().replace(/\s+/g,' ').split(/(?<=[.?!])\s+/))}}).filter(s=>s.paras.length).map((s,i)=>{
+      const rec=recorded(n,i+1,s.paras.flat()),lines=[];let t=LEAD,k=0;
+      for(const p of s.paras){for(const text of p){const q=rec[k++],d=q?.dur??text.split(' ').length/wpm*60;t+=q?.pause||0;lines.push({text,start:+t.toFixed(3),end:+(t+d).toFixed(3)});t+=d+GAP}t+=PARA-GAP}
+      return {title:s.title,lines,duration:+(lines.at(-1).end+TAIL).toFixed(3)}});
+  fs.mkdirSync(dir(n)+'/build',{recursive:true});fs.writeFileSync(dir(n)+'/build/timings.js','window.TIMINGS='+JSON.stringify(T));
+  return T;
+}
+
+// ---- Recordings. Files in audio/03/ are never changed. audio/03/lines.json says where each sentence comes from:
+// {lines:[{text,take,at,dur,kind,pause}], undo:[...]}  at = second in the file where the sentence starts; dur = its length in the video;
+// kind mic = read along with the video, so neighbours share a file; upload, voice, edit = a clip holding just this sentence;
+// pause = extra seconds before it.
+const recDir=(n,s)=>`${dir(n)}/audio/${pad(s)}`,recFile=(n,s)=>recDir(n,s)+'/lines.json';
+const newId=()=>new Date().toISOString().replace(/[:.]/g,'-')+'-'+crypto.randomBytes(2).toString('hex');
+export function recorded(n,s,texts){ // one entry per sentence, or null. Matched by text, so editing one sentence keeps the others.
+  const have=[...json(recFile(n,s),{lines:[]}).lines];
+  return texts.map(t=>{const i=have.findIndex(r=>r.text===t);return i<0?null:have.splice(i,1)[0]});
+}
+export const recordedIn=(n,s,scene)=>recorded(n,s,scene.lines.map(l=>l.text));
+function keep(n,s,lines){const old=json(recFile(n,s),{lines:[]});save(recFile(n,s),{lines:lines.filter(Boolean),undo:[...(old.undo||[]),old.lines].slice(-30)})}
+export function addRecording(n,s,scene,wav,{from,first,stop}){ // read along from sentence `first`; the file starts at scene second `from`
+  readWav(wav);const lines=recordedIn(n,s,scene),id=newId();let done=0;
+  scene.lines.forEach((l,i)=>{if(i>=first&&stop>=l.end-.15){lines[i]={text:l.text,take:id,at:+(l.start-from).toFixed(3),dur:+(l.end-l.start).toFixed(3),kind:'mic',...(lines[i]?.pause?{pause:lines[i].pause}:{})};done++}});
+  if(done){fs.mkdirSync(recDir(n,s),{recursive:true});fs.writeFileSync(`${recDir(n,s)}/${id}.wav`,wav);keep(n,s,lines)}
+  return {done,next:first+done};
+}
+export function addClips(n,s,scene,clips){ // [{line,pcm,kind,pause}] each clip is one whole sentence; one undo step
+  const lines=recordedIn(n,s,scene);fs.mkdirSync(recDir(n,s),{recursive:true});
+  for(const {line,pcm,kind,pause} of clips){if(!scene.lines[line])throw Error('No such sentence.');if(pcm.length<RATE*.1)throw Error('There is no sound in it.');
+    const id=newId();fs.writeFileSync(`${recDir(n,s)}/${id}.wav`,writeWav(pcm));const p=pause??lines[line]?.pause;
+    lines[line]={text:scene.lines[line].text,take:id,at:0,dur:+(pcm.length/RATE).toFixed(3),kind,...(p?{pause:p}:{})}}
+  keep(n,s,lines);
+}
+// Change one sentence: steps [{cut:[a,b]} or {keep:[a,b]}] in seconds, one after the other, then volume in dB, and the pause before it
+export function editLine(n,s,scene,k,{steps=[],volume=0,pause}={}){let x=sentence(n,s,scene,k);const had=recordedIn(n,s,scene)[k].pause||0;pause=pause===undefined||pause===null?had:Math.max(0,Math.min(5,+pause||0));volume=Math.max(-30,Math.min(30,+volume||0));
+  if(!steps.length&&!volume)return setPause(n,s,scene,k,pause);const F=RATE*.006|0;
+  for(const q of steps){const [a,b]=(q.cut||q.keep||[]).map(v=>Math.round(Math.max(0,Math.min(x.length/RATE,+v))*RATE));if(!(b>a))throw Error('Give the part as from-to, in seconds.');if((q.cut?x.length-(b-a):b-a)<RATE*.1)throw Error('Something has to remain. To delete the whole sentence, remove its recording.');
+    if(q.keep)x=x.slice(a,b);else{const y=new Int16Array(x.length-(b-a));y.set(x.subarray(0,a));y.set(x.subarray(b),a);for(let i=0;i<F;i++){if(a-1-i>=0)y[a-1-i]*=i/F;if(a+i<y.length)y[a+i]*=i/F}x=y}}
+  if(volume){const g=10**(volume/20);x=x.map(v=>Math.max(-32768,Math.min(32767,v*g)))}addClips(n,s,scene,[{line:k,pcm:x,kind:'edit',pause}])}
+export function removeLines(n,s,scene,which){keep(n,s,recordedIn(n,s,scene).map((r,i)=>which.includes(i)?null:r))}
+export function undoRecording(n,s){const x=json(recFile(n,s),null);if(!x?.undo?.length)return false;save(recFile(n,s),{lines:x.undo.at(-1),undo:x.undo.slice(0,-1)});return true}
+export const canUndo=(n,s)=>!!json(recFile(n,s),{}).undo?.length;
+export const audioStamp=n=>{const d=dir(n)+'/audio';return fs.existsSync(d)?fs.readdirSync(d).map(x=>fs.statSync(`${d}/${x}/lines.json`,{throwIfNoEntry:false})?.mtimeMs||0).join('_'):''};
+// Any audio file -> 48 kHz mono samples
+export const decode=(file,filters)=>new Promise((ok,no)=>{const o=[];let e='';const c=spawn('ffmpeg',['-loglevel','error','-i',file,'-vn',...(filters?['-af',filters]:[]),'-ac','1','-ar',String(RATE),'-f','s16le','-']);
+  c.stdout.on('data',d=>o.push(d));c.stderr.on('data',d=>e+=d);c.on('error',no);c.on('close',k=>{if(k)return no(Error('This file could not be read as audio.'));const b=Buffer.concat(o),x=new Int16Array(b.length>>1);for(let i=0;i<x.length;i++)x[i]=b.readInt16LE(i*2);ok(x)})});
+function loudness(x,step){const o=new Float32Array(Math.floor(x.length/step));for(let i=0;i<o.length;i++){let e=0;for(let k=i*step;k<(i+1)*step;k++)e+=x[k]*x[k];o[i]=Math.sqrt(e/step)/32768}return o}
+function speechLevel(v){const q=Float32Array.from(v).sort(),at=p=>q[Math.min(q.length-1,q.length*p|0)]||0;return Math.max(.0015,Math.min(at(.95)*.16,Math.max(at(.08)*3,at(.95)*.05)))}
+export function trimSilence(x){const step=RATE/100,v=loudness(x,step),th=speechLevel(v);let a=0,b=v.length-1;while(a<b&&v[a]<th)a++;while(b>a&&v[b]<th)b--;return x.slice(Math.max(0,(a-6)*step),Math.min(x.length,(b+13)*step))}
+// Divide one long reading into sentences: cut at pauses, preferring long ones and lengths that fit the text. Returns the K+1 cut times.
+export function splitSpeech(x,texts){
+  const step=RATE/50,v=loudness(x,step),th=speechLevel(v),K=texts.length;let a=0,b=v.length-1;while(a<b&&v[a]<th)a++;while(b>a&&v[b]<th)b--;
+  const sil=[];for(let i=a;i<=b;){if(v[i]>=th){i++;continue}let j=i;while(j<=b&&v[j]<th)j++;if(j-i>=5)sil.push({t:(i+j)/100,d:(j-i)/50});i=j}
+  const t0=Math.max(0,a/50-.1),t1=Math.min(x.length/RATE,(b+1)/50+.15),size=texts.map(t=>t.length+6),total=size.reduce((p,c)=>p+c,0),want=size.map(z=>z/total*(t1-t0));
+  const pts=[{t:t0,d:0},...sil,{t:t1,d:0}],M=pts.length;
+  if(M-1<K){let t=t0;return {sure:false,cuts:[t0,...want.map(w=>+(t+=w).toFixed(3))]}}
+  let cost=new Float64Array(M).fill(Infinity);cost[0]=0;const from=[];
+  for(let k=0;k<K;k++){const next=new Float64Array(M).fill(Infinity),f=new Int32Array(M);for(let j=k+1;j<M;j++){if(k===K-1&&j<M-1)continue;for(let i=k;i<j;i++){if(cost[i]===Infinity)continue;const e=(pts[j].t-pts[i].t-want[k])/(.22*want[k]+.35),c=cost[i]+e*e-(j<M-1?Math.min(1,pts[j].d)*3.5:0);if(c<next[j]){next[j]=c;f[j]=i}}}from.push(f);cost=next}
+  const cuts=[];let j=M-1;for(let k=K-1;k>=0;k--){cuts.unshift(+pts[j].t.toFixed(3));j=from[k][j]}
+  return {sure:true,cuts:[+t0.toFixed(3),...cuts]};
+}
+export const slice=(x,a,b)=>x.slice(Math.max(0,Math.round(a*RATE)),Math.round(b*RATE));
+export function readWav(b){ // 16-bit mono at 48 kHz, as the studio records
+  const bad=()=>{throw Error('Expected a 16-bit mono WAV recording at 48 kHz.')};
+  if(b.length<44||b.toString('latin1',0,4)!=='RIFF'||b.toString('latin1',8,12)!=='WAVE')bad();
+  let p=12,ok=false;while(p+8<=b.length){const id=b.toString('latin1',p,p+4),len=b.readUInt32LE(p+4);
+    if(id==='fmt ')ok=b.readUInt16LE(p+8)===1&&b.readUInt16LE(p+10)===1&&b.readUInt32LE(p+12)===RATE&&b.readUInt16LE(p+22)===16;
+    if(id==='data'){if(!ok)bad();const n=Math.min(len,b.length-p-8)>>1,o=new Int16Array(n);for(let i=0;i<n;i++)o[i]=b.readInt16LE(p+8+i*2);return o}
+    p+=8+len+(len&1)}bad()}
+export function writeWav(x){const b=Buffer.alloc(44+x.length*2);b.write('RIFF',0);b.writeUInt32LE(36+x.length*2,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(RATE,24);b.writeUInt32LE(RATE*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(x.length*2,40);for(let i=0;i<x.length;i++)b.writeInt16LE(x[i],44+i*2);return b}
+// The voice of one scene: sentences from different recordings, joined where it is quietest around the sentence start.
+export const voice=(n,s,scene,frames)=>mix(n,s,scene,frames).out;
+export function sentence(n,s,scene,k){const r=recordedIn(n,s,scene)[k];if(!r)throw Error('This sentence has no recording.');if(r.kind!=='mic')return readWav(fs.readFileSync(`${recDir(n,s)}/${r.take}.wav`));const {out,cuts}=mix(n,s,scene);return out.slice(Math.max(0,cuts[k]),cuts[k+1])}
+export function setPause(n,s,scene,k,pause){const l=recordedIn(n,s,scene);if(!l[k])throw Error('This sentence has no recording.');const {pause:_,...x}=l[k];l[k]=pause>0?{...x,pause}:x;keep(n,s,l)}
+function mix(n,s,scene,frames=Math.round(scene.duration*FPS)){
+  const total=Math.round(frames/FPS*RATE),out=new Int16Array(total),rec=recordedIn(n,s,scene),files={};
+  const pcm=id=>files[id]??=readWav(fs.readFileSync(`${recDir(n,s)}/${id}.wav`));
+  const src=scene.lines.map((l,i)=>rec[i]&&{x:pcm(rec[i].take),d:Math.round((l.start-rec[i].at)*RATE),id:rec[i].take,clip:rec[i].kind!=='mic'}); // sample k of the scene = x[k-d]
+  const joined=(a,b)=>a&&b&&a.id===b.id&&Math.abs(a.d-b.d)<RATE*.03;
+  const get=(q,k)=>q?(q.x[k-q.d]||0):0,W=RATE*.04|0;
+  const energy=(q,k)=>{let e=0;if(q)for(let i=k-W/2|0;i<k+W/2;i+=4){const v=get(q,i);e+=v*v}return e};
+  const cuts=[0];
+  for(let i=1;i<src.length;i++){const a=src[i-1],b=src[i],c=Math.round(scene.lines[i].start*RATE);
+    if(joined(a,b))cuts.push(c);else if(b?.clip)cuts.push(c-RATE*.02|0);else if(!a)cuts.push(c-RATE*.3|0);
+    else{let best=c,min=Infinity;for(let k=c-RATE*.3|0;k<=c+RATE*.55;k+=W/4|0){const e=energy(a,k)+energy(b,k);if(e<min*.98){min=e;best=k}}cuts.push(best)}}
+  cuts.push(total);
+  const F=RATE*.012|0;
+  src.forEach((q,i)=>{if(!q)return;const a=cuts[i],b=cuts[i+1],inn=!joined(src[i-1],q),outt=!joined(q,src[i+1]);
+    for(let k=Math.max(0,a);k<Math.min(b,total);k++){let g=1;if(inn&&k-a<F)g=(k-a)/F;if(outt&&b-k<F)g=Math.min(g,(b-k)/F);out[k]=get(q,k)*g}});
+  return {out,cuts};
+}
+// Words that are pronounced differently than written: {"dub":"dubb"}
+export const spoken=(t,say)=>Object.entries(say||{}).reduce((t,[w,p])=>t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?![\\p{L}\\p{N}])`,'giu'),p),t);

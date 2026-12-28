@@ -1,0 +1,14 @@
+import {test,after} from 'node:test';import assert from 'node:assert/strict';import {studio} from './helpers.mjs';
+const s=await studio({start:false});after(()=>s.close());Object.assign(process.env,{DATA_DIR:s.dir+'/data',STUDIO_RUN:'',STUDIO_LIMIT:''});
+const Spend=await import('../engine/spend.mjs'),C=await import('../engine/config.mjs');
+test('limits hold when many paid requests start at once',async()=>{C.set('limits.video',1);let n=0;
+  const r=await Promise.allSettled(Array.from({length:30},()=>Spend.paid({project:'a',what:'x',estimate:.1},async()=>{n++;await new Promise(r=>setTimeout(r,20));return {cost:.1,value:1}})));
+  assert.equal(n,10);assert.equal(r.filter(x=>x.status==='fulfilled').length,10);assert.ok(Math.abs(Spend.totals('a').video-1)<1e-9);assert.equal(Spend.totals('b').video,0)});
+test('failed requests are free, unless they may have been charged',async()=>{C.set('limits.video',null);
+  await assert.rejects(Spend.paid({project:'c',what:'x',estimate:.5},async()=>{throw Error('no')}));assert.equal(Spend.totals('c').video,0);
+  await assert.rejects(Spend.paid({project:'c',what:'x',estimate:.5},async()=>{throw Object.assign(Error('timeout'),{charged:true})}));assert.equal(Spend.totals('c').video,.5)});
+test('the monthly limit counts all videos',()=>{C.set('limits.month',1.6);assert.equal(Spend.refusal('d',.05),'');assert.match(Spend.refusal('d',.2),/this month/);C.set('limits.month',null)});
+test('unattended: nothing without a limit, and nothing with an unknown price',()=>{process.env.STUDIO_RUN='1';assert.match(Spend.refusal('e',.01),/\$0 limit/);process.env.STUDIO_LIMIT='3';assert.equal(Spend.refusal('e',2),'');assert.match(Spend.refusal('e',null),/a person/);process.env.STUDIO_RUN=''});
+test('a command that costs money asks first',async()=>{await s.cli(['new','v']);await s.cli(['settings','set','voice.source','openrouter']);await s.cli(['settings','set','voice.model','acme/say']);
+  const a=await s.cli(['speak','v']);assert.equal(a.code,2);assert.match(a.err,/costs about \$0\.\d\d.*--yes/);assert.equal(s.mock.log.filter(x=>x.p==='/or/audio/speech').length,0);
+  const b=await s.cli(['speak','v','--yes']);assert.equal(b.code,0,b.err);assert.equal(Spend.totals('v').video.toFixed(3),'0.016')});

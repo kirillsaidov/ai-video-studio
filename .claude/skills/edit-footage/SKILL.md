@@ -1,0 +1,38 @@
+---
+name: edit-footage
+description: Make a video from the user's own footage, photos and sound - find the best moments, build and change the timeline, titles, voice-over, vertical versions. Use when a project was made from footage, or when asked to cut, shorten or restyle such a video.
+---
+# Edit footage
+
+The timeline is `edit.json`. Change it only with `node video.mjs edit <video> '<operations>'`; without operations it explains them all. Every change can be undone,
+by you and by the user. Originals are never changed.
+
+## 1. Look at everything
+- `media <video> add <folder>` if nothing is there yet, then `media <video>` for the list.
+- For each video: `media <video> <name>` (shots, shake, sharpness, loudness, words) and `media <video> <name> pictures`; open every picture it prints.
+  The times on the pictures are seconds in that file. Look closer with `pictures 12-20`.
+- Speech: if recognition is set up, `transcribe <video>`. If not, say what it would add and let the user decide.
+- You cannot hear. Loudness and words tell you where something is said or happens; ask the user about sound that matters.
+
+## 2. Agree on the story
+Ask what it is for, who will see it, how long, and which people or moments matter. Then propose a short story with a beginning, a middle and an end, naming the clips.
+For a trip: where and with whom, setting off, what happened, the high point, the way it ended. Not every clip belongs in it. Write it into PLAN.md.
+
+## 3. First cut
+- Put the clips in order, each with the part that matters. Usual lengths: 2 to 5 seconds for a view, longer when someone speaks or something unfolds. Vary them.
+- Cut on movement or a change of place. Cut sentences at pauses, a little before the first word and after the last.
+- Leave out blurry, very shaky or repeated shots. `stabilize` helps with mild shake; keep it off when the camera turns on purpose.
+- Plain cuts are normal. A crossfade (`fade` 0.5 to 1) means that time or place changes.
+- Keep good original sound: laughter, water, wind in moderation, words. Mute (`volume` -60) noise and private talk.
+- Titles: few and short, on screen long enough to read twice. `chapter` on a title makes a YouTube chapter.
+- Vertical (`format` tall): choose `x` for each clip so that the subject stays visible, or `fit` blur. Check it with `frames <video> <times> tall`.
+- Voice-over only where the pictures do not say it themselves; the user records it or generates it in the studio.
+- Music: see voice-and-music. It gets quieter under speech and other sound.
+
+## 4. Check
+`timeline <video>` lists problems. Look at `frames <video> 1,4,9` for every clip and title, then fix framing, order and rhythm. Tell the user what to watch for, above all in the sound.
+
+## People
+- Never change how real people look, and never invent people, places or events that were not there. Generated pictures do not belong between real memories
+  unless the user asks, and then they must not look like footage of what happened.
+- Point out faces of strangers or children, number plates and addresses, so the user can decide before publishing.

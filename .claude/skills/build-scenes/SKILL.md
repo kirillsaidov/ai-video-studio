@@ -1,0 +1,24 @@
+---
+name: build-scenes
+description: Build or change the pictures of a video (scenes.js), including code, terminal, tables, charts and images. Use after the script is agreed, or when something on screen should look different.
+---
+# Build scenes
+
+Read `examples/videos/parts/scenes.js` in the studio folder: it shows every ready-made part. Their options are in `engine/parts.js`,
+the basic helpers in `engine/engine.js`. A complete video is in `videos/pandaframe/scenes.js`, if it is there.
+
+- `scenes.js` has one `scene(c=>{...})` per `## ` heading in `SCRIPT.md`, in the same order. The picture is 1920x1080, dark.
+- `c.at('phrase')` is the moment a phrase is spoken. It must match the script exactly and occur once in that scene.
+  Never write times in seconds; they change when the user records. Small offsets such as `c.at('...')+.4` are fine.
+- Parts: `P.title, text, code, output, terminal, table, bars, compare, counter, image, cards, end`. `t` is when a part appears, `out` when it leaves.
+- Light up a piece: write `[[name:text]]` in output, terminal or compare text, then `c.mark(part,'name',from,to)`.
+- Something should change every few seconds, when the narration mentions it. Show one idea at a time. Text at least 26 px.
+- Make a part yourself with `c.add`, `c.show`, `c.on` if none fits. Drawing must depend only on the time given, never on clocks or randomness.
+- Colours: `window.THEME={red:'#...'}` at the top of `scenes.js`; coloured type names: `window.TYPES`.
+
+## Code and output must be real
+Compile and run what is shown, and copy the actual output and error messages. For D, keep the code in `code/` and list it in
+`code/check.json`; `node video.mjs check <video>` compiles it.
+
+## When done
+Use the review-video skill.

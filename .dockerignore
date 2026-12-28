@@ -1,0 +1,12 @@
+.git
+.env
+compose.override.yaml
+node_modules
+toolchain
+videos
+repos
+/footage
+/data
+test
+examples/videos/*/build
+examples/videos/*/output
