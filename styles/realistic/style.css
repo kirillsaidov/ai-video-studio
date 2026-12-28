@@ -1,1 +1,9 @@
-:root{--bg:#0b0c0f;--panel:#15171ce6}.shade{position:absolute;inset:0;background:linear-gradient(#0000 45%,#000c)}
+:root {
+  --bg: #0b0c0f;
+  --panel: #15171ce6;
+}
+.shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0000 45%, #000c);
+}

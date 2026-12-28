@@ -1,45 +1,296 @@
-@font-face{font-family:Inter;src:url(../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2);font-weight:100 900}
-@font-face{font-family:JB;src:url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2);font-weight:400}
-@font-face{font-family:JB;src:url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2);font-weight:700}
-@font-face{font-family:Inter;src:url(../node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2);font-weight:100 900;unicode-range:U+0,U+20,U+A0,U+100-130,U+132-148,U+14A-151,U+154-1C3,U+1C5-254,U+256-27B,U+27E-284,U+286-290,U+292-2A4,U+2A6-2BA,U+2BC-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-301,U+303-304,U+308-309,U+323,U+1D00,U+1D0D,U+1D1B,U+1D43,U+1D47-1D49,U+1D4D,U+1D4F-1D50,U+1D52,U+1D56-1D58,U+1D5B,U+1D62-1D65,U+1D9C,U+1DA0,U+1DBB,U+1DBF,U+1E00-1E9B,U+1E9D-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20AF,U+20B1-20B5,U+20B8-20BA,U+20BC-20BF,U+2113,U+2C7C,U+2C7F,U+A7FF}
-@font-face{font-family:JB;src:url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-400-normal.woff2);font-weight:400;unicode-range:U+0,U+20,U+A0,U+100-130,U+132-148,U+14A-151,U+154-1C3,U+1C5-254,U+256-27B,U+27E-284,U+286-290,U+292-2A4,U+2A6-2BA,U+2BC-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-301,U+303-304,U+308-309,U+323,U+1D00,U+1D0D,U+1D1B,U+1D43,U+1D47-1D49,U+1D4D,U+1D4F-1D50,U+1D52,U+1D56-1D58,U+1D5B,U+1D62-1D65,U+1D9C,U+1DA0,U+1DBB,U+1DBF,U+1E00-1E9B,U+1E9D-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20AF,U+20B1-20B5,U+20B8-20BA,U+20BC-20BF,U+2113,U+2C7C,U+2C7F,U+A7FF}
-@font-face{font-family:JB;src:url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-700-normal.woff2);font-weight:700;unicode-range:U+0,U+20,U+A0,U+100-130,U+132-148,U+14A-151,U+154-1C3,U+1C5-254,U+256-27B,U+27E-284,U+286-290,U+292-2A4,U+2A6-2BA,U+2BC-2C5,U+2C7-2CC,U+2CE-2D7,U+2DD-301,U+303-304,U+308-309,U+323,U+1D00,U+1D0D,U+1D1B,U+1D43,U+1D47-1D49,U+1D4D,U+1D4F-1D50,U+1D52,U+1D56-1D58,U+1D5B,U+1D62-1D65,U+1D9C,U+1DA0,U+1DBB,U+1DBF,U+1E00-1E9B,U+1E9D-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20AF,U+20B1-20B5,U+20B8-20BA,U+20BC-20BF,U+2113,U+2C7C,U+2C7F,U+A7FF}
-@font-face{font-family:Inter;src:url(../node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2);font-weight:100 900;unicode-range:U+0,U+20,U+A0,U+301,U+400-45F,U+490-491,U+4B0-4B1,U+2116}
-@font-face{font-family:JB;src:url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-400-normal.woff2);font-weight:400;unicode-range:U+0,U+20,U+A0,U+301,U+400-45F,U+490-491,U+4B0-4B1,U+2116}
-@font-face{font-family:JB;src:url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-700-normal.woff2);font-weight:700;unicode-range:U+0,U+20,U+A0,U+301,U+400-45F,U+490-491,U+4B0-4B1,U+2116}
-@font-face{font-family:Inter;src:url(../node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-normal.woff2);font-weight:100 900;unicode-range:U+0,U+20,U+A0,U+460-479,U+480-48F,U+492-49D,U+4A0-4AF,U+4B2-4FF,U+52F,U+20B4,U+2DFF,U+A69F}
-@font-face{font-family:JB;src:url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-ext-400-normal.woff2);font-weight:400;unicode-range:U+0,U+20,U+A0,U+460-479,U+480-48F,U+492-49D,U+4A0-4AF,U+4B2-4FF,U+52F,U+20B4,U+2DFF,U+A69F}
-@font-face{font-family:JB;src:url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-ext-700-normal.woff2);font-weight:700;unicode-range:U+0,U+20,U+A0,U+460-479,U+480-48F,U+492-49D,U+4A0-4AF,U+4B2-4FF,U+52F,U+20B4,U+2DFF,U+A69F}
-@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-latin-500-normal.woff2);font-weight:500}
-@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-latin-700-normal.woff2);font-weight:700}
-@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-latin-ext-500-normal.woff2);font-weight:500;unicode-range:U+100-2FF,U+1E00-1EFF,U+20A0-20CF}
-@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-latin-ext-700-normal.woff2);font-weight:700;unicode-range:U+100-2FF,U+1E00-1EFF,U+20A0-20CF}
-@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-cyrillic-500-normal.woff2);font-weight:500;unicode-range:U+301,U+400-52F,U+2116}
-@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-cyrillic-700-normal.woff2);font-weight:700;unicode-range:U+301,U+400-52F,U+2116}
-:root{--bg:#11151f;--panel:#1b2130;--ink:#eef0f4;--mute:#97a1b5;--faint:#323b50;--red:#e0584d;--blue:#5f86c9;--gold:#f0c36a;--str:#a5cf9a;--key:#e98d84;--type:#8fb3ea}
-*{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--ink);font-family:Inter;width:1920px;overflow:hidden}
-#stage{position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--bg)}
-.a{position:absolute}
-.mono,pre{font-family:JB;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;white-space:pre}
-.panel{position:absolute;background:var(--panel);border-radius:14px;padding:74px 38px 30px;overflow:hidden}
-.panel>.tab{position:absolute;left:38px;top:24px;font-size:24px;color:var(--mute);font-weight:500}
-.code{font-size:30px;line-height:50px}
-.out{font-size:26px;line-height:50px;color:#d6dbe6}
-.k{color:var(--key)}.s{color:var(--str)}.t{color:var(--type)}.n{color:var(--gold)}.c{color:var(--mute)}
-.cur{display:inline-block;width:13px;height:30px;background:var(--ink);vertical-align:-5px}
-.big{font-weight:700;letter-spacing:-.025em;line-height:1.1}
-.sub{color:var(--mute)}
-.hl{border-radius:6px;box-decoration-break:clone}
-.err{color:#ff8f86}
-.disc{background:#eef0f4;border-radius:50%;display:flex;align-items:center;justify-content:center}
-#strip{position:relative;width:1920px;height:300px;background:#05070b;border-top:4px solid #2a3142;padding:26px 90px;display:none}
-.guide #strip{display:block}
-#bar{position:absolute;left:0;top:-4px;height:8px;background:var(--gold)}
-#now{font-size:44px;line-height:1.3;font-weight:600;min-height:115px;color:#7d879b;text-wrap:balance}
-#now b{color:#fff;font-weight:600}
-#next{font-size:29px;line-height:1.35;color:#7d879b;margin-top:14px;padding-right:260px}
-#meta{position:absolute;right:90px;bottom:18px;font-size:24px;color:#7d879b;font-variant-numeric:tabular-nums}
-#count{position:absolute;inset:0;display:none;align-items:center;gap:50px;padding:0 90px;background:#05070b;font-size:44px;font-weight:600}
-#count i{font-style:normal;font-size:170px;font-weight:800;color:var(--gold);width:130px}
-#thumb #stage{overflow:hidden}
+@font-face {
+  font-family: Inter;
+  src: url(../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2);
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: JB;
+  src: url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2);
+  font-weight: 400;
+}
+@font-face {
+  font-family: JB;
+  src: url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2);
+  font-weight: 700;
+}
+@font-face {
+  font-family: Inter;
+  src: url(../node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2);
+  font-weight: 100 900;
+  unicode-range:
+    U+0, U+20, U+A0, U+100-130, U+132-148, U+14A-151, U+154-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4,
+    U+2A6-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+1D00, U+1D0D, U+1D1B, U+1D43,
+    U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF,
+    U+1E00-1E9B, U+1E9D-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20BF,
+    U+2113, U+2C7C, U+2C7F, U+A7FF;
+}
+@font-face {
+  font-family: JB;
+  src: url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-400-normal.woff2);
+  font-weight: 400;
+  unicode-range:
+    U+0, U+20, U+A0, U+100-130, U+132-148, U+14A-151, U+154-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4,
+    U+2A6-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+1D00, U+1D0D, U+1D1B, U+1D43,
+    U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF,
+    U+1E00-1E9B, U+1E9D-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20BF,
+    U+2113, U+2C7C, U+2C7F, U+A7FF;
+}
+@font-face {
+  font-family: JB;
+  src: url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-ext-700-normal.woff2);
+  font-weight: 700;
+  unicode-range:
+    U+0, U+20, U+A0, U+100-130, U+132-148, U+14A-151, U+154-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4,
+    U+2A6-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+1D00, U+1D0D, U+1D1B, U+1D43,
+    U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF,
+    U+1E00-1E9B, U+1E9D-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20BF,
+    U+2113, U+2C7C, U+2C7F, U+A7FF;
+}
+@font-face {
+  font-family: Inter;
+  src: url(../node_modules/@fontsource-variable/inter/files/inter-cyrillic-wght-normal.woff2);
+  font-weight: 100 900;
+  unicode-range: U+0, U+20, U+A0, U+301, U+400-45F, U+490-491, U+4B0-4B1, U+2116;
+}
+@font-face {
+  font-family: JB;
+  src: url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-400-normal.woff2);
+  font-weight: 400;
+  unicode-range: U+0, U+20, U+A0, U+301, U+400-45F, U+490-491, U+4B0-4B1, U+2116;
+}
+@font-face {
+  font-family: JB;
+  src: url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-700-normal.woff2);
+  font-weight: 700;
+  unicode-range: U+0, U+20, U+A0, U+301, U+400-45F, U+490-491, U+4B0-4B1, U+2116;
+}
+@font-face {
+  font-family: Inter;
+  src: url(../node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-normal.woff2);
+  font-weight: 100 900;
+  unicode-range: U+0, U+20, U+A0, U+460-479, U+480-48F, U+492-49D, U+4A0-4AF, U+4B2-4FF, U+52F, U+20B4, U+2DFF, U+A69F;
+}
+@font-face {
+  font-family: JB;
+  src: url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-ext-400-normal.woff2);
+  font-weight: 400;
+  unicode-range: U+0, U+20, U+A0, U+460-479, U+480-48F, U+492-49D, U+4A0-4AF, U+4B2-4FF, U+52F, U+20B4, U+2DFF, U+A69F;
+}
+@font-face {
+  font-family: JB;
+  src: url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-ext-700-normal.woff2);
+  font-weight: 700;
+  unicode-range: U+0, U+20, U+A0, U+460-479, U+480-48F, U+492-49D, U+4A0-4AF, U+4B2-4FF, U+52F, U+20B4, U+2DFF, U+A69F;
+}
+@font-face {
+  font-family: Hand;
+  src: url(../node_modules/@fontsource/caveat/files/caveat-latin-500-normal.woff2);
+  font-weight: 500;
+}
+@font-face {
+  font-family: Hand;
+  src: url(../node_modules/@fontsource/caveat/files/caveat-latin-700-normal.woff2);
+  font-weight: 700;
+}
+@font-face {
+  font-family: Hand;
+  src: url(../node_modules/@fontsource/caveat/files/caveat-latin-ext-500-normal.woff2);
+  font-weight: 500;
+  unicode-range: U+100-2FF, U+1E00-1EFF, U+20A0-20CF;
+}
+@font-face {
+  font-family: Hand;
+  src: url(../node_modules/@fontsource/caveat/files/caveat-latin-ext-700-normal.woff2);
+  font-weight: 700;
+  unicode-range: U+100-2FF, U+1E00-1EFF, U+20A0-20CF;
+}
+@font-face {
+  font-family: Hand;
+  src: url(../node_modules/@fontsource/caveat/files/caveat-cyrillic-500-normal.woff2);
+  font-weight: 500;
+  unicode-range: U+301, U+400-52F, U+2116;
+}
+@font-face {
+  font-family: Hand;
+  src: url(../node_modules/@fontsource/caveat/files/caveat-cyrillic-700-normal.woff2);
+  font-weight: 700;
+  unicode-range: U+301, U+400-52F, U+2116;
+}
+:root {
+  --bg: #11151f;
+  --panel: #1b2130;
+  --ink: #eef0f4;
+  --mute: #97a1b5;
+  --faint: #323b50;
+  --red: #e0584d;
+  --blue: #5f86c9;
+  --gold: #f0c36a;
+  --str: #a5cf9a;
+  --key: #e98d84;
+  --type: #8fb3ea;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Inter;
+  width: 1920px;
+  overflow: hidden;
+}
+#stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.a {
+  position: absolute;
+}
+.mono,
+pre {
+  font-family: JB;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'liga' 0,
+    'calt' 0;
+  white-space: pre;
+}
+.panel {
+  position: absolute;
+  background: var(--panel);
+  border-radius: 14px;
+  padding: 74px 38px 30px;
+  overflow: hidden;
+}
+.panel > .tab {
+  position: absolute;
+  left: 38px;
+  top: 24px;
+  font-size: 24px;
+  color: var(--mute);
+  font-weight: 500;
+}
+.code {
+  font-size: 30px;
+  line-height: 50px;
+}
+.out {
+  font-size: 26px;
+  line-height: 50px;
+  color: #d6dbe6;
+}
+.k {
+  color: var(--key);
+}
+.s {
+  color: var(--str);
+}
+.t {
+  color: var(--type);
+}
+.n {
+  color: var(--gold);
+}
+.c {
+  color: var(--mute);
+}
+.cur {
+  display: inline-block;
+  width: 13px;
+  height: 30px;
+  background: var(--ink);
+  vertical-align: -5px;
+}
+.big {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+.sub {
+  color: var(--mute);
+}
+.hl {
+  border-radius: 6px;
+  box-decoration-break: clone;
+}
+.err {
+  color: #ff8f86;
+}
+.disc {
+  background: #eef0f4;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#strip {
+  position: relative;
+  width: 1920px;
+  height: 300px;
+  background: #05070b;
+  border-top: 4px solid #2a3142;
+  padding: 26px 90px;
+  display: none;
+}
+.guide #strip {
+  display: block;
+}
+#bar {
+  position: absolute;
+  left: 0;
+  top: -4px;
+  height: 8px;
+  background: var(--gold);
+}
+#now {
+  font-size: 44px;
+  line-height: 1.3;
+  font-weight: 600;
+  min-height: 115px;
+  color: #7d879b;
+  text-wrap: balance;
+}
+#now b {
+  color: #fff;
+  font-weight: 600;
+}
+#next {
+  font-size: 29px;
+  line-height: 1.35;
+  color: #7d879b;
+  margin-top: 14px;
+  padding-right: 260px;
+}
+#meta {
+  position: absolute;
+  right: 90px;
+  bottom: 18px;
+  font-size: 24px;
+  color: #7d879b;
+  font-variant-numeric: tabular-nums;
+}
+#count {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  gap: 50px;
+  padding: 0 90px;
+  background: #05070b;
+  font-size: 44px;
+  font-weight: 600;
+}
+#count i {
+  font-style: normal;
+  font-size: 170px;
+  font-weight: 800;
+  color: var(--gold);
+  width: 130px;
+}
+#thumb #stage {
+  overflow: hidden;
+}

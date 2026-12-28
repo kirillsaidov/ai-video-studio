@@ -1,32 +1,288 @@
 // Every file of a project that a person may want to see, use, download or delete.
-import fs from 'fs';import path from 'path';import * as C from './config.mjs';import * as L from './lib.mjs';import * as E from './edit.mjs';import * as M from './media.mjs';import * as G from './generate.mjs';import * as Out from './output.mjs';
-const DOC=/\.(md|txt|srt|json|js|d|pdf|csv|vtt|docx?|xlsx?|pptx?|html?)$/i,kindOf=f=>/\.svg$/i.test(f)?'image':Object.keys(M.TYPES).find(k=>M.TYPES[k].test(f))||(DOC.test(f)?'document':'');
-const read=f=>{try{return fs.readFileSync(f,'utf8')}catch{return ''}};
-const HIDE=/^(build|code|transcripts)\/|(^|\/)\.|^(edit|layers)(-history)?\.json$|^(media|generated|project|look|studio)\.json$|lines\.json$|\.part$|^audio\/over\/.*\.json$/;
-export const ORIGINS={footage:'Footage',upload:'Uploaded',generated:'Generated',recording:'Recording',music:'Music',result:'Result',project:'Project text'};
-export function list(n,{kind,origin,used,search}={}){const D=L.dir(n),media=E.media(n),byFile=new Map(Object.entries(media).map(([id,m])=>[m.file,{id,...m}])),gen=new Map(G.made(n).map(x=>[x.file,x])),e=E.load(n),on=new Set([...e.clips,...e.over].map(x=>x.src).filter(Boolean)),code=read(D+'/scenes.js')+read(D+'/thumbnail.js')+read(D+'/look.json'),music=L.settings(n).music?.file,S=L.settings(n);
-  const takes=new Set(L.kind(n)==='script'?L.timings(n).flatMap((s,i)=>L.recordedIn(n,i+1,s).filter(Boolean).map(r=>`audio/${L.pad(i+1)}/${r.take}.wav`)):e.over.map(o=>o.file).filter(Boolean));
+import fs from 'fs';
+import path from 'path';
+import * as C from './config.mjs';
+import * as L from './lib.mjs';
+import * as E from './edit.mjs';
+import * as M from './media.mjs';
+import * as G from './generate.mjs';
+import * as Out from './output.mjs';
+const DOC = /\.(md|txt|srt|json|js|d|pdf|csv|vtt|docx?|xlsx?|pptx?|html?)$/i,
+  kindOf = f =>
+    /\.svg$/i.test(f) ? 'image' : Object.keys(M.TYPES).find(k => M.TYPES[k].test(f)) || (DOC.test(f) ? 'document' : '');
+const read = f => {
+  try {
+    return fs.readFileSync(f, 'utf8');
+  } catch {
+    return '';
+  }
+};
+const HIDE =
+  /^(build|code|transcripts)\/|(^|\/)\.|^(edit|layers)(-history)?\.json$|^(media|generated|project|look|studio)\.json$|lines\.json$|\.part$|^audio\/over\/.*\.json$/;
+export const ORIGINS = {
+  footage: 'Footage',
+  upload: 'Uploaded',
+  generated: 'Generated',
+  recording: 'Recording',
+  music: 'Music',
+  result: 'Result',
+  project: 'Project text',
+};
+export function list(n, { kind, origin, used, search } = {}) {
+  const D = L.dir(n),
+    media = E.media(n),
+    byFile = new Map(Object.entries(media).map(([id, m]) => [m.file, { id, ...m }])),
+    gen = new Map(G.made(n).map(x => [x.file, x])),
+    e = E.load(n),
+    on = new Set([...e.clips, ...e.over].map(x => x.src).filter(Boolean)),
+    code = read(D + '/scenes.js') + read(D + '/thumbnail.js') + read(D + '/look.json'),
+    music = L.settings(n).music?.file,
+    S = L.settings(n);
+  const takes = new Set(
+    L.kind(n) === 'script'
+      ? L.timings(n).flatMap((s, i) =>
+          L.recordedIn(n, i + 1, s)
+            .filter(Boolean)
+            .map(r => `audio/${L.pad(i + 1)}/${r.take}.wav`),
+        )
+      : e.over.map(o => o.file).filter(Boolean),
+  );
   // Which sentence a recording belongs to, because its file name does not say
-  const said=new Map(L.kind(n)==='script'?L.timings(n).flatMap((s,i)=>L.recordedIn(n,i+1,s).map((r,k)=>r&&[`audio/${L.pad(i+1)}/${r.take}.wav`,k]).filter(Boolean).reduce((a,[f,k])=>{const x=a.find(x=>x[0]===f);x?x[1].push(k):a.push([f,[k]]);return a},[]).map(([f,ks])=>[f,`Scene ${i+1}, sentence${ks.length>1?`s ${ks[0]+1} to ${ks.at(-1)+1}`:' '+(ks[0]+1)}`])):e.over.filter(o=>o.file).map(o=>[o.file,`Voice-over: ${o.text.slice(0,50)}`]));
-  const own=fs.readdirSync(D,{recursive:true}).map(String).filter(f=>!HIDE.test(f)&&kindOf(f)&&fs.lstatSync(`${D}/${f}`).isFile()),out=own.filter(f=>f!=='output/clean.mp4');
-  const item=(file,f,st)=>{const m=byFile.get(file),g=gen.get(file),kind=kindOf(f),base=file===music||/^audio\/music-/.test(file)?'music':g||m?.generated?'generated':file.startsWith('output/')?'result':/^audio\/(\d\d|over)\//.test(file)?'recording':file.startsWith('footage')?'footage':file.startsWith('assets/')?'upload':'project';
-    const use=!!(m&&on.has(m.id)||file===music||takes.has(file)||base!=='project'&&base!=='result'&&code.includes(file));return {file,name:path.basename(f),...(said.has(file)?{label:said.get(file)}:base==='recording'?{label:'Earlier recording'}:{}),kind,origin:base,bytes:st.size,at:st.mtimeMs,used:use,...(m?{id:m.id,ready:!!M.measured(n,m.id),duration:m.duration||undefined,width:m.width,height:m.height,words:!!M.transcript(n,m.id)}:{}),...(g?{prompt:g.prompt,model:g.model}:{}),external:file.startsWith('footage:')}};
-  const all=out.map(f=>item(f,f,fs.statSync(`${D}/${f}`)));for(const [file] of byFile)if(file.startsWith('footage:')){let st;try{st=fs.statSync(M.source(n,{file}))}catch{all.push({file,name:path.basename(file),kind:byFile.get(file).kind,origin:'footage',bytes:0,at:0,used:on.has(byFile.get(file).id),id:byFile.get(file).id,external:true,missing:true});continue}all.push(item(file,file.slice(8),st))}
-  const q=String(search||'').toLowerCase();return all.filter(x=>(!kind||x.kind===kind)&&(!origin||x.origin===origin)&&(used===undefined||x.used===used)&&(!q||`${x.name} ${x.label||''} ${x.id||''} ${x.prompt||''}`.toLowerCase().includes(q))).sort((a,b)=>b.at-a.at)}
-const get=(n,f)=>{const x=list(n).find(x=>x.file===f||x.id===f);if(!x)throw Error(`There is no file "${f}" in this project.`);return x};
-export const where=(n,f)=>{if(f==='output/clean.mp4'&&fs.existsSync(`${L.dir(n)}/${f}`))return `${L.dir(n)}/${f}`;const x=get(n,f);return M.source(n,{file:x.file})};
-const safe=v=>{v=path.basename(String(v||'')).normalize('NFC').replace(/[^\p{L}\p{N}. _()-]/gu,'_').replace(/^\.+/,'').trim();if(!v||v.length>120)throw Error('Use a shorter name with letters, digits, dashes and dots.');return v};
+  const said = new Map(
+    L.kind(n) === 'script'
+      ? L.timings(n).flatMap((s, i) =>
+          L.recordedIn(n, i + 1, s)
+            .map((r, k) => r && [`audio/${L.pad(i + 1)}/${r.take}.wav`, k])
+            .filter(Boolean)
+            .reduce((a, [f, k]) => {
+              const x = a.find(x => x[0] === f);
+              x ? x[1].push(k) : a.push([f, [k]]);
+              return a;
+            }, [])
+            .map(([f, ks]) => [
+              f,
+              `Scene ${i + 1}, sentence${ks.length > 1 ? `s ${ks[0] + 1} to ${ks.at(-1) + 1}` : ' ' + (ks[0] + 1)}`,
+            ]),
+        )
+      : e.over.filter(o => o.file).map(o => [o.file, `Voice-over: ${o.text.slice(0, 50)}`]),
+  );
+  const own = fs
+      .readdirSync(D, { recursive: true })
+      .map(String)
+      .filter(f => !HIDE.test(f) && kindOf(f) && fs.lstatSync(`${D}/${f}`).isFile()),
+    out = own.filter(f => f !== 'output/clean.mp4');
+  const item = (file, f, st) => {
+    const m = byFile.get(file),
+      g = gen.get(file),
+      kind = kindOf(f),
+      base =
+        file === music || /^audio\/music-/.test(file)
+          ? 'music'
+          : g || m?.generated
+            ? 'generated'
+            : file.startsWith('output/')
+              ? 'result'
+              : /^audio\/(\d\d|over)\//.test(file)
+                ? 'recording'
+                : file.startsWith('footage')
+                  ? 'footage'
+                  : file.startsWith('assets/')
+                    ? 'upload'
+                    : 'project';
+    const use = !!(
+      (m && on.has(m.id)) ||
+      file === music ||
+      takes.has(file) ||
+      (base !== 'project' && base !== 'result' && code.includes(file))
+    );
+    return {
+      file,
+      name: path.basename(f),
+      ...(said.has(file) ? { label: said.get(file) } : base === 'recording' ? { label: 'Earlier recording' } : {}),
+      kind,
+      origin: base,
+      bytes: st.size,
+      at: st.mtimeMs,
+      used: use,
+      ...(m
+        ? {
+            id: m.id,
+            ready: !!M.measured(n, m.id),
+            duration: m.duration || undefined,
+            width: m.width,
+            height: m.height,
+            words: !!M.transcript(n, m.id),
+          }
+        : {}),
+      ...(g ? { prompt: g.prompt, model: g.model } : {}),
+      external: file.startsWith('footage:'),
+    };
+  };
+  const all = out.map(f => item(f, f, fs.statSync(`${D}/${f}`)));
+  for (const [file] of byFile)
+    if (file.startsWith('footage:')) {
+      let st;
+      try {
+        st = fs.statSync(M.source(n, { file }));
+      } catch {
+        all.push({
+          file,
+          name: path.basename(file),
+          kind: byFile.get(file).kind,
+          origin: 'footage',
+          bytes: 0,
+          at: 0,
+          used: on.has(byFile.get(file).id),
+          id: byFile.get(file).id,
+          external: true,
+          missing: true,
+        });
+        continue;
+      }
+      all.push(item(file, file.slice(8), st));
+    }
+  const q = String(search || '').toLowerCase();
+  return all
+    .filter(
+      x =>
+        (!kind || x.kind === kind) &&
+        (!origin || x.origin === origin) &&
+        (used === undefined || x.used === used) &&
+        (!q || `${x.name} ${x.label || ''} ${x.id || ''} ${x.prompt || ''}`.toLowerCase().includes(q)),
+    )
+    .sort((a, b) => b.at - a.at);
+}
+const get = (n, f) => {
+  const x = list(n).find(x => x.file === f || x.id === f);
+  if (!x) throw Error(`There is no file "${f}" in this project.`);
+  return x;
+};
+export const where = (n, f) => {
+  if (f === 'output/clean.mp4' && fs.existsSync(`${L.dir(n)}/${f}`)) return `${L.dir(n)}/${f}`;
+  const x = get(n, f);
+  return M.source(n, { file: x.file });
+};
+const safe = v => {
+  v = path
+    .basename(String(v || ''))
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}. _()-]/gu, '_')
+    .replace(/^\.+/, '')
+    .trim();
+  if (!v || v.length > 120) throw Error('Use a shorter name with letters, digits, dashes and dots.');
+  return v;
+};
 // Where an uploaded file goes
-export function place(n,name){name=safe(name);const kind=kindOf(name);if(!kind)throw Error('This kind of file cannot be used.');const d=kind==='document'?'notes':L.kind(n)==='footage'?'footage':'assets',ext=path.extname(name);fs.mkdirSync(`${L.dir(n)}/${d}`,{recursive:true});let f=name,k=2;while(fs.existsSync(`${L.dir(n)}/${d}/${f}`))f=`${path.basename(name,ext)}-${k++}${ext}`;return {file:`${d}/${f}`,kind}}
+export function place(n, name) {
+  name = safe(name);
+  const kind = kindOf(name);
+  if (!kind) throw Error('This kind of file cannot be used.');
+  const d = kind === 'document' ? 'notes' : L.kind(n) === 'footage' ? 'footage' : 'assets',
+    ext = path.extname(name);
+  fs.mkdirSync(`${L.dir(n)}/${d}`, { recursive: true });
+  let f = name,
+    k = 2;
+  while (fs.existsSync(`${L.dir(n)}/${d}/${f}`)) f = `${path.basename(name, ext)}-${k++}${ext}`;
+  return { file: `${d}/${f}`, kind };
+}
 // A sound file of the project as the voice of a sentence, a scene, the whole video, or a voice-over over footage. Longer files are split at the pauses.
-export async function asVoice(n,f,{scene=0,sentence=0,over}={}){const x=get(n,f);if(x.kind!=='audio'&&x.kind!=='video')throw Error('This file has no sound.');const pcm=await L.decode(where(n,f));if(pcm.length<L.RATE*.1)throw Error('There is no sound in this file.');
-  if(L.kind(n)==='footage'){if(!over)throw Error('Say which voice-over, for example "over":"o2".');await E.setVoice(n,over,L.trimSilence(pcm),'upload');return {over}}
-  const T=L.timings(n);if(sentence){if(!T[scene-1]?.lines[sentence-1])throw Error('There is no such sentence.');L.addClips(n,scene,T[scene-1],[{line:sentence-1,pcm:L.trimSilence(pcm),kind:'upload'}]);return {sentences:1,sure:true}}
-  if(scene&&!T[scene-1])throw Error('No such scene.');const parts=T.flatMap((s,i)=>scene&&scene!==i+1?[]:s.lines.map((l,k)=>({s:i+1,k,text:l.text}))),r=L.splitSpeech(pcm,parts.map(p=>p.text)),by=new Map();parts.forEach((p,i)=>by.set(p.s,[...(by.get(p.s)||[]),{line:p.k,pcm:L.trimSilence(L.slice(pcm,r.cuts[i],r.cuts[i+1])),kind:'upload'}]));for(const [s,c] of by)L.addClips(n,s,T[s-1],c);return {sentences:parts.length,sure:r.sure,...(r.sure?{}:{note:'There were fewer pauses than sentences, so the places were guessed from the text. Listen to it.'})}}
-const FIXED=x=>x.origin==='project'&&!x.file.startsWith('notes/')||x.origin==='recording';
-export async function rename(n,f,to){const x=get(n,f);if(x.external)throw Error('This file is in your footage folder. The studio never changes it.');if(FIXED(x)||x.origin==='result')throw Error('The studio needs this file under its name.');to=safe(to);const ext=path.extname(x.file);if(path.extname(to).toLowerCase()!==ext.toLowerCase())to+=ext;const next=path.join(path.dirname(x.file),to),D=L.dir(n);if(next===x.file)return next;if(fs.existsSync(`${D}/${next}`))throw Error(`"${to}" already exists.`);
-  fs.renameSync(`${D}/${x.file}`,`${D}/${next}`);await E.changeMedia(n,m=>{for(const v of Object.values(m))if(v.file===x.file)v.file=next});const swap=file=>{const t=read(`${D}/${file}`);if(t.includes(x.file))fs.writeFileSync(`${D}/${file}`,t.replace(new RegExp(x.file.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\w.-])','g'),()=>next))};for(const k of ['scenes.js','thumbnail.js','look.json','generated.json'])swap(k);if(L.settings(n).music?.file===x.file)L.setSettings(n,{music:{...L.settings(n).music,file:next}});return next}
-export async function remove(n,f,{force=false}={}){const x=get(n,f);if(FIXED(x))throw Error(x.origin==='recording'?'Remove recordings at their sentence.':'The project needs this file.');if(x.used&&!force)throw Object.assign(Error(`"${x.name}" is used in the video.`),{used:true});
-  if(x.id){const mine=[...E.load(n).clips,...E.load(n).over].filter(o=>o.src===x.id);if(mine.length)await E.apply(n,mine.filter(o=>o.type).concat(mine.filter(o=>!o.type)).map(o=>({op:'remove',id:o.id})).filter((o,i,a)=>{const over=E.load(n).over.find(q=>q.id===o.id);return !over||!mine.some(c=>!c.type&&c.id===over.clip)}));await M.forget(n,x.id)}
-  if(L.settings(n).music?.file===x.file)L.setSettings(n,{music:undefined});if(!x.external)fs.rmSync(`${L.dir(n)}/${x.file}`,{force:true});return x}
-export const describe=n=>list(n).map(x=>`${x.file}  ${x.kind}, ${ORIGINS[x.origin].toLowerCase()}${x.duration?`, ${x.duration.toFixed(1)} s`:''}${x.width?`, ${x.width}x${x.height}`:''}, ${(x.bytes/1e6).toFixed(1)} MB${x.used?', used':''}${x.id?`  (on the timeline: ${x.id})`:''}${x.prompt?`\n    "${x.prompt.slice(0,120)}"`:''}`).join('\n')||'No files yet.';
+export async function asVoice(n, f, { scene = 0, sentence = 0, over } = {}) {
+  const x = get(n, f);
+  if (x.kind !== 'audio' && x.kind !== 'video') throw Error('This file has no sound.');
+  const pcm = await L.decode(where(n, f));
+  if (pcm.length < L.RATE * 0.1) throw Error('There is no sound in this file.');
+  if (L.kind(n) === 'footage') {
+    if (!over) throw Error('Say which voice-over, for example "over":"o2".');
+    await E.setVoice(n, over, L.trimSilence(pcm), 'upload');
+    return { over };
+  }
+  const T = L.timings(n);
+  if (sentence) {
+    if (!T[scene - 1]?.lines[sentence - 1]) throw Error('There is no such sentence.');
+    L.addClips(n, scene, T[scene - 1], [{ line: sentence - 1, pcm: L.trimSilence(pcm), kind: 'upload' }]);
+    return { sentences: 1, sure: true };
+  }
+  if (scene && !T[scene - 1]) throw Error('No such scene.');
+  const parts = T.flatMap((s, i) =>
+      scene && scene !== i + 1 ? [] : s.lines.map((l, k) => ({ s: i + 1, k, text: l.text })),
+    ),
+    r = L.splitSpeech(
+      pcm,
+      parts.map(p => p.text),
+    ),
+    by = new Map();
+  parts.forEach((p, i) =>
+    by.set(p.s, [
+      ...(by.get(p.s) || []),
+      { line: p.k, pcm: L.trimSilence(L.slice(pcm, r.cuts[i], r.cuts[i + 1])), kind: 'upload' },
+    ]),
+  );
+  for (const [s, c] of by) L.addClips(n, s, T[s - 1], c);
+  return {
+    sentences: parts.length,
+    sure: r.sure,
+    ...(r.sure
+      ? {}
+      : { note: 'There were fewer pauses than sentences, so the places were guessed from the text. Listen to it.' }),
+  };
+}
+const FIXED = x => (x.origin === 'project' && !x.file.startsWith('notes/')) || x.origin === 'recording';
+export async function rename(n, f, to) {
+  const x = get(n, f);
+  if (x.external) throw Error('This file is in your footage folder. The studio never changes it.');
+  if (FIXED(x) || x.origin === 'result') throw Error('The studio needs this file under its name.');
+  to = safe(to);
+  const ext = path.extname(x.file);
+  if (path.extname(to).toLowerCase() !== ext.toLowerCase()) to += ext;
+  const next = path.join(path.dirname(x.file), to),
+    D = L.dir(n);
+  if (next === x.file) return next;
+  if (fs.existsSync(`${D}/${next}`)) throw Error(`"${to}" already exists.`);
+  fs.renameSync(`${D}/${x.file}`, `${D}/${next}`);
+  await E.changeMedia(n, m => {
+    for (const v of Object.values(m)) if (v.file === x.file) v.file = next;
+  });
+  const swap = file => {
+    const t = read(`${D}/${file}`);
+    if (t.includes(x.file))
+      fs.writeFileSync(
+        `${D}/${file}`,
+        t.replace(new RegExp(x.file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w.-])', 'g'), () => next),
+      );
+  };
+  for (const k of ['scenes.js', 'thumbnail.js', 'look.json', 'generated.json']) swap(k);
+  if (L.settings(n).music?.file === x.file) L.setSettings(n, { music: { ...L.settings(n).music, file: next } });
+  return next;
+}
+export async function remove(n, f, { force = false } = {}) {
+  const x = get(n, f);
+  if (FIXED(x))
+    throw Error(x.origin === 'recording' ? 'Remove recordings at their sentence.' : 'The project needs this file.');
+  if (x.used && !force) throw Object.assign(Error(`"${x.name}" is used in the video.`), { used: true });
+  if (x.id) {
+    const mine = [...E.load(n).clips, ...E.load(n).over].filter(o => o.src === x.id);
+    if (mine.length)
+      await E.apply(
+        n,
+        mine
+          .filter(o => o.type)
+          .concat(mine.filter(o => !o.type))
+          .map(o => ({ op: 'remove', id: o.id }))
+          .filter((o, i, a) => {
+            const over = E.load(n).over.find(q => q.id === o.id);
+            return !over || !mine.some(c => !c.type && c.id === over.clip);
+          }),
+      );
+    await M.forget(n, x.id);
+  }
+  if (L.settings(n).music?.file === x.file) L.setSettings(n, { music: undefined });
+  if (!x.external) fs.rmSync(`${L.dir(n)}/${x.file}`, { force: true });
+  return x;
+}
+export const describe = n =>
+  list(n)
+    .map(
+      x =>
+        `${x.file}  ${x.kind}, ${ORIGINS[x.origin].toLowerCase()}${x.duration ? `, ${x.duration.toFixed(1)} s` : ''}${x.width ? `, ${x.width}x${x.height}` : ''}, ${(x.bytes / 1e6).toFixed(1)} MB${x.used ? ', used' : ''}${x.id ? `  (on the timeline: ${x.id})` : ''}${x.prompt ? `\n    "${x.prompt.slice(0, 120)}"` : ''}`,
+    )
+    .join('\n') || 'No files yet.';
