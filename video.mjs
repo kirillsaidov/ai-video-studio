@@ -164,6 +164,7 @@ else if(cmd==='stills'){const out=V+'/build/stills';fs.rmSync(out,{recursive:tru
 else if(cmd==='guide'||cmd==='clean')console.log(await picture(cmd));
 else if(cmd==='final'){
   const gaps=T.flatMap((s,i)=>L.recordedIn(name,i+1,s).map((r,k)=>r?null:`scene ${i+1}, sentence ${k+1}`)).filter(Boolean);
+  const unsure=T.flatMap((s,i)=>L.recordedIn(name,i+1,s).map((r,k)=>r?.part?`scene ${i+1}, sentence ${k+1}`:null)).filter(Boolean);if(unsure.length)console.log(`May be unfinished, listen to them: ${unsure.slice(0,8).join("; ")}${unsure.length>8?`; and ${unsure.length-8} more`:''}.`);
   if(gaps.length)die(`Not recorded yet: ${gaps.slice(0,5).join('; ')}${gaps.length>5?`; and ${gaps.length-5} more`:''}.`);
   let pic=await picture('final',EXPORT);progress(.96,'Adding your voice');
   const wav=V+'/build/final/voice.wav',parts=T.map((s,i)=>L.voice(name,i+1,s,frames(i+1,0),FPS)),x=new Int16Array(parts.reduce((a,p)=>a+p.length,0));let o=0;for(const p of parts){x.set(p,o);o+=p.length}

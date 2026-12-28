@@ -1,5 +1,5 @@
 // The studio: a local web app to record narration and make videos. Start it with `npm start`.
-import http from 'http';import fs from 'fs';import path from 'path';import os from 'os';import {spawn} from 'child_process';import {WebSocketServer} from 'ws';
+import * as Takes from '../engine/takes.mjs';import http from 'http';import fs from 'fs';import path from 'path';import os from 'os';import {spawn} from 'child_process';import {WebSocketServer} from 'ws';
 import crypto from 'crypto';import * as L from '../engine/lib.mjs';import * as Speech from '../engine/speech.mjs';
 import * as C from '../engine/config.mjs';import * as K from '../engine/components.mjs';import * as A from '../engine/assistants.mjs';import * as Spend from '../engine/spend.mjs';import * as S from '../engine/services.mjs';
 import * as E from '../engine/edit.mjs';import * as Chat from '../engine/chat.mjs';import * as M from '../engine/media.mjs';import * as F from '../engine/film.mjs';import * as H from '../engine/listen.mjs';import {layout} from '../engine/layout.mjs';import * as G from '../engine/generate.mjs';import * as R from '../engine/runner.mjs';import * as U from '../engine/users.mjs';import * as Act from '../engine/actions.mjs';import * as O from '../engine/options.mjs';import * as Out from '../engine/output.mjs';import * as Lib from '../engine/library.mjs';import * as Zip from '../engine/zip.mjs';import * as Files from '../engine/files.mjs';import * as Styles from '../engine/styles.mjs';import * as Peaks from '../engine/peaks.mjs';import * as Mcp from '../engine/mcp.mjs';import * as J from './jobs.mjs';
@@ -15,6 +15,10 @@ const body=(req,max)=>new Promise((ok,no)=>{const b=[];let n=0;req.on('data',d=>
 const SHARED={'/engine/':ROOT+'/engine','/node_modules/@fontsource/':ROOT+'/node_modules/@fontsource','/node_modules/@fontsource-variable/':ROOT+'/node_modules/@fontsource-variable','/node_modules/@xterm/':ROOT+'/node_modules/@xterm','/studio/':ROOT+'/studio/public','/styles/':ROOT+'/styles'};
 // A file below a folder, never outside of it
 const below=(root,rel)=>{try{const real=fs.realpathSync(path.join(root,rel));return real.startsWith(fs.realpathSync(root)+path.sep)&&fs.statSync(real).isFile()?real:null}catch{return null}};
+// Sound made on the fly. Without ranges a browser cannot start in the middle of it.
+function sendSound(req,res,w){const r=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');let a=0,b=w.length-1;if(r&&(r[1]||r[2])){if(r[1]){a=+r[1];if(r[2])b=Math.min(b,+r[2])}else a=Math.max(0,w.length-r[2])}if(a>b){res.writeHead(416,{'content-range':`bytes */${w.length}`});return res.end()}
+  const part=!!req.headers.range;res.writeHead(part?206:200,{'content-type':'audio/wav','accept-ranges':'bytes','content-length':b-a+1,'cache-control':'no-store',...(part?{'content-range':`bytes ${a}-${b}/${w.length}`}:{})});res.end(w.subarray(a,b+1))}
+const voices=new Map();function voiceOf(n,s,scene){const k=`${L.dir(n)}|${s}|${version(n)}`;if(!voices.has(k)){voices.set(k,L.writeWav(L.voice(n,s,scene)));while(voices.size>6)voices.delete(voices.keys().next().value)}return voices.get(k)}
 function sendFile(req,res,real,more={}){const st=fs.statSync(real);
   const h={'content-type':TYPES[path.extname(real).slice(1).toLowerCase()]||'application/octet-stream','cache-control':'no-cache','accept-ranges':'bytes','x-content-type-options':'nosniff','x-frame-options':'SAMEORIGIN',...more};
   const r=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'');let a=0,b=st.size-1;
@@ -74,7 +78,7 @@ const chapters=(T,fps=30)=>{let t=0;return T.map(s=>{const l=`${L.mmss(t)} ${s.t
 const common=n=>({options:O.values(n),extra:extra(n),host:Act.hostPath(L.dir(n)),...(p=>({folder:p?.folder||'',archived:!!p?.archived}))(Lib.list({state:'all'}).find(p=>p.name===n))});
 function project(n){if(film(n)){const e=E.load(n);return {name:n,kind:'footage',...L.settings(n),version:version(n),look:'',path:L.dir(n),duration:layout(e).duration,clips:e.clips.length,scenes:[],output:outputs(n),finalAt:mtime(L.dir(n)+'/output/final.mp4'),thumbAt:mtime(L.dir(n)+'/output/thumbnail.png'),hasThumb:fs.existsSync(L.dir(n)+'/thumbnail.js'),publish:publish(n),chapters:F.chapters(e).trim(),...common(n),...assets(n),speech:Speech.providers(),assistant:A.current().label}}
   const T=L.timings(n),out=outputs(n);
-  const scenes=T.map((s,i)=>{const r=L.recordedIn(n,i+1,s);return {...s,recorded:r.map(r=>r?r.kind:null),pauses:r.map(r=>r?.pause||0),canUndo:L.canUndo(n,i+1)}});
+  const scenes=T.map((s,i)=>{const r=L.recordedIn(n,i+1,s);return {...s,recorded:r.map(r=>r?r.kind:null),parts:r.map(r=>!!r?.part),spans:r.map(r=>r&&{dur:r.dur}),pauses:r.map(r=>r?.pause||0),canUndo:L.canUndo(n,i+1)}});
   return {name:n,...L.settings(n),version:version(n),look:look(n),path:L.dir(n),duration:T.reduce((a,s)=>a+s.duration,0),scenes,output:out,finalAt:mtime(L.dir(n)+'/output/final.mp4'),thumbAt:mtime(L.dir(n)+'/output/thumbnail.png'),hasThumb:fs.existsSync(L.dir(n)+'/thumbnail.js'),publish:publish(n),chapters:chapters(T,O.value(n,'fps')),...common(n),layers:E.load(n).over.length,...assets(n),speech:Speech.providers(),assistant:A.current().label}}
 // ---- downloads
 function bundle(n,what,what2){const D=L.dir(n);
@@ -119,7 +123,8 @@ async function api(req,res,url,me){
       return send(res,200,{projects:list,folders:Lib.folders(),counts:Lib.list({state:'all'}).map(p=>({folder:p.folder,archived:p.archived})),trash:Lib.trashed().length,repos:L.repos(),reposDir:L.reposDir(),videos:Act.hostPath(L.videos()),open:L.videos()})}
     if(POST){const {name,repo,footage,format,options={},folder}=await q();L.create(name,repo||options.repo||undefined,{footage:!!footage,format:format||options.format||'wide',options});if(folder)await Lib.move(name,folder);return send(res,200,{name})}}
   if(p[0]==='projects'&&L.exists(p[1])){const n=p[1];
-    if(!p[2]&&GET)return send(res,200,project(n));
+    if(!p[2]&&GET){const back=await Takes.recover(n);return send(res,200,{...project(n),...(back.length?{recovered:back.length}:{})})}
+    if(p[2]==='takes'&&POST){if(!p[3])return send(res,200,Takes.begin(n,await q()));if(p[4]==='finish'){const r=await Takes.finish(n,p[3],(await q()).stop);return send(res,200,{...r,project:project(n)})}return send(res,200,Takes.add(n,p[3],+SPACE(req).get('at'),await body(req,3e7)))}
     if(p[2]==='version'&&GET)return send(res,200,{version:version(n),extra:extra(n)});
     if(p[2]==='preview'&&POST)return send(res,200,{url:preview(n)});
     if(p[2]==='files'&&p[3]==='upload'&&POST)return send(res,200,await upload(req,n,SPACE(req).get('name')));
@@ -159,16 +164,13 @@ async function api(req,res,url,me){
       const a=arg===undefined?[]:[String(arg)];if(cmd==='speak'&&a[0]&&!/^(all|\d+(:\d+)?)$/.test(a[0]))throw Error('Unknown sentence.');if(cmd==='music'){if(!/^(ambient|lofi|calm|energetic)$/.test(a[0]))throw Error('Choose a style.');a.push(String(crypto.randomInt(1,1e6)))}if(cmd==='compose'&&!(a[0]?.trim().length>3))throw Error('Describe the music.');
       start(n,cmd,a);return send(res,200,jobView())}
     if(p[2]==='scenes'){const s=+p[3],scene=L.timings(n)[s-1];if(!Number.isInteger(s)||!scene)return send(res,404,{error:'No such scene.'});
-      if(p[4]==='voice'&&GET){const w=L.writeWav(L.voice(n,s,scene));res.writeHead(200,{'content-type':'audio/wav','content-length':w.length,'cache-control':'no-store'});return res.end(w)}
+      if(p[4]==='voice'&&GET)return sendSound(req,res,voiceOf(n,s,scene))
       if(p[4]==='remove'&&POST){const {lines}=await q();L.removeLines(n,s,scene,lines||[]);return send(res,200,project(n))}
       if(p[4]==='lines'){const k=+p[5];if(!scene.lines[k])return send(res,404,{error:'No such sentence.'});
-        if(p[6]==='audio'&&GET){const w=L.writeWav(L.sentence(n,s,scene,k));res.writeHead(200,{'content-type':'audio/wav','content-length':w.length,'cache-control':'no-store'});return res.end(w)}
+        if(p[6]==='audio'&&GET)return sendSound(req,res,L.writeWav(L.sentence(n,s,scene,k)))
         if(p[6]==='upload'&&POST){const x=await received(req,n);L.addClips(n,s,scene,[{line:k,pcm:L.trimSilence(x),kind:'upload'}]);return send(res,200,project(n))}
         if(p[6]==='edit'&&POST){L.editLine(n,s,scene,k,await q());return send(res,200,project(n))}}
-      if(p[4]==='undo'&&POST){L.undoRecording(n,s);return send(res,200,project(n))}
-      if(p[4]==='recording'&&POST){const u=new URL(req.url,'http://x').searchParams,from=+u.get('from'),first=+u.get('first'),stop=+u.get('stop');
-        if(![from,first,stop].every(Number.isFinite)||u.get('version')!==version(n)){await body(req,3e8);throw Error('The script or scenes changed while you were recording, so this recording was not saved.')}
-        const r=L.addRecording(n,s,scene,await body(req,3e8),{from,first,stop});return send(res,200,{...r,project:project(n)})}}}
+      if(p[4]==='undo'&&POST){L.undoRecording(n,s);return send(res,200,project(n))}}}
   send(res,404,{error:'Not found.'})}
 
 // ---- who is asking

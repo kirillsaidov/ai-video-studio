@@ -60,12 +60,18 @@ export function recorded(n,s,texts){ // one entry per sentence, or null. Matched
 }
 export const recordedIn=(n,s,scene)=>recorded(n,s,scene.lines.map(l=>l.text));
 function keep(n,s,lines){const old=json(recFile(n,s),{lines:[]});save(recFile(n,s),{lines:lines.filter(Boolean),undo:[...(old.undo||[]),old.lines].slice(-30)})}
-export function addRecording(n,s,scene,wav,{from,first,stop}){ // read along from sentence `first`; the file starts at scene second `from`
-  readWav(wav);const lines=recordedIn(n,s,scene),id=newId();let done=0;
-  scene.lines.forEach((l,i)=>{if(i>=first&&stop>=l.end-.15){lines[i]={text:l.text,take:id,at:+(l.start-from).toFixed(3),dur:+(l.end-l.start).toFixed(3),kind:'mic',...(lines[i]?.pause?{pause:lines[i].pause}:{})};done++}});
-  if(done){fs.mkdirSync(recDir(n,s),{recursive:true});fs.writeFileSync(`${recDir(n,s)}/${id}.wav`,wav);keep(n,s,lines)}
-  return {done,next:first+done};
-}
+// A take read along with the video. `lines` are the sentences as they were when it began, `from` the scene second where the sound begins.
+// Everything that was said is kept: whole sentences, the one that was stopped in the middle (part), and sound that no longer fits the script (loose, in Media).
+export function addTake(n,s,id,x,{first,from,lines:was,stop}){const step=RATE/100,v=loudness(x,step),th=speechLevel(v);let top=0;for(const q of x)top=Math.max(top,Math.abs(q));
+  let last=v.length-1;while(last>=0&&v[last]<th)last--;const end=Math.min(stop,from+(last+1)/100),silent=top<66,said=[],T=timings(n); // silent: below -54 dB
+  if(!silent)was.forEach((l,i)=>{if(i<first)return;const e={text:l.text,take:id,at:+(l.start-from).toFixed(3),kind:'mic'},final=i===was.length-1;
+    if(stop>=l.end-.15)said.push({i,...e,dur:+Math.max(l.end-l.start,final?Math.min(stop,end+.15)-l.start:0).toFixed(3)});
+    else if(end>l.start+.12&&stop>l.start+.25){const closed=stop-end>=.25;said.push({i,...e,dur:+(Math.max(.3,(closed?end+.15:stop)-l.start)).toFixed(3),...(closed?{}:{part:true})})}});
+  const hit=t=>t?.lines.some(l=>said.some(q=>q.text===l.text));let at=s-1;if(!hit(T[at]))at=T.findIndex(hit);
+  const to=recDir(n,at<0?s:at+1);fs.mkdirSync(to,{recursive:true});fs.writeFileSync(`${to}/${id}.wav`,writeWav(x));if(at<0)return {done:0,next:first,loose:true,silent};
+  const scene=T[at],lines=recordedIn(n,at+1,scene),same=scene.lines.length===was.length&&scene.lines.every((l,i)=>l.text===was[i].text);let done=0,next=first,part=false,kept=false;
+  scene.lines.forEach((l,i)=>{const k=said.findIndex(q=>same?q.i===i:q.text===l.text);if(k<0)return;const {i:_,...q}=said.splice(k,1)[0];if(q.part&&lines[i]&&!lines[i].part){kept=true;next=i;return}lines[i]={...q,...(lines[i]?.pause?{pause:lines[i].pause}:{})};done++;part=!!q.part;next=q.part?i:i+1});
+  if(done)keep(n,at+1,lines);return {done,next,part,kept,scene:at+1}}
 export function addClips(n,s,scene,clips){ // [{line,pcm,kind,pause}] each clip is one whole sentence; one undo step
   const lines=recordedIn(n,s,scene);fs.mkdirSync(recDir(n,s),{recursive:true});
   for(const {line,pcm,kind,pause} of clips){if(!scene.lines[line])throw Error('No such sentence.');if(pcm.length<RATE*.1)throw Error('There is no sound in it.');

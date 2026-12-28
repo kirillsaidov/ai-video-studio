@@ -20,6 +20,9 @@ const CACHE=process.env.PLAYWRIGHT_BROWSERS_PATH||os.homedir()+'/.cache/ms-playw
 export const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export const ff=(...a)=>execFileSync('ffmpeg',['-y','-loglevel','error',...a]);
 export const probe=f=>JSON.parse(execFileSync('ffprobe',['-v','error','-show_format','-show_streams','-of','json',f]));
+// The same page in Firefox, with a made-up microphone that hums
+export async function firefox(url,{prefs={}}={}){const {firefox:F}=await import('playwright-core');const b=await F.launch({firefoxUserPrefs:{'media.navigator.streams.fake':true,'media.navigator.permission.disabled':true,'media.autoplay.default':0,...prefs}}),p=await b.newPage({viewport:{width:1600,height:900}}),errors=[];p.setDefaultTimeout(20000);p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>{if(window===top)localStorage.side='0'});await p.goto(url);return {p,errors,close:()=>b.close()}}
+export const hasFirefox=()=>fs.existsSync(CACHE)&&fs.readdirSync(CACHE).some(d=>d.startsWith('firefox-'));
 export async function browser(url,{mic,side}={}){const {chromium}=await import('playwright-core'),base=CACHE,d=fs.readdirSync(base).filter(d=>d.startsWith('chromium_headless_shell-')).sort().pop();
   const exe=execFileSync('find',[`${base}/${d}`,'-type','f','-executable','-name','*headless*shell']).toString().trim().split('\n')[0];
   const b=await chromium.launch({executablePath:exe,args:['--autoplay-policy=no-user-gesture-required',...(mic?['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+mic]:[])]}),c=await b.newContext({viewport:{width:1600,height:900},acceptDownloads:true,permissions:mic?['microphone']:[]}),p=await c.newPage(),errors=[];p.setDefaultTimeout(20000);p.on('pageerror',e=>errors.push(e.message));

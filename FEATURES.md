@@ -108,10 +108,10 @@ The numbers are those of the request from 28 December 2026.
 The numbers go on from the list above.
 
 ## 15. Recording and playback
-- [ ] 15.1 Recording works in Firefox and Chromium, and is on disk while you speak
-- [ ] 15.2 Every take is kept, also an unfinished sentence, also when the script changed meanwhile
-- [ ] 15.3 The sound wave is visible while recording and afterwards
-- [ ] 15.4 Play from any position, on Record and on Tracks
+- [x] 15.1 Recording works in Firefox and Chromium, and is on disk while you speak
+- [x] 15.2 Every take is kept, also an unfinished sentence, also when the script changed meanwhile
+- [x] 15.3 The sound wave is visible while recording and afterwards
+- [x] 15.4 Play from any position, on Record and on Tracks
 
 ## 16. Tracks
 - [ ] 16.1 Add, name, reorder, hide, mute, lock and delete tracks

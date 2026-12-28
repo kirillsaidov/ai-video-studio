@@ -1,4 +1,4 @@
-import {panels} from '/studio/panels.js';import {settingsPage} from '/studio/settings.js';import {timeline} from '/studio/timeline.js';import {schedulePage} from '/studio/schedule.js';import {library} from '/studio/library.js';import {mediaPage,wave,peaks} from '/studio/media.js';import {chat} from '/studio/chat.js';import {gate,usersPage} from '/studio/users.js';import {optionForm} from '/studio/options.js';
+import {panels} from '/studio/panels.js';import {settingsPage} from '/studio/settings.js';import {timeline} from '/studio/timeline.js';import {schedulePage} from '/studio/schedule.js';import {library} from '/studio/library.js';import {mediaPage,wave,peaks} from '/studio/media.js';import {chat} from '/studio/chat.js';import {gate,usersPage} from '/studio/users.js';import {optionForm} from '/studio/options.js';import {startTake} from '/studio/take.js';
 import {el,enhance,menu,icon,iconButton,toast,setLook,getLook,css} from '/studio/ui.js';
 const $=i=>document.getElementById(i),COUNT=3,PRE=.6; // countdown; seconds of sound kept from before the sentence
 const mmss=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
@@ -23,14 +23,14 @@ async function route(){
   if(isFilm()){$('title').textContent=P.name;document.querySelector('.tabs [data-kind=ai]').textContent=$('toggleterm').textContent=P.assistant;if(!$('work').classList.contains('noside'))openTerm(kind);try{await film.open()}catch(e){$('job').textContent=e.message}return pollJob()}
   const at=P.scenes.findIndex(s=>s.recorded.includes(null));scene=Math.max(0,at);line=Math.max(0,S()?.recorded.indexOf(null)??0);
   $('title').textContent=P.name;document.querySelector('.tabs [data-kind=ai]').textContent=$('toggleterm').textContent=P.assistant;$('mic').value=localStorage.mic||'';show();loadStage();if(!$('work').classList.contains('noside'))openTerm(kind);
-  hint('Press R to record from the selected sentence. Press it again to stop.');pollJob();
+  hint(P.recovered?'A recording that was interrupted has been saved.':'Press R to record from the selected sentence. Press it again to stop.');pollJob();
 }
 // ---------- scenes and sentences
 function show(){
   const nav=$('scenes'),keep=nav.scrollTop;nav.replaceChildren();
   P.scenes.forEach((s,i)=>{const n=s.recorded.filter(Boolean).length,d=el('div','scene'+(i===scene?' on':'')+(n===s.lines.length?' full':'')),b=el('button');
     b.append(el('span','',s.title),el('span','n',`${n}/${s.lines.length}`));b.onclick=()=>{pick(i,Math.max(0,s.recorded.indexOf(null)))};if(i===scene)b.setAttribute('aria-current','true');d.append(b);
-    if(i===scene){const ul=el('ul','lines');s.lines.forEach((l,k)=>{const li=el('li',(s.recorded[k]?'done':'')+(k===line?' at':'')),x=el('button','',l.text);const kinds={mic:'Recorded',upload:'Uploaded',voice:'Generated voice',edit:'Edited'};x.title=(kinds[s.recorded[k]]||'Not recorded')+(s.pauses[k]?`, ${s.pauses[k]} s pause before`:'');if(s.recorded[k]&&s.recorded[k]!=='mic')x.append(el('small','',kinds[s.recorded[k]]));x.onclick=()=>{pick(i,k);drawer('')};li.append(x);ul.append(li)});d.append(ul)}
+    if(i===scene){const ul=el('ul','lines');s.lines.forEach((l,k)=>{const li=el('li',(s.recorded[k]?'done':'')+(k===line?' at':'')),x=el('button','',l.text);const kinds={mic:'Recorded',upload:'Uploaded',voice:'Generated voice',edit:'Edited'};if(s.parts?.[k])x.append(el('small','','May be unfinished'));x.title=(kinds[s.recorded[k]]||'Not recorded')+(s.parts?.[k]?', may be unfinished':'')+(s.pauses[k]?`, ${s.pauses[k]} s pause before`:'');if(s.recorded[k]&&s.recorded[k]!=='mic')x.append(el('small','',kinds[s.recorded[k]]));x.onclick=()=>{pick(i,k);drawer('')};li.append(x);ul.append(li)});d.append(ul)}
     nav.append(d)});
   nav.scrollTop=keep;nav.querySelector('.at')?.scrollIntoView({block:'nearest'});
   const all=P.scenes.flatMap(s=>s.recorded),left=all.filter(x=>!x).length;$('total').textContent=mmss(P.duration);
@@ -39,7 +39,7 @@ function show(){
 }
 const busyHere=()=>live(job)&&job.project===P?.name&&job.cmd==='final';
 function buttons(){const idle=mode==='idle',rec=mode==='record'||mode==='count';document.body.classList.toggle('recording',rec);
-  $('rec').querySelector('span').textContent=rec?'Stop':'Record';$('rec').disabled=!ready||mode==='play'||mode==='save';$('play').textContent=mode==='play'?'Stop':'Play';$('play').disabled=!ready||rec||mode==='save';
+  $('rec').querySelector('span').textContent=rec?'Stop':'Record';$('rec').disabled=!ready||mode==='save';$('play').textContent=mode==='play'?'Pause':'Play';$('play').disabled=!ready||rec||mode==='save';
   $('undo').disabled=!idle||!S()?.canUndo;$('wpm').disabled=!idle;$('mic').disabled=!idle;const have=S()?.recorded[line];$('edit').disabled=$('remove').disabled=!idle||!have;$('upload').disabled=$('speak').disabled=!idle||!S()}
 function mark(k){if(k===line)return;line=k;const li=$('scenes').querySelectorAll('.lines li');li.forEach((e,i)=>e.classList.toggle('at',i===k));li[k]?.scrollIntoView({block:'nearest'});buttons()}
 function pick(i,k){if(mode==='play')stop();if(mode!=='idle')return;const other=i!==scene;scene=i;line=k;show();if(other)openScene();else{pos=S().lines[k].start;draw(pos)}}
@@ -54,7 +54,7 @@ async function loadStage(){ready=frameReady=false;buttons();const n=P.name;try{c
 let opening=Promise.resolve();const openScene=()=>opening=showScene(),settled=async()=>{if(!ready&&mode==='idle')await opening;return ready&&mode==='idle'};
 async function showScene(){const p=$('problem');if(!P||!frameReady)return;ready=false;const mine=scene;
   try{if(!S())throw Error('SCRIPT.md has no scenes yet. Each one starts with a line like "## 1. Opening".');pos=S().lines[line]?.start||0;const r=await say({do:'scene',n:scene,timings:P.scenes,t:pos});if(!P||mine!==scene)return;if(!r.ok)throw Error(r.error);ready=true;p.hidden=true}
-  catch(e){p.textContent=e.message;p.hidden=false}
+  catch(e){p.textContent=e.message;p.hidden=false;ready=!!S()}
   clockAt(pos);buttons();barWave()}
 // The voice of this scene under the picture, with a line where each sentence begins
 let waved='';async function barWave(again){const s=S(),cv=$('barwave');if(!P||!s||$('center').hidden)return;const k=P.name+scene+P.version;if(k===waved&&!again)return;waved=k;const b=await peaks(P.name,'scene:'+(scene+1)).catch(()=>new Uint8Array());if(waved!==k||!P)return;wave(cv,b,css('--mute'));const g=cv.getContext('2d'),W=cv.clientWidth,H=cv.clientHeight;g.fillStyle=css('--edge');for(const l of s.lines.slice(1))g.fillRect(Math.round(l.start/s.duration*W),0,1,H)}
@@ -63,15 +63,16 @@ function filmButtons(){const no=film.empty?'Add clips first.':film.problems.find
 function refresh(x,k){if(x.kind==='footage'){P=x;filmButtons();film.reload();pages();return}const old=P;P=x;scene=Math.min(scene,Math.max(0,P.scenes.length-1));if(k!==undefined)line=k;line=Math.max(0,Math.min(line,(S()?.lines.length||1)-1));show();if(old.look!==P.look)loadStage();else openScene();if(!$('film').hidden)film.reload();pages()}
 function clockAt(t){const b=P.scenes.slice(0,scene).reduce((a,s)=>a+s.duration,0);$('clock').textContent=mmss(b+Math.max(0,t));$('fill').style.width=Math.min(100,Math.max(0,t)/(S()?.duration||1)*100)+'%'}
 function draw(t){if(!ready)return;tell({do:'draw',t:Math.max(0,t)});clockAt(t)}
-$('bar').onclick=e=>{if(mode!=='idle'||!ready)return;const r=$('bar').getBoundingClientRect();pos=(e.clientX-r.left)/r.width*S().duration;mark(lineAt(pos));draw(pos)};
+$('bar').onpointerdown=e=>{if(!['idle','play'].includes(mode)||!ready||e.button)return;const r=$('bar').getBoundingClientRect(),to=v=>{pos=Math.max(0,Math.min(1,(v.clientX-r.left)/r.width))*S().duration;if(mode==='play')audio.currentTime=pos;mark(lineAt(pos));draw(pos)};to(e);$('bar').setPointerCapture(e.pointerId);$('bar').onpointermove=to;$('bar').onpointerup=$('bar').onpointercancel=()=>$('bar').onpointermove=null};
 
 // ---------- play with the recorded voice
-const audio=new Audio();
+const audio=new Audio();audio.preload='auto';
+const once=(e,ok,bad,ms=6000)=>new Promise((yes,no)=>{const t=setTimeout(()=>end(no,Error('The sound did not load.')),ms),end=(f,x)=>{clearTimeout(t);e.removeEventListener(ok,y);if(bad)e.removeEventListener(bad,n);f(x)},y=()=>end(yes),n=()=>end(no,Error('The recording could not be played.'));e.addEventListener(ok,y);if(bad)e.addEventListener(bad,n)});
+let voiced='';
 async function play(){
-  if(mode==='play')return stop();if(!await settled())return;if(pos>S().duration-.3)pos=0;mode='play';buttons();
-  audio.src=`/api/projects/${P.name}/scenes/${scene+1}/voice?${Date.now()}`;const mine=audio.src;
-  try{await new Promise((ok,no)=>{audio.onloadedmetadata=ok;audio.onerror=()=>no(Error('The recording could not be played.'))});if(mode!=='play'||audio.src!==mine)return;audio.currentTime=pos;await audio.play()}catch(e){if(mode==='play'&&audio.src===mine){stop();hint(e.message,true)}return}
-  const step=()=>{if(mode!=='play')return;pos=audio.currentTime;draw(pos);mark(lineAt(pos));if(audio.ended){if(scene<P.scenes.length-1){mode='idle';scene++;line=0;show();openScene().then(()=>{pos=0;if(ready&&mode==='idle')play()})}else stop();return}raf=requestAnimationFrame(step)};step();
+  if(mode==='play')return stop();if(!await settled())return;if(pos>S().duration-.3)pos=0;mode='play';buttons();const src=`/api/projects/${P.name}/scenes/${scene+1}/voice?${encodeURIComponent(P.version)}`,mine=voiced=src+Math.random();
+  try{if(!audio.src.endsWith(src)){audio.src=src;await once(audio,'loadedmetadata','error')}if(mode!=='play'||voiced!==mine)return;if(Math.abs(audio.currentTime-pos)>.02){const w=once(audio,'seeked','error');audio.currentTime=pos;await w}if(mode!=='play'||voiced!==mine)return;await audio.play()}catch(e){if(mode==='play'&&voiced===mine){stop();audio.removeAttribute('src');hint(e.message,true)}return}
+  const step=()=>{if(mode!=='play'||voiced!==mine)return;if(!audio.seeking){pos=audio.currentTime;draw(pos);mark(lineAt(pos))}if(audio.ended){if(scene<P.scenes.length-1){mode='idle';scene++;line=0;show();openScene().then(()=>{pos=0;if(ready&&mode==='idle')play()})}else stop();return}raf=requestAnimationFrame(step)};step();
 }
 // ---------- record
 let mic=null;
@@ -81,8 +82,8 @@ async function openMic(){
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
   catch(e){throw Error(e.name==='NotAllowedError'?'The browser blocked the microphone. Allow it in the address bar, then press Record again.':'No microphone was found. Connect one, then press Record again.')}
   const ctx=new AudioContext({sampleRate:48000,latencyHint:'interactive'});await ctx.audioWorklet.addModule('/studio/recorder.js');await ctx.resume();
-  const node=new AudioWorkletNode(ctx,'tap',{numberOfOutputs:0});ctx.createMediaStreamSource(stream).connect(node);mic={id,stream,ctx,node,take:null};
-  node.port.onmessage=({data:[at,x]})=>{let m=0;for(const v of x)m=Math.max(m,Math.abs(v));level(m);if(mic?.take)mic.take.push([at,x])};
+  const node=new AudioWorkletNode(ctx,'tap',{numberOfOutputs:0}),source=ctx.createMediaStreamSource(stream);source.connect(node);mic={id,stream,ctx,node,source,take:null}; // the source must stay referenced, or Firefox stops it after a while
+  node.port.onmessage=({data:[at,x]})=>{let m=0;for(const v of x)m=Math.max(m,Math.abs(v));level(m);mic?.take?.push(at,x)};
   const list=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId!=='default');$('mic').replaceChildren(new Option('Default microphone',''),...list.map(d=>new Option(d.label||'Microphone',d.deviceId)));$('mic').value=id;
   return mic}
 function closeMic(){if(mic){mic.stream.getTracks().forEach(t=>t.stop());mic.ctx.close();mic=null;$('meter').firstChild.style.width='0'}}
@@ -90,30 +91,39 @@ let peak=0;function level(m){peak=Math.max(m,peak*.96);const db=20*Math.log10(pe
 $('mic').onchange=()=>{localStorage.mic=$('mic').value;closeMic()};
 let run=null;
 async function record(){
-  if(mode==='count'||mode==='record')return finish();if(!await settled())return;mode='count';buttons();hint('Get ready.');let m;
+  if(mode==='count'||mode==='record')return finish();if(mode==='play')stop();if(!await settled())return;mode='count';buttons();hint('Get ready.');let m;
   try{m=await openMic()}catch(e){mode='idle';buttons();return hint(e.message,true)}
   if(mode!=='count')return;
-  const first=line,from=Math.max(0,S().lines[first].start-.35),t0=m.ctx.currentTime+COUNT;m.take=[];run={first,from,t0,version:P.version,loud:0};tell({do:'draw',t:from});clockAt(from);
-  const step=()=>{if(mode!=='count'&&mode!=='record')return;const t=m.ctx.currentTime-t0;
-    if(t<0)tell({do:'countdown',left:-t,line:first});else{if(mode==='count'){mode='record';hint('Recording. Press R to stop. You can continue from the same sentence.');buttons()}pos=from+t;draw(Math.min(pos,S().duration));mark(lineAt(pos));if(pos>=S().duration)return finish()}
-    raf=requestAnimationFrame(step)};step();
+  const first=line,from=Math.max(0,S().lines[first].start-.35),t0=m.ctx.currentTime+COUNT;let warned=false;
+  // The kept sound begins a little before the sentence, so its scene second is from-PRE
+  m.take=startTake({project:P.name,t0:t0-PRE,api,about:{scene:scene+1,first,from:from-PRE,lines:S().lines.map(l=>({text:l.text,start:l.start,end:l.end}))},onfail:e=>hint(`The sound is not reaching the studio: ${e} Keep this page open.`,true)});
+  run={first,from,t0,take:m.take};tell({do:'draw',t:from});clockAt(from);
+  const step=()=>{if(mode!=='count'&&mode!=='record')return;const t=m.ctx.currentTime-t0,s=S();
+    if(t<0)tell({do:'countdown',left:-t,line:first});else{if(mode==='count'){mode='record';hint('Recording. Press R to stop. Everything you say is kept.');buttons()}pos=from+t;draw(Math.min(pos,s.duration));mark(lineAt(pos));
+      if(t>2.5&&run.take.peak<.002&&!warned){warned=true;hint('There is no sound from this microphone. Choose another one below, or check that it is not muted.',true)}
+      // Whoever reads more slowly than the video may finish the last sentence
+      const w=run.take.wave.slice(-32),talking=Math.max(0,...w)>60;if(pos>=s.duration&&(!talking||pos>s.duration+15))return finish()}
+    liveWave();raf=requestAnimationFrame(step)};step();
 }
+// The wave of what is being recorded, over the one of the scene
+function liveWave(){const cv=$('barwave'),g=cv.getContext('2d'),W=cv.clientWidth,H=cv.clientHeight,s=S(),w=run?.take?.wave;if(!w||!s)return;const x0=(run.from-PRE)/s.duration*W,k=W/(s.duration*40),from=run.drawn||0;g.fillStyle=css('--red');for(let i=from;i<w.length;i++){const x=x0+i*k,h=Math.max(1,w[i]/255*(H-8));if(!i||Math.floor(x)!==Math.floor(x-k))g.clearRect(Math.floor(x),0,Math.max(1,Math.ceil(k)),H);g.fillRect(Math.floor(x),(H-h)/2,Math.max(1,k),h)}run.drawn=w.length}
+let unsaved=null;
 async function finish(){
-  const m=mic,r=run,early=mode==='count';cancelAnimationFrame(raf);const stopAt=r&&m?r.from+m.ctx.currentTime-r.t0:0,chunks=m?.take||[];if(m)m.take=null;
-  if(early||!r||stopAt-r.from<.3){mode='idle';line=r?r.first:line;pos=S().lines[line].start;draw(pos);show();return hint('Stopped. Nothing was recorded.')}
-  mode='save';buttons();
-  // file time 0 = `begin` in scene time: a little before the sentence, taken from the end of the countdown
-  const begin=r.t0-PRE,use=chunks.filter(([a,x])=>a+x.length/48000>begin),n=use.reduce((a,[,x])=>a+x.length,0),b=new DataView(new ArrayBuffer(44+n*2)),w=(o,s)=>[...s].forEach((c,i)=>b.setUint8(o+i,c.charCodeAt(0)));
-  w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,48000,true);b.setUint32(28,96000,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n*2,true);
-  let o=44,top=0;for(const [,x] of use)for(const v of x){top=Math.max(top,Math.abs(v));b.setInt16(o,Math.max(-1,Math.min(1,v))*32767,true);o+=2}
-  const from=use.length?r.from+(use[0][0]-r.t0):r.from;
-  try{const x=await api(`projects/${P.name}/scenes/${scene+1}/recording?${new URLSearchParams({from,first:r.first,stop:stopAt,version:r.version})}`,{method:'POST',body:b.buffer});P=x.project;mode='idle';const end=x.next>=S().lines.length;
-    if(!x.done)hint('Stopped before the end of the sentence, so it was not kept. Press R to read it again.');
-    else hint(`${end?'Scene recorded. Press Space to hear it'+(scene<P.scenes.length-1?', or choose the next scene':'')+'.':'Saved up to here. Press R to continue from the selected sentence.'}${top<.03?' The sound is very quiet, so check the microphone.':top>.985?' It was too loud in places, so move back or lower the microphone level.':''}`,top<.03||top>.985);
-    line=end?0:x.next;pos=end?0:S().lines[line].start;show();draw(pos);pages()}
-  catch(e){mode='idle';line=r.first;show();hint(e.message,true)}
+  const m=mic,r=run,early=mode==='count';cancelAnimationFrame(raf);const stopAt=r&&m?r.from+m.ctx.currentTime-r.t0:0,take=m?.take;if(m)m.take=null;
+  if(early||!r||!take){take?.cancel();mode='idle';line=r?r.first:line;pos=S().lines[line].start;draw(pos);show();barWave(true);return hint('Stopped before the recording began.')}
+  mode='save';buttons();hint('Saving.');await keepTake({take,stopAt,r})}
+async function keepTake(u){const {take,stopAt,r}=u,i=scene;
+  try{const x=await take.finish(stopAt);unsaved=null;P=x.project||P;mode='idle';if(x.scene)scene=x.scene-1;const s=S(),n=s?.lines.length||0,end=x.next>=n,top=take.peak;
+    if(x.empty)hint('That was too short, so there is nothing to keep.');
+    else if(x.silent)hint('There was no sound from the microphone. Choose another one below, or check that it is not muted.',true);
+    else if(x.loose)hint('Saved, but the script was changed meanwhile and no longer has these sentences. The recording is on the Media page.',true);
+    else if(x.kept)hint('You stopped in the middle of a sentence that was already recorded completely, so that one stays. The new recording is on the Media page.');
+    else hint(`${end&&!x.part?'Scene recorded. Press Space to hear it'+(scene<P.scenes.length-1?', or choose the next scene':'')+'.':x.part?'Saved. The last sentence may be unfinished: press R to read it again, or go on with the next one.':'Saved. Press R to continue from the selected sentence.'}${top<.03?' The sound is very quiet, so check the microphone.':top>.985?' It was too loud in places, so move back or lower the microphone level.':''}`,top<.03||top>.985);
+    line=x.next>=n?0:x.next;pos=x.done&&x.next>=n?0:s?.lines[line]?.start||0;show();waved='';await openScene();draw(pos);pages()}
+  catch(e){mode='idle';unsaved=u;line=r.first;show();hint(e.message+' ',true);const b=el('button','','Try again');b.onclick=()=>{mode='save';buttons();hint('Saving.');keepTake(u)};$('hint').append(b)}
 }
-function stop(quiet){cancelAnimationFrame(raf);audio.pause();if(mic)mic.take=null;mode='idle';if(P&&!quiet){pos=Math.min(pos,S()?.duration||0);buttons()}}
+// Leaving the page while recording: what was said is still kept
+function stop(quiet){cancelAnimationFrame(raf);audio.pause();if(mic?.take){const t=mic.take,at=mode==='record'&&run?run.from+mic.ctx.currentTime-run.t0:null;mic.take=null;if(at!==null)t.finish(at).then(()=>toast('The recording was saved.'),e=>toast(e.message,true));else t.cancel()}mode='idle';if(P&&!quiet){pos=Math.min(pos,S()?.duration||0);buttons()}}
 $('rec').onclick=record;$('play').onclick=play;
 $('undo').onclick=async()=>{try{refresh(await post(`projects/${P.name}/scenes/${scene+1}/undo`));hint('The last change to the voice in this scene was undone.')}catch(e){hint(e.message,true)}};
 $('remove').onclick=async()=>{try{refresh(await post(`projects/${P.name}/scenes/${scene+1}/remove`,{lines:[line]}));hint('Removed. Undo brings it back.')}catch(e){hint(e.message,true)}};
@@ -123,7 +133,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dia
   if(!P||$('center').hidden||e.ctrlKey||e.metaKey||e.altKey||e.repeat||document.querySelector('dialog[open]')||e.target.closest('#term,#side,.pop,.pickbtn,select,textarea,input:not([type=range])'))return;
   if(e.code==='KeyR'){e.preventDefault();record()}else if(e.code==='Space'){e.preventDefault();mode==='count'||mode==='record'?finish():play()}
   else if((e.code==='ArrowDown'||e.code==='ArrowUp')&&mode==='idle'&&S()&&e.target.id!=='wpm'){e.preventDefault();pick(scene,Math.max(0,Math.min(S().lines.length-1,line+(e.code==='ArrowDown'?1:-1))))}});
-addEventListener('beforeunload',e=>{if(mode==='record'||mode==='save')e.preventDefault()});
+addEventListener('beforeunload',e=>{if(mode==='record'||mode==='save'||unsaved)e.preventDefault()});
 
 // ---------- reload when Claude or an editor changes the script or the scenes
 setInterval(async()=>{if(!P||mode!=='idle')return;const n=P.name;try{const {version,extra}=await api(`projects/${n}/version`);if(P?.name!==n||mode!=='idle'||version===P.version&&extra===P.extra)return;const x=await api('projects/'+n);if(P?.name!==n||mode!=='idle')return;if(document.querySelector('dialog[open],.pop')||ui.busy()||!$('film').hidden&&film.busy)return;if(x.version===P.version&&!isFilm()){P=x;if(!$('film').hidden)film.reload();pages()}else refresh(x)}catch{}},1500);
