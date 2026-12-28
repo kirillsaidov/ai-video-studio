@@ -11,7 +11,10 @@ They cost money and the description is sent to OpenRouter. Draw diagrams, code, 
   Both print the price first. Tell the user, and add `--yes` after they agree. In a scheduled video the limit decides.
 - The file lands in `assets/`; in a footage project also in the library. Look at it before you use it, and make it again only for a reason you can name.
 - `clip <video> resume` collects a clip that was paid for while the studio stopped.
-- The model is chosen in Settings; `settings models images` and `settings models video` list them with prices.
+- **Model:** if none is set in Settings, you choose. `settings models images` and `settings models video` list them with prices, cheapest first.
+  Take the cheapest that can do what you need (a picture to start from, the size, the length), and `--model <id>`. If the result is not good enough, go one step up and say so.
+  Stay with one model for all pictures of a video. Without `--model` the studio takes the one used before, or the cheapest that fits.
+- In the styles Realistic and Anime the look of the project (`do look.set`) is added to every request; `--plain` leaves it out.
 
 ## Description
 Subject, place, light, viewpoint, style, in one or two plain sentences. For clips add one movement of the subject or the camera. No text in the picture: add it as a title.

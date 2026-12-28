@@ -29,6 +29,9 @@ For a trip: where and with whom, setting off, what happened, the high point, the
 - Voice-over only where the pictures do not say it themselves; the user records it or generates it in the studio.
 - Music: see voice-and-music. It gets quieter under speech and other sound.
 
+## Titles, pictures and sounds over a script video
+The same `edit` works there for `title`, `picture` and `sound`; the scenes themselves follow SCRIPT.md. See `edit <video>` without operations.
+
 ## 4. Check
 `timeline <video>` lists problems. Look at `frames <video> 1,4,9` for every clip and title, then fix framing, order and rhythm. Tell the user what to watch for, above all in the sound.
 

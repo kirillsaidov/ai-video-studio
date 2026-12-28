@@ -1,13 +1,16 @@
 // Where everything is on a footage timeline. Used by the studio page and by rendering, so both agree.
 export const FPS=30,SIZES={wide:[1920,1080],tall:[1080,1920]};
 export const sizesOf=e=>e.format==='both'?['wide','tall']:[e.format==='tall'?'tall':'wide'];
-const frame=t=>Math.round(t*FPS)/FPS;
-export const lengthOf=c=>Math.max(1/FPS,frame((c.out-c.in)/(c.speed||1)));
-export function layout(e){let t=0;const clips=e.clips.map((c,i)=>{const len=lengthOf(c),before=i?lengthOf(e.clips[i-1]):0,fade=i?frame(Math.max(0,Math.min(c.fade||0,len/2,before/2))):0,start=frame(t-fade);t=start+len;return {...c,index:i,start,end:t,length:len,fade}});
+// The real size in pixels. Positions are always worked out for 1080p and then scaled.
+export const dims=(shape,size=1080)=>{const long=Math.round(size*8/9)*2;return shape==='tall'?[size,long]:[long,size]};
+export const lengthOf=(c,fps=FPS)=>Math.max(1/fps,Math.round((c.out-c.in)/(c.speed||1)*fps)/fps);
+export function layout(e){let t=0;const fps=e.fps||FPS,frame=t=>Math.round(t*fps)/fps,lengthOf0=c=>lengthOf(c,fps);const clips=e.clips.map((c,i)=>{const len=lengthOf0(c),before=i?lengthOf0(e.clips[i-1]):0,fade=i?frame(Math.max(0,Math.min(c.fade||0,len/2,before/2))):0,start=frame(t-fade);t=start+len;return {...c,index:i,start,end:t,length:len,fade}});
   const by=new Map(clips.map(c=>[c.id,c])),over=e.over.map(o=>{const c=by.get(o.clip),start=frame(Math.max(0,(c?c.start:0)+(o.offset||0)));return {...o,start,end:frame(start+(o.dur||0))}}).sort((a,b)=>a.start-b.start);
   return {clips,over,duration:frame(t)}}
 // Timeline time -> the clip there and the second in its source. During a crossfade the newer clip wins.
 export function at(l,t){let c=null;for(const x of l.clips)if(t>=x.start-1e-6)c=x;return c&&{clip:c,source:c.in+Math.min(c.length,Math.max(0,t-c.start))*(c.speed||1)}}
+// How many small pictures show a video on its track
+export const stripCount=seconds=>Math.max(1,Math.min(100,Math.ceil(seconds/1.5)));
 export const clock=t=>`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
 // Titles look the same in the page and in the video: HTML in a box of the video's size
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

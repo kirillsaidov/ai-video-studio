@@ -10,6 +10,12 @@
 @font-face{font-family:Inter;src:url(../node_modules/@fontsource-variable/inter/files/inter-cyrillic-ext-wght-normal.woff2);font-weight:100 900;unicode-range:U+0,U+20,U+A0,U+460-479,U+480-48F,U+492-49D,U+4A0-4AF,U+4B2-4FF,U+52F,U+20B4,U+2DFF,U+A69F}
 @font-face{font-family:JB;src:url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-ext-400-normal.woff2);font-weight:400;unicode-range:U+0,U+20,U+A0,U+460-479,U+480-48F,U+492-49D,U+4A0-4AF,U+4B2-4FF,U+52F,U+20B4,U+2DFF,U+A69F}
 @font-face{font-family:JB;src:url(../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-cyrillic-ext-700-normal.woff2);font-weight:700;unicode-range:U+0,U+20,U+A0,U+460-479,U+480-48F,U+492-49D,U+4A0-4AF,U+4B2-4FF,U+52F,U+20B4,U+2DFF,U+A69F}
+@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-latin-500-normal.woff2);font-weight:500}
+@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-latin-ext-500-normal.woff2);font-weight:500;unicode-range:U+100-2FF,U+1E00-1EFF,U+20A0-20CF}
+@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-latin-ext-700-normal.woff2);font-weight:700;unicode-range:U+100-2FF,U+1E00-1EFF,U+20A0-20CF}
+@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-cyrillic-500-normal.woff2);font-weight:500;unicode-range:U+301,U+400-52F,U+2116}
+@font-face{font-family:Hand;src:url(../node_modules/@fontsource/caveat/files/caveat-cyrillic-700-normal.woff2);font-weight:700;unicode-range:U+301,U+400-52F,U+2116}
 :root{--bg:#11151f;--panel:#1b2130;--ink:#eef0f4;--mute:#97a1b5;--faint:#323b50;--red:#e0584d;--blue:#5f86c9;--gold:#f0c36a;--str:#a5cf9a;--key:#e98d84;--type:#8fb3ea}
 *{box-sizing:border-box;margin:0}
 body{background:var(--bg);color:var(--ink);font-family:Inter;width:1920px;overflow:hidden}

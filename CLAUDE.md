@@ -2,10 +2,10 @@
 
 Videos made from code and narration, or from the user's footage. README.md describes the files and the workflow; read it before changing the studio.
 Each video is a folder in videos/ (or VIDEOS_DIR). With a script: SCRIPT.md, scenes.js, code/. From footage: edit.json, media.json. Both: PLAN.md, assets/.
-Everything the user can do in the studio is also a command: `node video.mjs`. A new ability is one function in engine/, used by both the command and studio/server.mjs.
+Everything the user can do in the studio is also a command: `node video.mjs`, and `node video.mjs do` for the rest. A new ability is one function in engine/ and one entry in engine/actions.mjs; the page, `node video.mjs do <action>` and MCP (engine/mcp.mjs) all use that entry.
 
 ## Making a video
-Skills with the details: plan-video, build-scenes, review-video, publish-video, voice-and-music, edit-footage, images-and-clips,
+Skills with the details: plan-video, video-styles, build-scenes, review-video, publish-video, voice-and-music, edit-footage, images-and-clips,
 configure-studio (settings, keys, downloads), make-video (scheduled videos).
 - Commands that cost money print the price first. Ask the user, then add `--yes`. Never read or print keys.
 - Discuss the plan, then the script, with the user before building scenes. They record the narration themselves in the studio;
@@ -18,7 +18,7 @@ configure-studio (settings, keys, downloads), make-video (scheduled videos).
   (`node video.mjs check <video>` for D).
 - Check claims against the library's docs and source. Keep performance claims honest.
 - Run `node video.mjs review <video>`, then look at the changed scenes with `node video.mjs stills <video> 3:10,3:25` (scene:second).
-- 1080p, 30 fps, dark theme for drawn scenes.
+- Style, size, frame rate, quality and voice are chosen in each project (`node video.mjs project <video>`), never in the studio's settings. Follow the project's style.
 - Footage: change the timeline only with `edit`. Never alter or invent real people.
 - After changing the studio: `npm test`.
 - Once recording has started, change the script only when asked: every edited sentence has to be recorded again.

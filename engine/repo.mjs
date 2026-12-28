@@ -1,7 +1,7 @@
 // Looking into the repository a video is about, without its secrets. Scheduled videos have no other way in.
 import fs from 'fs';import path from 'path';import * as L from './lib.mjs';
 const SKIP=/^(\.git|\.hg|\.svn|node_modules|\.dub|\.venv|venv|__pycache__|\.ssh|\.aws|\.gnupg)$/,SECRET=/^(\.env(\..*)?|.*\.(pem|key|p12|pfx|jks|keystore|kdbx)|id_[a-z0-9]+(\.pub)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|.*(credential|secret|password|token)s?.*\.(json|ya?ml|toml|ini|txt|env|conf|cfg)|keys?\.json)$/i;
-function base(n){if(!L.REPOS||!fs.existsSync(L.REPOS))throw Error('REPOS_DIR is not set.');const r=L.settings(n).repo;return fs.realpathSync(r?`${L.REPOS}/${r}`:L.REPOS)}
+function base(n){if(!L.reposDir()||!fs.existsSync(L.reposDir()))throw Error('REPOS_DIR is not set.');const r=L.settings(n).repo;return fs.realpathSync(r?`${L.reposDir()}/${r}`:L.reposDir())}
 function find(n,f='.'){const b=base(n);let r;try{r=fs.realpathSync(path.resolve(b,f))}catch{throw Error(`"${f}" was not found.`)}if(r!==b&&!r.startsWith(b+path.sep))throw Error('This is outside the repository.');const parts=path.relative(b,r).split(path.sep);if(parts.some(p=>SKIP.test(p))||SECRET.test(path.basename(r)))throw Error('This file is left out, because it can hold secrets or is not source.');return {b,r}}
 const walk=(d,out=[])=>{for(const x of fs.readdirSync(d,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){if(x.isDirectory()?SKIP.test(x.name):!x.isFile()||SECRET.test(x.name))continue;const f=d+'/'+x.name;if(x.isDirectory())walk(f,out);else out.push(f);if(out.length>20000)return out}return out};
 const text=f=>{if(fs.statSync(f).size>3e6)return null;const b=fs.readFileSync(f);return b.subarray(0,4000).includes(0)?null:b.toString('utf8')};

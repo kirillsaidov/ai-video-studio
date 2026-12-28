@@ -1,0 +1,5 @@
+:root{--bg:#0e1a2b;--panel:#16263d;--ink:#eef3fa;--mute:#a3b4cc;--faint:#2b405f;--land:#2a4163;--border:#0e1a2b;--red:#ee6a5c;--blue:#5b9be6;--gold:#f4c45f}
+.map path.c{fill:var(--land);stroke:var(--border);stroke-width:1.2;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.pin{position:absolute;left:0;top:0;white-space:nowrap}.pin i{position:absolute;left:-11px;top:-11px;width:22px;height:22px;border-radius:50%;background:var(--gold);border:4px solid var(--bg);box-shadow:0 0 0 3px var(--gold)}
+.pin b{position:absolute;top:-24px;left:26px;font-size:36px;font-weight:650;line-height:48px;text-shadow:0 0 8px var(--bg),0 0 8px var(--bg),0 0 14px var(--bg)}.pin.left b{left:auto;right:26px}.pin.plain i{display:none}.pin.plain b{left:0;transform:translateX(-50%)}
+.legend{background:#0e1a2be0;border-radius:12px;padding:18px 24px;font-size:30px}.legend .r{height:18px;width:360px;border-radius:4px;margin:12px 0 8px}.legend .e{display:flex;justify-content:space-between;color:var(--mute);font-size:28px}

@@ -4,11 +4,14 @@ Make videos on your own computer, by hand, together with an AI, or on a schedule
 
 - **Narrated videos from code**: a script in Markdown, pictures in HTML and JavaScript, your voice recorded sentence by sentence over a live preview
 - **Videos from your footage**: a timeline with cuts, titles, voice-over, stabilizing, crossfades and vertical versions; cut by selecting words
-- **AI assistant** next to the preview: Claude Code or opencode. Everything you can do with a button, it can do with a command
+- **Video styles**: Studio, Stickman, Characters, Maps and charts, Whiteboard, Realistic, Anime, or one of your own
+- **AI assistant** next to the preview: Claude Code or OpenCode, as a chat or in its own window. Everything you can do with a button, it can do with a command
+- **Other AI apps** can drive the studio through MCP
 - **Scheduled videos**: an order such as "every Monday, a short tip about D" is planned, built, checked and finished without you
 - **Voice**: record, upload, or generate it with ElevenLabs or OpenRouter. **Music**: your own, made here, or composed
 - **Pictures and clips** generated through OpenRouter, only when you ask
-- **Result**: 1080p at YouTube's loudness, thumbnail, captions, chapters and text, in one download
+- **Result**: 720p to 4K at YouTube's loudness, thumbnail, captions, chapters and text, in one download
+- **Users**, if you want them: an admin panel with rights and spending limits
 
 ## Start with Docker
 
@@ -43,15 +46,40 @@ npm start
 
 Nothing optional is downloaded until you choose it. **Settings** shows what is missing and lets you
 
-- download **Claude Code**, **opencode**, the **D compiler** and **speech recognition**, each with its size
+- download **Claude Code**, **OpenCode**, a **D compiler** (LDC or DMD, in the version you choose) and **speech recognition**, each with its size
 - enter **keys**: one OpenRouter key for everything, or a separate one for the assistant, voice, speech recognition, images or video
-- choose models, voice, music, and **spending limits** for one video and for a month
+- choose models, or let the AI decide each time which one fits
+- set one **spending limit** for a day, a week or a month
+- choose a design for the studio, light or dark
+
+What belongs to one video is not in Settings. You choose it with **New video** and can change it on its **Project** page: style, size, frame rate, quality, voice, pace, language.
 
 Or ask the assistant: "help me set up the studio". It follows the same list, and can save a key you give it.
 Keys are kept in the data folder (`DATA_DIR`), readable only by you. The page and the assistant see only their last four characters.
 
-Every paid request shows its price first where the service publishes one, and is refused if it would pass a limit.
+Every paid request shows its price first where the service publishes one, and is refused if it would pass the limit.
 ElevenLabs does not report costs in dollars, so enter your own price per 1,000 characters.
+
+## Projects
+
+The first page searches names and scripts, and sorts projects into folders. The menu of a project renames, duplicates, archives, exports or deletes it.
+Deleted projects wait in the trash until you empty it. An exported project is one zip with everything in it; **More > Import a project** brings it back, here or on another computer.
+
+**Media** shows every file of a project: footage, uploads, generated pictures, recordings, music, results and texts. Drag a file from there, or from your computer, onto the tracks.
+**Tracks** shows scenes, voice, music and what lies over them, with sound waves and pictures. In a video with a script the scenes follow the script; titles, pictures and sounds can be placed over them.
+
+A path in the page opens in your file manager. In Docker that is impossible, so there it is copied instead.
+
+## Video styles
+
+A style decides how a video looks and how the AI makes it. *Realistic* and *Anime* use generated pictures that move slowly, so they cost money; all others are drawn by code and free.
+To make your own, ask the assistant, for example: "copy the maps style, name it atlas, with green land". It is kept in `data/styles/`.
+
+A style is a folder: `STYLE.md` (rules for the AI), `style.css`, `parts.js` (ready-made parts), `style.json` (name, and the description for generated pictures), `preview.jpg`, `example/`.
+
+## Export
+
+**Make video** starts with the project's size, frame rate and quality. Other values make another file beside the main one, for example `final-2160p60.mp4`. Drawn scenes are drawn in the chosen size, so text in 4K is sharp.
 
 ## Videos with a script
 
@@ -82,7 +110,7 @@ None of this uses speech recognition.
 
 ## Scheduled videos
 
-**Schedule** takes an order: what the video is about, script or footage, voice, music, a spending limit, and when: now, once, daily or weekly.
+**Schedule** takes an order: what the video is about, script or footage, its style, size and voice, and when: now, once, daily or weekly. **Edit** changes it later. You can also ask the assistant to plan, change or stop one.
 The assistant works through the stages, and the studio checks each one itself, down to the length, sound and picture of the finished file.
 After three failed attempts, or when it cannot go on, the video shows **Needs you** with one question. Your answer continues it.
 With your own voice, it prepares everything and waits for your recordings. You upload the finished video yourself.
@@ -98,6 +126,7 @@ With your own voice, it prepares everything and waits for your recordings. You u
 video.mjs        command line; run it without arguments for help
 engine/          everything the studio can do: script timing, timeline, rendering, sound, services, schedule
 studio/          the web app: server.mjs and public/
+styles/          the video styles
 template/        what a new video starts from
 examples/        a video that shows every ready-made scene part
 test/            npm test, with stand-ins for the paid services
@@ -110,7 +139,9 @@ videos/<name>/
   PLAN.md                   purpose and facts to keep straight
   thumbnail.js              the YouTube thumbnail
   publish.json              title, description and tags
-  project.json              pace, repository, voice and music
+  project.json              style, size, frame rate, quality, voice, pace, repository, music
+  layers.json               titles, pictures and sounds over drawn scenes
+  look.json                 look and characters, for generated styles
   generated.json            which pictures and clips were generated
   assets/ footage/ audio/   pictures, uploaded footage, recordings and music
   code/                     code shown on screen; check.json and project/ let `check` compile it
@@ -123,10 +154,42 @@ the phrase, the preview says which one.
 
 Git keeps scripts, scenes, timelines and code. Footage, recordings and rendered files are ignored, so back up `videos/` yourself.
 
+## Other AI apps (MCP)
+
+**Settings > Connections** makes a personal token and shows the command to paste, for example for Claude Code:
+
+```sh
+claude mcp add --transport http studio http://localhost:4600/mcp --header "Authorization: Bearer <token>"
+```
+
+Then ask there: "Make a two-minute stickman video about backups in the studio." The app creates the project and adds material, the studio's own assistant does the work, and its questions come back to you in the app.
+Every action of the studio is available. Actions that cost money or delete something ask first. Keys can never be read. Removing the connection ends its access at once.
+
+## Several users
+
+Off by default: one user, no password. To turn it on, set `ADMIN_PANEL=on` in `.env` and start again. The page asks for a code that the studio prints when it starts
+(`docker compose logs studio`), and you become the admin. Your videos and settings stay yours, and turning it off again brings you back to one user.
+
+- **Users** creates, disables and deletes users, resets passwords, sets rights and spending limits, and shows storage, sessions, work and activity.
+- Every user has own videos and settings. The admin has them too, and does not see the videos of others in the list.
+- Your keys are shared, up to the limit you set. A user's own key replaces them.
+- New users may use paid services within their limit. Scheduling, running code, the terminal and the shared folders are off until you allow them.
+- **Someone with the terminal or running code can reach everything the studio can**, also the files of other users. Give these rights only to people you trust.
+- Your Claude plan is only for you. Other users work with OpenCode, or with Claude Code and an Anthropic key.
+
+For other devices, put the address into `ALLOWED_HOSTS` and use HTTPS, because browsers allow the microphone only there. With [Caddy](https://caddyserver.com) on the same computer, this `Caddyfile` is enough:
+
+```
+studio.example.com {
+  reverse_proxy localhost:4600
+}
+```
+
 ## Safety
 
 The studio can run commands on your computer through its terminal and assistant. It answers only to `localhost` and refuses requests
-from other websites. Do not publish its port to a network.
+from other websites. Do not publish its port to a network without `ADMIN_PANEL=on` and HTTPS.
+The pictures of a video are code. The studio shows them in a closed frame that cannot reach the page, your keys or other projects.
 
 ## Roadmap
 

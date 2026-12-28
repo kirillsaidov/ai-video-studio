@@ -8,7 +8,9 @@ export async function call(service,url,{purpose,wait=120000,retry=true,key,...op
   const k=key||C.key(service,purpose);if(!k)throw Error(`Add your ${NAME[service]} key in Settings first.`);
   const h=service==='elevenlabs'?{'xi-api-key':k}:{authorization:'Bearer '+k};
   for(let i=0;;i++){let r;try{r=await fetch(url,{...opt,headers:{...h,...(typeof opt.body==='string'?{'content-type':'application/json'}:{}),...opt.headers},signal:AbortSignal.timeout(wait)})}
-    catch(e){throw Object.assign(Error(e.name==='TimeoutError'?`${NAME[service]} took too long to answer.`:`${NAME[service]} could not be reached. Check the internet connection.`),{charged:e.name==='TimeoutError'})} // it may have been charged
+    catch(e){if(process.env.DEBUG)console.error(e.cause||e);
+      // Without a connection nothing was sent, so trying again cannot cost twice
+      if(['ENOTFOUND','EAI_AGAIN','ECONNREFUSED','ENETUNREACH','EHOSTUNREACH','UND_ERR_CONNECT_TIMEOUT'].includes(e.cause?.code||e.cause?.errors?.[0]?.code)&&i<3&&retry){await new Promise(r=>setTimeout(r,1000*2**i));continue}throw Object.assign(Error(e.name==='TimeoutError'?`${NAME[service]} took too long to answer.`:`${NAME[service]} could not be reached. Check the internet connection.`),{charged:e.name==='TimeoutError'})} // it may have been charged
     if(r.ok)return r;if(retry&&(r.status===429||r.status>=500)&&i<3){await r.arrayBuffer().catch(()=>{});await new Promise(r=>setTimeout(r,1500*2**i));continue}
     const m=message(await r.text());throw Object.assign(Error(C.hide(`${NAME[service]}: ${r.status===401?'the key was not accepted':r.status===402?'there is not enough credit':m||'error '+r.status}${m&&[401,402].includes(r.status)?` (${m})`:''}`)),{status:r.status})}}
 const cache=new Map();
@@ -19,7 +21,7 @@ const priced=async kind=>new Map((await open('/models?output_modalities='+kind).
 // Lists for the menus in Settings: [{id,name,note,...}]
 export async function models(kind){
   if(kind==='chat')return (await open('/models')).map(m=>{const see=m.architecture?.input_modalities?.includes('image'),p=m.pricing||{};return {id:m.id,name:m.name,sees:!!see,note:`${see?'':'Cannot see images. '}$${(+p.prompt*1e6).toFixed(2)} in, $${(+p.completion*1e6).toFixed(2)} out per million tokens`}}).sort((a,b)=>b.sees-a.sees||byName(a,b));
-  if(kind==='voice'){const p=await priced('speech');return (await open('/audio/speech/models')).map(m=>({id:m.id,name:m.name||m.id,price:p.get(m.id)||null,voices:uniq(params(m,'speech').flatMap(q=>q.voice?.values||[])).map(v=>({id:v,name:v}))})).sort(byName)}
+  if(kind==='voice'){const p=await priced('speech');return (await open('/audio/speech/models')).map(m=>({id:m.id,name:m.name||m.id,price:p.get(m.id)||null,voices:uniq(params(m,'speech').flatMap(q=>q.voice?.values||[])).map(v=>({id:v,name:v})),formats:uniq(params(m,'speech').flatMap(q=>q.response_format?.values||[]))})).sort(byName)}
   if(kind==='listen'){const p=await priced('transcription');return (await open('/audio/transcriptions/models')).filter(m=>params(m,'transcription').some(q=>q.response_format?.values?.includes('verbose_json')&&(q.timestamp_granularities?.items?.values||q.timestamp_granularities?.values||[]).includes('word'))).map(m=>({id:m.id,name:m.name||m.id,price:p.get(m.id)||null})).sort(byName)}
   if(kind==='images'){const p=await priced('image');return (await open('/images/models')).filter(m=>!/vector|remove-background/.test(m.id)).map(m=>({id:m.id,name:m.name||m.id,price:p.get(m.id)||null,parameters:m.supported_parameters||{}})).sort(byName)}
   if(kind==='video')return (await open('/videos/models')).filter(m=>m.supported_durations?.length&&!m.required_input_modalities?.some(x=>x!=='text')).map(m=>({id:m.id,name:m.name||m.id,durations:m.supported_durations,resolutions:m.supported_resolutions||[],ratios:m.supported_aspect_ratios||[],frames:m.supported_frame_images||[],sound:!!m.generate_audio,skus:m.pricing_skus||{}})).sort(byName);
@@ -38,6 +40,9 @@ export async function price(kind,model,amount,opt={}){let m;try{m=(await models(
     const exact=best.filter(b=>b.r),use=exact.length?exact:best;if(!use.length)return null;return Math.max(...use.map(b=>b.usd),0)*amount+(+m.skus.minimum_cents_per_generation||0)/100}
   return null}
 // The cost of a request that returned only sound or a picture
+// The list with the price of one picture, one second of video, 1000 characters of speech, or one minute of listening; cheapest first
+export async function withPrices(kind){const unit={images:['a picture',1],video:['a second',1],voice:['1000 characters',1000],listen:['a minute',60]}[kind],all=await models(kind);if(!unit)return all;
+  const l=await Promise.all(all.map(async m=>({...m,usd:await price(kind,m.id,unit[1],kind==='video'?{resolution:m.resolutions.includes('720p')?'720p':m.resolutions[0],ratio:'16:9'}:{}).catch(()=>null),per:unit[0]})));return l.sort((a,b)=>(a.usd??1e9)-(b.usd??1e9))}
 export async function costOf(id,purpose){if(!id)return null;for(let i=0;i<4;i++){try{const r=await fetch(`${OR()}/generation?id=${encodeURIComponent(id)}`,{headers:{authorization:'Bearer '+C.key('openrouter',purpose)},signal:AbortSignal.timeout(8000)});if(r.ok){const c=(await r.json()).data?.total_cost;if(Number.isFinite(c))return c}}catch{}await new Promise(r=>setTimeout(r,700*(i+1)))}return null}
 export async function testKey(name){const k=C.keys().find(k=>k.name===name);if(!k)throw Error('There is no such key.');if(!k.set)throw Error('No key is saved here yet.');
   if(name==='elevenlabs'){const v=await elevenVoices();return `Works. ${v.length} voices, ${v.filter(x=>x.own).length} of them yours.`}

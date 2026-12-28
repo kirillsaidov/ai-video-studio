@@ -9,7 +9,7 @@ services:
     init: true
     restart: unless-stopped
     ports:
-      # Only this computer can open it. The studio can run commands, so do not publish it to a network.
+      # Only this computer can open it. The studio can run commands, so for other devices use HTTPS and the admin panel (README.md).
       - "127.0.0.1:${PORT:-4600}:4600"
     environment:
       PUBLIC_PORT: ${PORT:-4600}
@@ -18,6 +18,13 @@ services:
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       TZ: ${TZ:-UTC} # for scheduled videos
+      ADMIN_PANEL: ${ADMIN_PANEL:-off}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      # Only to show you where files are on your computer
+      HOST_DIR: ${PWD:-}
+      HOST_VIDEOS_DIR: ${VIDEOS_DIR:-./videos}
+      HOST_FOOTAGE_DIR: ${FOOTAGE_DIR:-./footage}
+      HOST_REPOS_DIR: ${REPOS_DIR:-./repos}
     volumes:
       - ${VIDEOS_DIR:-./videos}:/app/videos
       - ${REPOS_DIR:-./repos}:/repos:${REPOS_MODE:-ro}

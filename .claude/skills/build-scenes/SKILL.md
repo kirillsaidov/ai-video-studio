@@ -4,10 +4,11 @@ description: Build or change the pictures of a video (scenes.js), including code
 ---
 # Build scenes
 
+Follow the project's video style first: `do styles.read '{"style":"..."}'` gives its rules, parts and an example.
 Read `examples/videos/parts/scenes.js` in the studio folder: it shows every ready-made part. Their options are in `engine/parts.js`,
 the basic helpers in `engine/engine.js`. A complete video is in `videos/pandaframe/scenes.js`, if it is there.
 
-- `scenes.js` has one `scene(c=>{...})` per `## ` heading in `SCRIPT.md`, in the same order. The picture is 1920x1080, dark.
+- `scenes.js` has one `scene(c=>{...})` per `## ` heading in `SCRIPT.md`, in the same order. The picture is 1920x1080, whatever size is exported.
 - `c.at('phrase')` is the moment a phrase is spoken. It must match the script exactly and occur once in that scene.
   Never write times in seconds; they change when the user records. Small offsets such as `c.at('...')+.4` are fine.
 - Parts: `P.title, text, code, output, terminal, table, bars, compare, counter, image, cards, end`. `t` is when a part appears, `out` when it leaves.

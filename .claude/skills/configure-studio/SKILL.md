@@ -1,6 +1,6 @@
 ---
 name: configure-studio
-description: Set up or change the studio - keys, assistant and model, voice, speech recognition, music, spending limits, scheduled videos, optional downloads. Use when the user asks to configure something, gives you a key, or a command says that a setting, key or component is missing.
+description: Set up or change the studio - keys, assistant and model, voice, speech recognition, spending limit, D compiler, connections for other AI apps, scheduled videos, optional downloads. Use when the user asks to configure something, gives you a key, or a command says that a setting, key or component is missing.
 ---
 # Configure the studio
 
@@ -10,12 +10,22 @@ installed, and what was spent. Start there. The Settings page shows the same thi
 ## First set-up
 Go through these one at a time. Ask what the user wants, recommend one choice with a reason, then set it. Skip what they do not need.
 1. **What will they make?** Narrated programming videos, videos from their own footage, scheduled videos?
-2. **Voice**: their own recordings (free), ElevenLabs (also for a cloned voice), or OpenRouter. With a generated voice, list the choices with
-   `settings voices` or `settings models voice` and let them pick.
+2. **Generated voice**, only if they want one: `voice.provider` is ElevenLabs (also for a cloned voice) or OpenRouter. Which voice reads a video is chosen in the project.
 3. **Speech recognition**, only for footage: Vosk is free and private, OpenRouter is better with difficult sound and costs money. For Vosk, ask for the
    languages and size, and say how much each downloads: `components` lists them.
-4. **Spending limits**: explain that scheduled videos spend nothing until `limits.video` is set.
+4. **Spending limit**: one amount (`limits.amount`) for a day, a week or a month (`limits.period`). Scheduled videos spend nothing until it is set.
 5. **Scheduled videos**: `schedule.on` lets an AI work without asking. Turn it on only when the user clearly says so.
+
+Not here: style, size, frame rate, quality, voice, pace and language belong to one video. Use `node video.mjs project <video>`. Music is never a setting; choose it for the video or follow the user's words.
+
+## Models
+`images.model` and `video.model` are normally empty: you choose for each video. `settings models images` and `settings models video` list prices, cheapest first. Set one only if the user wants always the same.
+
+## D compiler
+`components versions` lists LDC and DMD versions; `components add ldc@1.43.0` downloads one, `settings set d.active ldc@1.43.0` chooses it.
+
+## Other AI apps
+`do connections.create '{"name":"Claude Code"}'` makes a token for MCP; the user can also do it under Settings > Connections. It is shown once and gives access to everything they can do.
 
 ## Commands
 - `node video.mjs settings set <name> <value>`

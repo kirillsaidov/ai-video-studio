@@ -15,5 +15,5 @@ description: Prepare a video for YouTube - title, description, tags and thumbnai
 - Then `node video.mjs verify <video>` checks the finished file and the text.
 - Footage projects: chapters come from titles with a `chapter`. A good thumbnail is often one frame: `frames <video> 12.5 keep` saves it in `assets/`; draw it large in thumbnail.js.
 - If generated pictures or clips look real, tell the user to answer Yes under "Altered content" when uploading.
-- When every sentence has a voice, the user presses **Make video**, or run `node video.mjs final <video>`.
+- When every sentence has a voice, the user presses **Make video**, or run `node video.mjs final <video>`. `--size 2160 --fps 60 --quality high --codec h265` make another file beside it.
 - **Download for YouTube** on the Publish page holds everything to upload. Uploading is done by the user.

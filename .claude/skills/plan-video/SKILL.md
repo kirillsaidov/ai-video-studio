@@ -1,10 +1,11 @@
 ---
 name: plan-video
-description: Plan a narrated programming video and write its script (PLAN.md and SCRIPT.md). Use when starting a video, or when its story or narration should change.
+description: Plan a narrated video and write its script (PLAN.md and SCRIPT.md). Use when starting a video, or when its story or narration should change.
 ---
 # Plan a video
 
-1. **Know the subject.** Read the library's README, docs, examples and the source behind anything you will claim. Run the examples.
+0. **Style.** `node video.mjs project <video>` shows the chosen video style; its rules say what kind of story it needs. If it does not suit the subject, suggest another before writing.
+1. **Know the subject.** For a library, read the library's README, docs, examples and the source behind anything you will claim. Run the examples.
 2. **Agree on the plan.** Ask who it is for and what they should be able to do afterwards, if that is unclear. Then propose, briefly:
    the one idea, the thread that carries it (usually one small real program that grows), the scenes, and the length. Wait for agreement.
 3. **PLAN.md**: audience, the idea, scenes, and every fact with where it was checked, including limits and what must not be claimed.

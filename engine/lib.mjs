@@ -1,34 +1,38 @@
 // Shared by video.mjs and the studio: projects, script timing, recordings.
-import fs from 'fs';import {spawn} from 'child_process';import path from 'path';import crypto from 'crypto';import * as C from './config.mjs';
+import fs from 'fs';import {spawn} from 'child_process';import path from 'path';import crypto from 'crypto';import * as C from './config.mjs';import * as Options from './options.mjs';import * as Users from './users.mjs';
 export const ROOT=C.ROOT;const at=C.place;
 export const VIDEOS=at(process.env.VIDEOS_DIR,'videos');
+export const videos=()=>C.user()?`${VIDEOS}/@${C.user()}`:VIDEOS; // the folder of the current user
 export const REPOS=process.env.REPOS_DIR?at(process.env.REPOS_DIR):null;
 export const FOOTAGE=process.env.FOOTAGE_DIR?at(process.env.FOOTAGE_DIR):null;
+// Shared folders of this computer, for those who may use them
+export const footage=()=>FOOTAGE&&Users.may('folders')?FOOTAGE:null,reposDir=()=>REPOS&&Users.may('folders')?REPOS:null;
 export const FPS=30,COUNT=3,RATE=48000;
 const LEAD=.7,GAP=.25,PARA=.8,TAIL=1.2; // seconds: before the first line, between sentences, between paragraphs, after the last line
 export const pad=n=>String(n).padStart(2,'0');
 export const mmss=t=>`${Math.floor(t/60)}:${pad(Math.floor(t%60))}`;
 export const validName=n=>typeof n==='string'&&/^[a-z0-9][a-z0-9-]{0,60}$/.test(n);
-export const dir=n=>`${VIDEOS}/${n}`;
+export const dir=n=>`${videos()}/${n}`;
 // Two kinds of video: a script with drawn pictures (SCRIPT.md), or a timeline of footage (edit.json)
 export const kind=n=>fs.existsSync(dir(n)+'/edit.json')?'footage':'script';
 export const exists=n=>validName(n)&&(fs.existsSync(dir(n)+'/SCRIPT.md')||fs.existsSync(dir(n)+'/edit.json'));
-export const list=()=>fs.existsSync(VIDEOS)?fs.readdirSync(VIDEOS).filter(exists).sort():[];
+export const list=()=>fs.existsSync(videos())?fs.readdirSync(videos()).filter(exists).sort():[];
 const json=C.readJson,save=C.saveJson;
 export const hash=(...x)=>x.reduce((h,v)=>h.update(v).update('\0'),crypto.createHash('sha256')).digest('hex').slice(0,16);
-// project.json: {wpm, repo, voice, music}. What it does not say comes from the studio's settings.
-const usual=()=>{const v=Object.fromEntries(['source','model','voice','speed'].map(k=>[k,C.get('voice.'+k)]));return {wpm:C.get('pace'),...(v.source==='own'?{}:{voice:{provider:v.source,model:v.model,voice:v.voice,speed:v.speed}})}};
-export const settings=n=>({...usual(),...json(dir(n)+'/project.json',{})});
+// project.json: {wpm, repo, voice, music, style, size, fps, ...}, see options.mjs
+export const settings=n=>({wpm:140,...json(dir(n)+'/project.json',{})});
+// The first start after an update: what the studio's settings used to say about voice and pace goes into the projects that relied on it
+export function upgrade(){const o=C.upgrade();if(!o)return;const v=o['voice.source'],add={...(o.pace?{wpm:o.pace}:{}),...(v&&v!=='own'?{voice:{provider:v,model:o['voice.model']||'',voice:o['voice.voice']||'',speed:o['voice.speed']||1}}:{}),...(o['listen.language']?{language:o['listen.language']}:{})};if(Object.keys(add).length)for(const n of list())save(dir(n)+'/project.json',{...add,...json(dir(n)+'/project.json',{})})}
 export const setSettings=(n,x)=>save(dir(n)+'/project.json',{...json(dir(n)+'/project.json',{}),...x});
-export const repos=()=>REPOS&&fs.existsSync(REPOS)?fs.readdirSync(REPOS,{withFileTypes:true}).filter(d=>!d.name.startsWith('.')&&fs.statSync(`${REPOS}/${d.name}`,{throwIfNoEntry:false})?.isDirectory()).map(d=>d.name).sort():[];
-export function create(n,repo,{footage,format='wide'}={}){
+export const repos=()=>reposDir()&&fs.existsSync(REPOS)?fs.readdirSync(REPOS,{withFileTypes:true}).filter(d=>!d.name.startsWith('.')&&fs.statSync(`${REPOS}/${d.name}`,{throwIfNoEntry:false})?.isDirectory()).map(d=>d.name).sort():[];
+export function create(n,repo,{footage,format='wide',options={}}={}){options=Options.checkAll(options,footage?'footage':'script');
   if(!validName(n))throw Error('Use lowercase letters, digits and dashes for the name.');
   if(fs.existsSync(dir(n)))throw Error(`A project named "${n}" already exists.`);
   if(repo&&!repos().includes(repo))throw Error('That repository folder was not found.');
   if(footage){if(!['wide','tall','both'].includes(format))throw Error('Choose wide, tall or both.');fs.mkdirSync(dir(n));save(dir(n)+'/edit.json',{version:1,format,clips:[],over:[]});fs.copyFileSync(ROOT+'/template/PLAN.md',dir(n)+'/PLAN.md');fs.copyFileSync(ROOT+'/template/thumbnail.js',dir(n)+'/thumbnail.js')}
   else fs.cpSync(ROOT+'/template',dir(n),{recursive:true});
   for(const d of footage?['footage','assets','audio','notes','output']:['assets','audio','code','notes','output'])fs.mkdirSync(`${dir(n)}/${d}`,{recursive:true});
-  setSettings(n,{wpm:C.get('pace'),...(repo?{repo}:{})});
+  setSettings(n,{wpm:140,created:Date.now(),...(repo?{repo}:{})});const {repo:_,format:__,...rest}=options;Options.write(n,rest);
 }
 // SCRIPT.md -> scenes with the time of every sentence. This is the timing of the recording and of the video.
 export function timings(n){
@@ -106,11 +110,11 @@ export function readWav(b){ // 16-bit mono at 48 kHz, as the studio records
     p+=8+len+(len&1)}bad()}
 export function writeWav(x){const b=Buffer.alloc(44+x.length*2);b.write('RIFF',0);b.writeUInt32LE(36+x.length*2,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(RATE,24);b.writeUInt32LE(RATE*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(x.length*2,40);for(let i=0;i<x.length;i++)b.writeInt16LE(x[i],44+i*2);return b}
 // The voice of one scene: sentences from different recordings, joined where it is quietest around the sentence start.
-export const voice=(n,s,scene,frames)=>mix(n,s,scene,frames).out;
+export const voice=(n,s,scene,frames,fps)=>mix(n,s,scene,frames,fps).out;
 export function sentence(n,s,scene,k){const r=recordedIn(n,s,scene)[k];if(!r)throw Error('This sentence has no recording.');if(r.kind!=='mic')return readWav(fs.readFileSync(`${recDir(n,s)}/${r.take}.wav`));const {out,cuts}=mix(n,s,scene);return out.slice(Math.max(0,cuts[k]),cuts[k+1])}
 export function setPause(n,s,scene,k,pause){const l=recordedIn(n,s,scene);if(!l[k])throw Error('This sentence has no recording.');const {pause:_,...x}=l[k];l[k]=pause>0?{...x,pause}:x;keep(n,s,l)}
-function mix(n,s,scene,frames=Math.round(scene.duration*FPS)){
-  const total=Math.round(frames/FPS*RATE),out=new Int16Array(total),rec=recordedIn(n,s,scene),files={};
+function mix(n,s,scene,frames=Math.round(scene.duration*FPS),fps=FPS){
+  const total=Math.round(frames/fps*RATE),out=new Int16Array(total),rec=recordedIn(n,s,scene),files={};
   const pcm=id=>files[id]??=readWav(fs.readFileSync(`${recDir(n,s)}/${id}.wav`));
   const src=scene.lines.map((l,i)=>rec[i]&&{x:pcm(rec[i].take),d:Math.round((l.start-rec[i].at)*RATE),id:rec[i].take,clip:rec[i].kind!=='mic'}); // sample k of the scene = x[k-d]
   const joined=(a,b)=>a&&b&&a.id===b.id&&Math.abs(a.d-b.d)<RATE*.03;

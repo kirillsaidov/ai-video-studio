@@ -7,7 +7,7 @@ description: Generate a voice for sentences or add background music in a style s
 The user normally records the narration. Generate a voice only when they ask: it costs money, and the text is sent to the provider.
 
 ## Voice
-- The user picks the voice with **Generate voice**, or in Settings for new videos. If a key or voice is missing, use the configure-studio skill.
+- The user picks the voice with **Generate voice** or on the Project page; `project <video> voice=openrouter` does the same. Without a choice the cheapest fitting one is used. If a key or voice is missing, use the configure-studio skill.
 - `speak` and `compose` first print the price. Tell the user, and add `--yes` after they agree. In a scheduled video the limit decides.
 - `node video.mjs speak <video>` fills sentences without a voice; `speak <video> 2` does scene 2, `2:3` its third sentence, `all` replaces everything, recordings too. Ask before `all`.
   In a footage project it fills voice-overs without a voice, or the one whose id you give.
@@ -15,6 +15,7 @@ The user normally records the narration. Generate a voice only when they ask: it
 - Words that are pronounced wrongly: `"voice": {..., "say": {"dub": "dubb", "eq": "E Q"}}` in `project.json`. The script and captions keep the normal spelling.
 
 ## Music
+There is no setting for it: choose what fits the video, or do what the user says. Say what you chose and why in one sentence.
 - `node video.mjs music <video> <ambient|lofi|calm|energetic> [seed]` makes a simple track on this computer, free. Another seed gives another piece.
 - `node video.mjs compose <video> "<description>"` uses ElevenLabs and costs money. Describe genre, instruments, mood and tempo, and ask for little change,
   so it stays behind the voice:
