@@ -5,13 +5,15 @@ import * as A from './actions.mjs';import * as L from './lib.mjs';import * as C 
 const ABOUT=`This is a video studio. It makes narrated videos with drawn scenes, videos from footage, and videos from generated pictures.
 The usual way: create_project (choose the style, size and so on), add material with upload_file if there is any, then give the work to the studio's own assistant with ask_assistant and follow it with task_status. It writes the script, builds the scenes and checks them. When its state is "asked", show its question to the user and send the answer with ask_assistant.
 The user normally records the narration themselves in the studio's page. Generate a voice only when they want that.
-You can also work directly: edit_timeline, read_text, write_text, timeline_pictures, make_video, and run_action for everything else.
+Before large changes, keep the project with save_version; restore_version brings it back.
+To plan videos, turn the user's words into a rule, show what preview_schedule answers, then use schedule_video.
+You can also work directly: edit_timeline (tracks, titles, texts, shapes, pictures, sounds and more), read_text, write_text, timeline_pictures, make_video, and run_action for everything else.
 When a tool answers with confirm: true, it would cost money or delete something. Ask the user, then call it again with "confirm": true.
 Long work is queued and returns a job; wait for it with jobs.`;
-const TOOLS={list_projects:'projects.list',create_project:'projects.create',get_project:'projects.get',project_options:'options.list',set_project_options:'project.set',organize_project:null,
+const TOOLS={list_projects:'projects.list',create_project:'projects.create',get_project:'projects.get',project_options:'options.list',set_project_options:'project.set',move_project:'projects.move',
   ask_assistant:'assistant.ask',task_status:'assistant.status',stop_assistant:'assistant.stop',list_files:'files.list',read_text:'text.read',write_text:'text.write',edit_timeline:'timeline.edit',read_timeline:'timeline.get',timeline_pictures:'timeline.pictures',generate_image:'image.generate',generate_clip:'clip.generate',make_video:'video.make',
-  schedule_video:'schedule.add',list_schedule:'schedule.list',answer_scheduled_video:'schedule.answer',get_settings:'settings.get',change_setting:'settings.set',spending:'spending.status'};
-delete TOOLS.organize_project;
+  save_version:'versions.save',list_versions:'versions.list',restore_version:'versions.restore',edit_voice:'voice.edit',review_video:'video.review',publish_text:'publish.set',
+  schedule_video:'schedule.add',preview_schedule:'schedule.preview',change_scheduled_video:'schedule.edit',list_schedule:'schedule.list',answer_scheduled_video:'schedule.answer',get_settings:'settings.get',change_setting:'settings.set',spending:'spending.status'};
 const type=f=>{let t=f.type==='number'?z.number():f.type==='yes'?z.boolean():f.type==='list'?z.array(z.any()):f.type==='object'?z.record(z.string(),z.any()):f.type==='any'?z.any():f.type==='choice'?z.enum(f.options):z.string();if(f.about)t=t.describe(f.about.slice(0,3500));return f.required?t:t.optional()};
 const shape=a=>({...Object.fromEntries(A.fields(a).map(f=>[f.name,type(f)])),...(a.danger||a.price?{confirm:z.boolean().optional().describe('true after the user agreed to the price or the loss')}:{})});
 const text=x=>({content:[{type:'text',text:typeof x==='string'?x:JSON.stringify(x,null,1)}]});

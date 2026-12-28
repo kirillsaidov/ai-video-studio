@@ -30,7 +30,15 @@ For a trip: where and with whom, setting off, what happened, the high point, the
 - Music: see voice-and-music. It gets quieter under speech and other sound.
 
 ## Titles, pictures and sounds over a script video
-The same `edit` works there for `title`, `picture` and `sound`; the scenes themselves follow SCRIPT.md. See `edit <video>` without operations.
+The same `edit` works there for everything placed over the clips; the scenes themselves follow SCRIPT.md. See `edit <video>` without operations.
+
+## Tracks and elements
+- The first track lies on top. Make a track for things that belong together, such as notes or subtitles, with a name the user understands. Hide or lock with `track-set`.
+- `lower` names a person or place, `callout` and `shape` arrow point at something, `highlight` darkens the rest, `blur` hides passwords and faces,
+  `captions` writes what is said into the picture. One at a time is usually enough.
+- Fade in and out (`enter`, `leave`) quietly and the same way in the whole video.
+- After placing something, look at it: `frames <video> <second>`. It must not cover what the scene shows.
+- Before a large change, `do versions.save '{"project":"...","name":"before the new ending"}'`; `versions.list` and `versions.restore` go back.
 
 ## 4. Check
 `timeline <video>` lists problems. Look at `frames <video> 1,4,9` for every clip and title, then fix framing, order and rhythm. Tell the user what to watch for, above all in the sound.

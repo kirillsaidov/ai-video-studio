@@ -12,6 +12,7 @@ The user normally records the narration. Generate a voice only when they ask: it
 - `node video.mjs speak <video>` fills sentences without a voice; `speak <video> 2` does scene 2, `2:3` its third sentence, `all` replaces everything, recordings too. Ask before `all`.
   In a footage project it fills voice-overs without a voice, or the one whose id you give.
 - `node video.mjs voice <video> 2:3 cut 1.2-1.9` (or `keep`, `volume`, `pause`, `remove`) changes one recorded sentence; `voice <video> 2 undo` takes it back.
+- Every take is kept. A sentence whose recording was stopped early is marked `unfinished` in `do projects.get`; tell the user, and let them record it again.
 - Words that are pronounced wrongly: `"voice": {..., "say": {"dub": "dubb", "eq": "E Q"}}` in `project.json`. The script and captions keep the normal spelling.
 
 ## Music

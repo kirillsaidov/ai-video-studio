@@ -15,6 +15,7 @@ the basic helpers in `engine/engine.js`. A complete video is in `videos/pandafra
 - Light up a piece: write `[[name:text]]` in output, terminal or compare text, then `c.mark(part,'name',from,to)`.
 - Something should change every few seconds, when the narration mentions it. Show one idea at a time. Text at least 26 px.
 - Make a part yourself with `c.add`, `c.show`, `c.on` if none fits. Drawing must depend only on the time given, never on clocks or randomness.
+- Something small on top of a finished scene (a note, an arrow, a blurred area) can go on a track instead: see edit-footage, "Tracks and elements".
 - Colours: `window.THEME={red:'#...'}` at the top of `scenes.js`; coloured type names: `window.TYPES`.
 
 ## Code and output must be real

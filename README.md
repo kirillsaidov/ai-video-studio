@@ -63,11 +63,17 @@ ElevenLabs does not report costs in dollars, so enter your own price per 1,000 c
 
 ## Projects
 
-The first page searches names and scripts, and sorts projects into folders. The menu of a project renames, duplicates, archives, exports or deletes it.
+The first page searches names and scripts, as a grid or a list. **New folder** makes a folder; drag videos onto it, and onto **Videos** to take them out. Select several with their box or `Ctrl`+click to move, archive or delete them together.
+The menu of a project (**...** or right-click) renames, duplicates, archives, exports or deletes it.
 Deleted projects wait in the trash until you empty it. An exported project is one zip with everything in it; **More > Import a project** brings it back, here or on another computer. By command: `node video.mjs do projects.export` and `projects.import`.
 
 **Media** shows every file of a project: footage, uploads, generated pictures, recordings, music, results (also the guide video) and texts. Drag a file from there, or from your computer, onto the tracks.
-**Tracks** shows scenes, voice, music and what lies over them, with sound waves and pictures. In a video with a script the scenes follow the script; titles, pictures and sounds can be placed over them.
+**Tracks** shows scenes, voice, music and what lies over them, with sound waves and pictures. In a video with a script, scenes and voice follow the script; everything else can be placed freely.
+Add, name, reorder, hide, mute, lock and delete tracks; the first one lies on top. **Add** has titles, text, name plates, callouts, shapes, arrows, highlights, blurred areas, backgrounds and captions. Move and resize them in the preview. Right-click, or **...**, shows what can be done with an item: copy, split, delete and more.
+
+Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go back to; the clock beside it lists them. Leaving a project with changes asks whether to keep or discard them. Recordings are never deleted by going back.
+
+**AI** opens the assistant: a chat, a tab for each assistant that is set up, and a terminal. Files can be attached to a message. It can do everything the page can.
 
 A path in the page opens in your file manager. In Docker that is impossible, so there it is copied instead.
 
@@ -88,6 +94,7 @@ A style is a folder: `STYLE.md` (rules for the AI), `style.css`, `parts.js` (rea
 2. **Plan it with the assistant**: the story first, then `SCRIPT.md`, then `scenes.js`. The preview follows along.
 3. **Record**: choose a sentence and press `R`. Read along with the highlighted words. If you slip, press `R`, and press it
    again to continue from that sentence. To redo a sentence later, click it and press `R`; stop after it, and the rest stays.
+   The sound is on disk while you speak, and every take is kept. A sentence you stopped in is marked "May be unfinished".
 4. **Listen** with `Space`. Arrow keys move between sentences.
 5. **Make video** when every sentence has a voice, then **Publish**.
 
@@ -111,7 +118,8 @@ None of this uses speech recognition.
 
 ## Scheduled videos
 
-**Schedule** takes an order: what the video is about, script or footage, its style, size and voice, and when: now, once, daily or weekly. **Edit** changes it later. You can also ask the assistant to plan, change or stop one.
+**Schedule** takes an order: what the video is about, made from a script, your footage folder or files you upload there, its style, size and voice, and when: now, once, or again and again.
+A repeating order runs on chosen days of the week or month, several times a day, every few hours, or by a cron line; the page shows the next dates. It can end after a date or a number of videos. Times are in the time zone of the studio (`TZ` in `.env` for Docker). **Edit** changes it later. You can also ask the assistant to plan, change or stop one.
 The assistant works through the stages, and the studio checks each one itself, down to the length, sound and picture of the finished file.
 After three failed attempts, or when it cannot go on, the video shows **Needs you** with one question. Your answer continues it.
 With your own voice, it prepares everything and waits for your recordings. You upload the finished video yourself.

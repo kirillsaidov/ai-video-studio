@@ -137,5 +137,5 @@ The numbers go on from the list above.
 - [x] 20.2 Folders to open, a New folder button, moving several at once
 
 ## 21. All of it
-- [ ] 21.1 The AI can do everything above by command and MCP
+- [x] 21.1 The AI can do everything above by command and MCP
 - [ ] 21.2 Every page looked at again as a new user
