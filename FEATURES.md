@@ -121,8 +121,8 @@ The numbers go on from the list above.
 - [x] 16.5 Move and resize in the preview
 
 ## 17. Saving
-- [ ] 17.1 Autosave that can be seen, a Save button, versions to go back to
-- [ ] 17.2 Keep, Discard or Stay when leaving with changes
+- [x] 17.1 Autosave that can be seen, a Save button, versions to go back to
+- [x] 17.2 Keep, Discard or Stay when leaving with changes
 
 ## 18. AI panel
 - [ ] 18.1 The button is called AI; tabs only for assistants that are set up

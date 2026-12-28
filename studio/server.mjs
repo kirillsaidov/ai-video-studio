@@ -1,5 +1,5 @@
 // The studio: a local web app to record narration and make videos. Start it with `npm start`.
-import * as Takes from '../engine/takes.mjs';import http from 'http';import fs from 'fs';import path from 'path';import os from 'os';import {spawn} from 'child_process';import {WebSocketServer} from 'ws';
+import * as Ver from '../engine/versions.mjs';import * as Takes from '../engine/takes.mjs';import http from 'http';import fs from 'fs';import path from 'path';import os from 'os';import {spawn} from 'child_process';import {WebSocketServer} from 'ws';
 import crypto from 'crypto';import * as L from '../engine/lib.mjs';import * as Speech from '../engine/speech.mjs';
 import * as C from '../engine/config.mjs';import * as K from '../engine/components.mjs';import * as A from '../engine/assistants.mjs';import * as Spend from '../engine/spend.mjs';import * as S from '../engine/services.mjs';
 import * as E from '../engine/edit.mjs';import * as Chat from '../engine/chat.mjs';import * as M from '../engine/media.mjs';import * as F from '../engine/film.mjs';import * as H from '../engine/listen.mjs';import {layout} from '../engine/layout.mjs';import * as G from '../engine/generate.mjs';import * as R from '../engine/runner.mjs';import * as U from '../engine/users.mjs';import * as Act from '../engine/actions.mjs';import * as O from '../engine/options.mjs';import * as Out from '../engine/output.mjs';import * as Lib from '../engine/library.mjs';import * as Zip from '../engine/zip.mjs';import * as Files from '../engine/files.mjs';import * as Styles from '../engine/styles.mjs';import * as Peaks from '../engine/peaks.mjs';import * as Mcp from '../engine/mcp.mjs';import * as J from './jobs.mjs';
@@ -75,7 +75,7 @@ const version=n=>film(n)?['edit.json','media.json','project.json','thumbnail.js'
 const outputs=n=>{const d=L.dir(n)+'/output',l=fs.existsSync(d)?fs.readdirSync(d):[];return [...l.filter(f=>Out.FILE.test(f)).sort((a,b)=>a.length-b.length||a.localeCompare(b)),...['captions.srt','chapters.txt','thumbnail.png'].filter(f=>l.includes(f))]};
 const publish=n=>{let x={};try{x=JSON.parse(fs.readFileSync(L.dir(n)+'/publish.json'))}catch{}return {title:String(x.title||''),description:String(x.description||''),tags:Array.isArray(x.tags)?x.tags.map(String):[]}};
 const chapters=(T,fps=30)=>{let t=0;return T.map(s=>{const l=`${L.mmss(t)} ${s.title.replace(/^\d+\.\s*/,'')}`;t+=Math.round(s.duration*fps)/fps;return l}).join('\n')};
-const common=n=>({options:O.values(n),extra:extra(n),host:Act.hostPath(L.dir(n)),...(p=>({folder:p?.folder||'',archived:!!p?.archived}))(Lib.list({state:'all'}).find(p=>p.name===n))});
+const common=n=>({saved:Ver.status(n),options:O.values(n),extra:extra(n),host:Act.hostPath(L.dir(n)),...(p=>({folder:p?.folder||'',archived:!!p?.archived}))(Lib.list({state:'all'}).find(p=>p.name===n))});
 function project(n){if(film(n)){const e=E.load(n);return {name:n,kind:'footage',...L.settings(n),version:version(n),look:'',path:L.dir(n),duration:layout(e).duration,clips:e.clips.length,scenes:[],output:outputs(n),finalAt:mtime(L.dir(n)+'/output/final.mp4'),thumbAt:mtime(L.dir(n)+'/output/thumbnail.png'),hasThumb:fs.existsSync(L.dir(n)+'/thumbnail.js'),publish:publish(n),chapters:F.chapters(e).trim(),...common(n),...assets(n),speech:Speech.providers(),assistant:A.current().label}}
   const T=L.timings(n),out=outputs(n);
   const scenes=T.map((s,i)=>{const r=L.recordedIn(n,i+1,s);return {...s,recorded:r.map(r=>r?r.kind:null),parts:r.map(r=>!!r?.part),spans:r.map(r=>r&&{dur:r.dur}),pauses:r.map(r=>r?.pause||0),canUndo:L.canUndo(n,i+1)}});
@@ -123,9 +123,9 @@ async function api(req,res,url,me){
       return send(res,200,{projects:list,folders:Lib.folders(),counts:Lib.list({state:'all'}).map(p=>({folder:p.folder,archived:p.archived})),trash:Lib.trashed().length,repos:L.repos(),reposDir:L.reposDir(),videos:Act.hostPath(L.videos()),open:L.videos()})}
     if(POST){const {name,repo,footage,format,options={},folder}=await q();L.create(name,repo||options.repo||undefined,{footage:!!footage,format:format||options.format||'wide',options});if(folder)await Lib.move(name,folder);return send(res,200,{name})}}
   if(p[0]==='projects'&&L.exists(p[1])){const n=p[1];
-    if(!p[2]&&GET){const back=await Takes.recover(n);return send(res,200,{...project(n),...(back.length?{recovered:back.length}:{})})}
+    if(!p[2]&&GET){const back=await Takes.recover(n);await Ver.begin(n);return send(res,200,{...project(n),...(back.length?{recovered:back.length}:{})})}
     if(p[2]==='takes'&&POST){if(!p[3])return send(res,200,Takes.begin(n,await q()));if(p[4]==='finish'){const r=await Takes.finish(n,p[3],(await q()).stop);return send(res,200,{...r,project:project(n)})}return send(res,200,Takes.add(n,p[3],+SPACE(req).get('at'),await body(req,3e7)))}
-    if(p[2]==='version'&&GET)return send(res,200,{version:version(n),extra:extra(n)});
+    if(p[2]==='version'&&GET)return send(res,200,{version:version(n),extra:extra(n),saved:Ver.status(n)});
     if(p[2]==='preview'&&POST)return send(res,200,{url:preview(n)});
     if(p[2]==='files'&&p[3]==='upload'&&POST)return send(res,200,await upload(req,n,SPACE(req).get('name')));
     if(p[2]==='files'&&p[3]==='get'&&GET){const f=SPACE(req).get('file'),real=Files.where(n,f);return sendFile(req,res,real,{'content-security-policy':'sandbox',...(SPACE(req).has('download')?{'content-disposition':disposition(path.basename(real))}:{})})}

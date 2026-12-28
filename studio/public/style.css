@@ -160,3 +160,5 @@ table{border-collapse:collapse;width:100%}th{text-align:left;font-weight:500;col
 /* ---- players */
 .playbar{display:flex;gap:8px;align-items:center;margin:6px 0 10px;width:100%}.playbar input[type=range]{flex:1;min-width:60px}.playbar input.vol{flex:0 1 80px;min-width:40px}.playbar .num{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;white-space:nowrap}.page .playbar{max-width:560px}#player video,#mediabox video{cursor:pointer}
 @media(max-width:600px){.playbar input.vol{display:none}}
+
+#saved{font-size:13px;white-space:nowrap}#saved.bad{color:var(--bad)}dialog.versions{width:min(560px,94vw)}.versionlist{list-style:none;padding:0;margin:12px 0;max-height:52vh;overflow:auto}.versionlist li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line)}.versionlist small{display:block}.versionlist button{flex:none}@media(max-width:900px){#saved:not(.bad){display:none}}

@@ -1,9 +1,16 @@
 import {panels} from '/studio/panels.js';import {settingsPage} from '/studio/settings.js';import {timeline} from '/studio/timeline.js';import {schedulePage} from '/studio/schedule.js';import {library} from '/studio/library.js';import {mediaPage,wave,peaks} from '/studio/media.js';import {chat} from '/studio/chat.js';import {gate,usersPage} from '/studio/users.js';import {optionForm} from '/studio/options.js';import {startTake} from '/studio/take.js';
-import {el,enhance,menu,icon,iconButton,toast,setLook,getLook,css} from '/studio/ui.js';
+import {el,enhance,menu,ask,choose,icon,iconButton,toast,setLook,getLook,css} from '/studio/ui.js';
 const $=i=>document.getElementById(i),COUNT=3,PRE=.6; // countdown; seconds of sound kept from before the sentence
 const mmss=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 let P=null,scene=0,line=0,pos=0,mode='idle',raf=0,ready=false,job=null; // mode: idle | play | count | record | save
-async function api(url,opt={}){const r=await fetch('/api/'+url,opt);const x=await r.json().catch(()=>({error:'The studio did not answer.'}));if(r.status===401&&me?.user)location.reload();if(!r.ok)throw Error(x.error);return x}
+// Requests that change the project are counted, so the top bar can say whether everything is saved
+const CHANGES=/^projects\/[^/]+\/(edit|settings|publish|scenes\/|takes|over\/|files\/upload|media\/|transcripts\/|text)|^do\/(timeline\.edit|voice\.(edit|remove|undo|upload)|text\.write|project\.set|music\.use|files\.(rename|delete)|media\.)/;let writing=0,unwritten='';
+async function api(url,opt={}){const w=opt.method&&opt.method!=='GET'&&CHANGES.test(url);if(w){writing++;savedNow()}try{const r=await fetch('/api/'+url,opt).catch(()=>{throw Error('The studio does not answer. Is it still running?')});const x=await r.json().catch(()=>({error:'The studio did not answer.'}));if(r.status===401&&me?.user)location.reload();if(!r.ok)throw Error(x.error);if(w)unwritten='';return x}catch(e){if(w)unwritten=e.message;throw e}finally{if(w){writing--;setTimeout(async()=>{savedNow();if(!writing&&P)try{const n=P.name,v=await api(`projects/${n}/version`);if(P?.name===n){P.saved=v.saved;savedNow()}}catch{}},50)}}}
+function savedNow(){if(!P)return;const s=$('saved'),bad=!writing&&unwritten;s.className=bad?'bad':'dim';s.textContent=writing?'Saving':bad?'Not saved':'Saved';s.title=bad?unwritten:'Changes are saved by themselves. Press Save to keep a version you can go back to.';$('save').disabled=!P.saved?.changed;$('save').title=P.saved?.changed?'Keep this version (Ctrl+S)':'Nothing changed since the last version'}
+async function keepVersion(name){if(!P)return;try{await ui.flush();const n=P.name;await act('versions.save',{project:n,...(name?{name}:{})});P.saved=(await api(`projects/${n}/version`)).saved;savedNow();toast('Version saved.')}catch(e){toast(e.message,true)}}
+async function goBack(v){const n=P.name;if(mode!=='idle')stop();film.stop();await act('versions.restore',{project:n,version:v?.id});if(P?.name!==n)return;refresh(await api('projects/'+n));await film.open().catch(()=>{});savedNow()}
+async function versions(){const {versions:l,changed}=await act('versions.list',{project:P.name}),d=el('dialog','versions'),ul=el('ul','versionlist'),when=v=>new Date(v.at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'});for(const v of l){const li=el('li'),t=el('span','',v.name||(v.auto?'Kept when leaving':'Version'));t.append(el('small','dim',when(v)+(v.current?changed?', changed since':', this is what you see':'')));li.append(t);if(!v.current||changed){const b=el('button','','Go back to this');b.onclick=async()=>{b.disabled=true;try{await goBack(v);d.close();toast('This is the version from '+when(v)+'. What was there before is in the list too.')}catch(e){b.disabled=false;toast(e.message,true)}};li.append(b)}ul.append(li)}
+  const m=el('menu'),x=el('button','','Close'),n=el('button','primary','Save with a name');n.onclick=async()=>{const name=await ask('',{title:'Name of this version',input:'Name',yes:'Save'});if(name){await keepVersion(name);d.close();versions()}};x.onclick=()=>d.close();m.append(x,n);d.append(el('h2','','Versions'),el('p','dim','Script, scenes, timeline and choices as they were. Recordings, pictures and videos are never deleted by going back.'),ul,m);d.onclose=()=>d.remove();document.body.append(d);d.showModal()}
 const post=(u,x)=>api(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(x||{})});
 const hint=(t,bad)=>{$('hint').textContent=t;$('hint').className=bad?'bad':''};
 const act=(name,x)=>post('do/'+name,x);let me=null;const may=r=>!!me?.user?.rights[r],live=j=>j?.state==='running'||j?.state==='waiting';
@@ -12,14 +19,20 @@ const openPath=async(p,f)=>{try{if(!p&&f?.external)p=P?.path;const r=await act('
 const S=()=>P?.scenes[scene],lineAt=t=>{let k=0;S().lines.forEach((l,i)=>{if(t>=l.start-.05)k=i});return k};
 
 // ---------- pages
-async function route(){
+let keeping=Promise.resolve(),at='';
+// Leaving a project with changes since the last version: keep them, take them back, or stay
+async function mayLeave(){const old=P,to=location.hash;if(!old||decodeURIComponent(to.replace(/^#\/?/,''))===old.name)return true;if(mode!=='idle')stop(true);await Promise.allSettled([keeping,ui.flush()]);if(P?.name!==old.name)return true;let v;try{v=(await api(`projects/${old.name}/version`)).saved}catch{return true}if(!v.changed)return true;
+  history.replaceState(null,'','#/'+old.name);const a=await choose('Everything is saved, so you can simply keep it. Discard goes back to the last version'+(v.at?' from '+new Date(v.at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):'')+'; what you did stays in the list of versions.',{title:`Keep the changes to ${old.name}?`,answers:[['keep','Keep changes','primary'],['discard','Discard changes','danger'],['stay','Stay here']]});
+  if(a==='stay')return false;try{if(a==='keep')await act('versions.save',{project:old.name});else await act('versions.restore',{project:old.name})}catch(e){toast(e.message,true);return false}P=null;history.replaceState(null,'',to||'#/');return true}
+let leaving=false;async function route(){
+  if(leaving)return;leaving=true;try{if(!await mayLeave())return}finally{leaving=false}
   if(mode!=='idle')stop(true);closeTerm();talk.show(false);const page=/^#(settings|schedule|users)$/.exec(location.hash)?.[1];for(const k of ['settings','schedule','users'])$(k).hidden=k!==page;document.querySelectorAll('.pop').forEach(p=>p.hidePopover());drawer('');
   const name=page?'':decodeURIComponent(location.hash.replace(/^#\/?/,''));$('nav').hidden=!!name;scrollTo(0,0);document.querySelectorAll('#nav [data-page]').forEach(a=>a.dataset.page===(page||'home')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(page){P=null;ready=false;$('home').hidden=$('work').hidden=true;document.title={settings:'Settings',schedule:'Scheduled videos',users:'Users'}[page]+' · Video studio';return sheets[page].open()}
   P=null;ready=false;if(name)try{P=await api('projects/'+encodeURIComponent(name))}catch(e){location.hash='#/';return}
   film.stop();$('home').hidden=!!name;$('work').hidden=!name;document.title=name?name+' · Video studio':'Video studio';
   if(!name)return lib.open().catch(e=>toast(e.message,true));
-  $('work').classList.toggle('footage',isFilm());document.querySelector('[data-view=record]').textContent=isFilm()?'Edit':'Record';document.querySelector('[data-view=tracks]').hidden=isFilm();$('project').replaceChildren();view('record');
+  unwritten='';savedNow();$('work').classList.toggle('footage',isFilm());document.querySelector('[data-view=record]').textContent=isFilm()?'Edit':'Record';document.querySelector('[data-view=tracks]').hidden=isFilm();$('project').replaceChildren();view('record');
   if(isFilm()){$('title').textContent=P.name;document.querySelector('.tabs [data-kind=ai]').textContent=$('toggleterm').textContent=P.assistant;if(!$('work').classList.contains('noside'))openTerm(kind);try{await film.open()}catch(e){$('job').textContent=e.message}return pollJob()}
   const at=P.scenes.findIndex(s=>s.recorded.includes(null));scene=Math.max(0,at);line=Math.max(0,S()?.recorded.indexOf(null)??0);
   $('title').textContent=P.name;document.querySelector('.tabs [data-kind=ai]').textContent=$('toggleterm').textContent=P.assistant;$('mic').value=localStorage.mic||'';show();loadStage();if(!$('work').classList.contains('noside'))openTerm(kind);
@@ -111,9 +124,9 @@ let unsaved=null;
 async function finish(){
   const m=mic,r=run,early=mode==='count';cancelAnimationFrame(raf);const stopAt=r&&m?r.from+m.ctx.currentTime-r.t0:0,take=m?.take;if(m)m.take=null;
   if(early||!r||!take){take?.cancel();mode='idle';line=r?r.first:line;pos=S().lines[line].start;draw(pos);show();barWave(true);return hint('Stopped before the recording began.')}
-  mode='save';buttons();hint('Saving.');await keepTake({take,stopAt,r})}
+  mode='save';buttons();hint('Saving.');await(keeping=keepTake({take,stopAt,r}))}
 async function keepTake(u){const {take,stopAt,r}=u,i=scene;
-  try{const x=await take.finish(stopAt);unsaved=null;P=x.project||P;mode='idle';if(x.scene)scene=x.scene-1;const s=S(),n=s?.lines.length||0,end=x.next>=n,top=take.peak;
+  const n0=P?.name;try{const x=await take.finish(stopAt);unsaved=null;if(P?.name!==n0)return;P=x.project||P;mode='idle';if(x.scene)scene=x.scene-1;const s=S(),n=s?.lines.length||0,end=x.next>=n,top=take.peak;
     if(x.empty)hint('That was too short, so there is nothing to keep.');
     else if(x.silent)hint('There was no sound from the microphone. Choose another one below, or check that it is not muted.',true);
     else if(x.loose)hint('Saved, but the script was changed meanwhile and no longer has these sentences. The recording is on the Media page.',true);
@@ -123,20 +136,21 @@ async function keepTake(u){const {take,stopAt,r}=u,i=scene;
   catch(e){mode='idle';unsaved=u;line=r.first;show();hint(e.message+' ',true);const b=el('button','','Try again');b.onclick=()=>{mode='save';buttons();hint('Saving.');keepTake(u)};$('hint').append(b)}
 }
 // Leaving the page while recording: what was said is still kept
-function stop(quiet){cancelAnimationFrame(raf);audio.pause();if(mic?.take){const t=mic.take,at=mode==='record'&&run?run.from+mic.ctx.currentTime-run.t0:null;mic.take=null;if(at!==null)t.finish(at).then(()=>toast('The recording was saved.'),e=>toast(e.message,true));else t.cancel()}mode='idle';if(P&&!quiet){pos=Math.min(pos,S()?.duration||0);buttons()}}
+function stop(quiet){cancelAnimationFrame(raf);audio.pause();if(mic?.take){const t=mic.take,at=mode==='record'&&run?run.from+mic.ctx.currentTime-run.t0:null;mic.take=null;if(at!==null)keeping=t.finish(at).then(()=>toast('The recording was saved.'),e=>toast(e.message,true));else t.cancel()}mode='idle';if(P&&!quiet){pos=Math.min(pos,S()?.duration||0);buttons()}}
 $('rec').onclick=record;$('play').onclick=play;
 $('undo').onclick=async()=>{try{refresh(await post(`projects/${P.name}/scenes/${scene+1}/undo`));hint('The last change to the voice in this scene was undone.')}catch(e){hint(e.message,true)}};
 $('remove').onclick=async()=>{try{refresh(await post(`projects/${P.name}/scenes/${scene+1}/remove`,{lines:[line]}));hint('Removed. Undo brings it back.')}catch(e){hint(e.message,true)}};
 $('wpm').oninput=()=>$('wpmout').textContent=$('wpm').value+' wpm';
 $('wpm').onchange=async()=>{try{const some=P.scenes.some(s=>s.recorded.some(Boolean));refresh(await post(`projects/${P.name}/settings`,{wpm:+$('wpm').value}));if(some)hint('Sentences you already recorded keep their timing. To read one at the new pace, remove its recording first.')}catch(e){hint(e.message,true)}};
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open],.pop')&&/scenesopen|libopen/.test($('work').className)){const lib=$('work').classList.contains('libopen');drawer('');$(lib?'libbtn':'scenesbtn').querySelector('button')?.focus();return}if(P&&!$('film').hidden&&!document.querySelector('dialog[open]')&&!e.target.closest('#term,#side,.pop,.pickbtn,select,textarea,input:not([type=range])')){if((e.ctrlKey||e.metaKey)&&!e.altKey)return film.chord(e);if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target.matches('input')&&e.code.startsWith('Arrow')))film.key(e);return}
+$('save').onclick=()=>keepVersion();$('versionsbtn').append(iconButton('clock','Versions',()=>versions().catch(e=>toast(e.message,true))));
+addEventListener('keydown',e=>{if(P&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==='KeyS'&&!e.target.closest?.('#term')){e.preventDefault();if(document.activeElement?.matches?.('input,textarea'))document.activeElement.blur();setTimeout(()=>keepVersion(),60);return}if(e.key==='Escape'&&!document.querySelector('dialog[open],.pop')&&/scenesopen|libopen/.test($('work').className)){const lib=$('work').classList.contains('libopen');drawer('');$(lib?'libbtn':'scenesbtn').querySelector('button')?.focus();return}if(P&&!$('film').hidden&&!document.querySelector('dialog[open]')&&!e.target.closest('#term,#side,.pop,.pickbtn,select,textarea,input:not([type=range])')){if((e.ctrlKey||e.metaKey)&&!e.altKey)return film.chord(e);if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target.matches('input')&&e.code.startsWith('Arrow')))film.key(e);return}
   if(!P||$('center').hidden||e.ctrlKey||e.metaKey||e.altKey||e.repeat||document.querySelector('dialog[open]')||e.target.closest('#term,#side,.pop,.pickbtn,select,textarea,input:not([type=range])'))return;
   if(e.code==='KeyR'){e.preventDefault();record()}else if(e.code==='Space'){e.preventDefault();mode==='count'||mode==='record'?finish():play()}
   else if((e.code==='ArrowDown'||e.code==='ArrowUp')&&mode==='idle'&&S()&&e.target.id!=='wpm'){e.preventDefault();pick(scene,Math.max(0,Math.min(S().lines.length-1,line+(e.code==='ArrowDown'?1:-1))))}});
-addEventListener('beforeunload',e=>{if(mode==='record'||mode==='save'||unsaved)e.preventDefault()});
+addEventListener('beforeunload',e=>{if(mode==='record'||mode==='save'||unsaved||writing)e.preventDefault()});
 
 // ---------- reload when Claude or an editor changes the script or the scenes
-setInterval(async()=>{if(!P||mode!=='idle')return;const n=P.name;try{const {version,extra}=await api(`projects/${n}/version`);if(P?.name!==n||mode!=='idle'||version===P.version&&extra===P.extra)return;const x=await api('projects/'+n);if(P?.name!==n||mode!=='idle')return;if(document.querySelector('dialog[open],.pop')||ui.busy()||!$('film').hidden&&film.busy)return;if(x.version===P.version&&!isFilm()){P=x;if(!$('film').hidden)film.reload();pages()}else refresh(x)}catch{}},1500);
+setInterval(async()=>{if(!P||mode!=='idle')return;const n=P.name;try{const {version,extra,saved}=await api(`projects/${n}/version`);if(P?.name===n){P.saved=saved;savedNow()}if(P?.name!==n||mode!=='idle'||version===P.version&&extra===P.extra)return;const x=await api('projects/'+n);if(P?.name!==n||mode!=='idle')return;if(document.querySelector('dialog[open],.pop')||ui.busy()||!$('film').hidden&&film.busy)return;if(x.version===P.version&&!isFilm()){P=x;if(!$('film').hidden)film.reload();pages()}else refresh(x)}catch{}},1500);
 
 // ---------- make the video
 let jobTimer=0,started=false;
@@ -179,7 +193,7 @@ const talk=chat({$,act,get:()=>P});
 if(small.matches||localStorage.side==='0')side(false,true);
 const reloadP=async()=>{const n=P?.name,x=n&&await api('projects/'+n);if(P?.name===n&&x)refresh(x)};
 const film=timeline({rights:()=>me.user.rights,$,el,api,post,act,view,reload:reloadP,scene(i,k){view('record');pick(i,k??Math.max(0,P.scenes[i].recorded.indexOf(null)))},job:()=>{started=true;return pollJob()},get P(){return P},took(x){P=x},changed(){if(isFilm())filmButtons()},generate(o){ui.speakOver(o)},async mic(){return openMic()}});
-const ui=panels({$,el,api,post,hint,mmss,refresh,pollJob,watch,get P(){return P},get scene(){return scene},get line(){return line},stop:()=>{if(mode==='play')stop()}});
+const ui=panels({$,el,api,post,hint,mmss,refresh,keep(x){P={...x,saved:P.saved};savedNow()},pollJob,watch,get P(){return P},get scene(){return scene},get line(){return line},stop:()=>{if(mode==='play')stop()}});
 const sheets={settings:settingsPage({$,el,api,post,act}),schedule:schedulePage({$,el,api,post}),users:usersPage({$,act})},lib=library({$,api,post,act,mmss,openPath,sheets});
 const media=mediaPage({$,api,post,act,openPath,reload:reloadP,job:()=>{started=true;return pollJob()},get P(){return P},async place(f){view(isFilm()?'record':'tracks');await film.open();await film.place(f)}});
 
