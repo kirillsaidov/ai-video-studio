@@ -2,7 +2,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
-import { studio, browser, ready } from './helpers.mjs';
+import { studio, browser, firefox, hasFirefox, ready } from './helpers.mjs';
 const s = await studio();
 after(() => s.close());
 const chats = s.dir + '/data/chats',
@@ -147,3 +147,72 @@ test('asking checks the files and the assistant', async () => {
   assert.ok(!fs.existsSync(chats + '/x.json') || !get('x').length);
   assert.equal((await s.api('do/assistant.list', {})).assistants.length, 2);
 });
+// What a model writes may come from a website it read
+const EVIL = [
+  '<img src=x onerror="window.HACKED=1">',
+  '<script>window.HACKED=1</script>',
+  '[a](javascript:window.HACKED=1)',
+  '[a](data:text/html,<script>window.HACKED=1</script>)',
+  '<svg onload=window.HACKED=1>',
+  '<iframe srcdoc="<script>parent.HACKED=1</script>">',
+  '<style>body{display:none}</style>',
+  '<form action=/api/x><button>go</button></form>',
+  '<input autofocus onfocus=window.HACKED=1>',
+  '![p](https://evil.example/p.png)',
+  '[a](https://ok.example "x\\" onmouseover=\\"window.HACKED=1")',
+  '```"><img src=x onerror=window.HACKED=1>\nx\n```',
+  '| <img src=x onerror=window.HACKED=1> |\n|---|\n| <b id=stage>x</b> |',
+];
+for (const [name, open] of [
+  ['Chromium', browser],
+  ['Firefox', firefox],
+])
+  test(
+    'Markdown: nothing hostile gets through, and nothing is lost: ' + name,
+    { skip: name === 'Firefox' && !hasFirefox() && 'Firefox is not installed' },
+    async () => {
+      const { p, errors, close } = await open(s.url + '/');
+      try {
+        const outside = [];
+        p.on('request', r => /^(data|blob):/.test(r.url()) || r.url().startsWith(s.url) || outside.push(r.url()));
+        const x = await p.evaluate(async evil => {
+          const { markdown } = await import('/studio/markdown.js'),
+            show = t => {
+              const d = document.createElement('div');
+              document.body.append(d);
+              markdown(d, t);
+              return d;
+            },
+            bad = [];
+          for (const t of evil)
+            for (const e of show(t).querySelectorAll('*:not(button):not(button *)')) {
+              if (/^(img|script|iframe|style|form|input|svg)$/i.test(e.tagName)) bad.push(e.outerHTML);
+              for (const a of e.attributes)
+                if (/^on|^id$/.test(a.name) || (a.name === 'href' && !/^https?:/.test(a.value))) bad.push(a.name);
+            }
+          await new Promise(r => setTimeout(r, 400));
+          return {
+            bad,
+            hacked: window.HACKED,
+            html: show(evil[0]).textContent.trim(),
+            start: show('3. Three\n4. Four').querySelector('ol').start,
+            file: show('See [the plan](PLAN.md).').textContent.trim(),
+            type: show('An Array<int> with a < b').textContent.trim(),
+            open: show('```js\nlet a = 1;').querySelector('.codebox pre').textContent,
+          };
+        }, EVIL);
+        assert.deepEqual(x, {
+          bad: [],
+          hacked: undefined,
+          html: EVIL[0],
+          start: 3,
+          file: 'See the plan (PLAN.md).',
+          type: 'An Array<int> with a < b',
+          open: 'let a = 1;',
+        });
+        assert.deepEqual([outside, errors], [[], []]);
+      } finally {
+        await close();
+      }
+    },
+  );

@@ -115,6 +115,8 @@ const SHARED = {
   '/node_modules/@fontsource/': ROOT + '/node_modules/@fontsource',
   '/node_modules/@fontsource-variable/': ROOT + '/node_modules/@fontsource-variable',
   '/node_modules/@xterm/': ROOT + '/node_modules/@xterm',
+  '/node_modules/marked/lib/': ROOT + '/node_modules/marked/lib',
+  '/node_modules/dompurify/dist/': ROOT + '/node_modules/dompurify/dist',
   '/studio/': ROOT + '/studio/public',
   '/styles/': ROOT + '/styles',
 };
