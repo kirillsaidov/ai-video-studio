@@ -36,7 +36,7 @@ let leaving=false;async function route(){
   if(isFilm()){$('title').textContent=P.name;aiTabs();if(!$('work').classList.contains('noside'))openTerm(kind);try{await film.open()}catch(e){$('job').textContent=e.message}return pollJob()}
   const at=P.scenes.findIndex(s=>s.recorded.includes(null));scene=Math.max(0,at);line=Math.max(0,S()?.recorded.indexOf(null)??0);
   $('title').textContent=P.name;aiTabs();$('mic').value=localStorage.mic||'';show();loadStage();if(!$('work').classList.contains('noside'))openTerm(kind);
-  hint(P.recovered?'A recording that was interrupted has been saved.':'Press R to record from the selected sentence. Press it again to stop.');pollJob();
+  hint(P.recovered?'A recording that was interrupted has been saved.':'Press Record, or the R key, to start at the selected sentence. Press it again to stop.');pollJob();
 }
 // ---------- scenes and sentences
 function show(){
@@ -180,7 +180,7 @@ function openTerm(k){closeTerm();if(k!=='chat'&&!may('terminal'))k='chat';kind=k
   const s=ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/term?${new URLSearchParams({project:P.name,kind:k,cols:xt.cols,rows:xt.rows})}`),t=xt,tell=x=>s.readyState===1&&s.send(JSON.stringify(x));
   s.onmessage=e=>t.write(e.data);s.onopen=()=>tell({cols:t.cols,rows:t.rows});t.onData(d=>tell({d}));t.onResize(({cols,rows})=>tell({cols,rows}));s.onclose=()=>{if(ws===s)$('restart').hidden=false}}
 new ResizeObserver(()=>{if(xt&&$('term').clientWidth>40)fitter.fit()}).observe($('term'));
-document.querySelectorAll('.tabs [data-kind]').forEach(b=>b.onclick=()=>tab(b.dataset.kind));$('toggleterm').replaceChildren(icon('ai'),el('span','','AI'));$('restart').onclick=()=>{if(kind==='chat')return talk.clear();openTerm(kind);xt.focus()};
+document.querySelectorAll('.tabs [data-kind]').forEach(b=>b.onclick=()=>tab(b.dataset.kind));$('toggleterm').replaceChildren(icon('ai'),el('span','','AI'));$('toggleterm').setAttribute('aria-label','AI');$('restart').onclick=()=>{if(kind==='chat')return talk.clear();openTerm(kind);xt.focus()};
 const small=matchMedia('(max-width: 1100px)');
 function side(on,keep){$('work').classList.toggle('noside',!on);$('toggleterm').setAttribute('aria-pressed',on);if(!small.matches&&!keep)localStorage.side=on?'1':'0';if(on&&P&&!xt)openTerm(kind);if(!on){closeTerm();talk.show(false)}shade()}
 // On small screens the lists and the assistant lie over the page

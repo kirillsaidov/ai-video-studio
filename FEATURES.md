@@ -138,4 +138,4 @@ The numbers go on from the list above.
 
 ## 21. All of it
 - [x] 21.1 The AI can do everything above by command and MCP
-- [ ] 21.2 Every page looked at again as a new user
+- [x] 21.2 Every page looked at again as a new user
