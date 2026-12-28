@@ -88,7 +88,7 @@ function bundle(n,what,what2){const D=L.dir(n);
   return [...outputs(n).filter(f=>!Out.FILE.test(f)||/^final(-tall)?\.mp4$/.test(f)).map(f=>({name:f==='final.mp4'?n+'.mp4':f==='final-tall.mp4'?n+'-vertical.mp4':f,file:`${D}/output/${f}`})),{name:'youtube.txt',data:Buffer.from(text)},...(film(n)?[]:[{name:'script.md',file:D+'/SCRIPT.md'}])]}
 // Everything the timeline page shows
 // The tracks of a video with a script: its scenes, voice and music, and what lies over them
-const tracks=n=>{const e=E.load(n),m=E.media(n);return {edit:e,media:Object.fromEntries(Object.entries(m).map(([k,x])=>[k,{...x,ready:fs.existsSync(M.home(n,k)+'/ready.json')}])),...E.canUndo(n),problems:[],project:project(n)}};
+const tracks=n=>{const e=E.load(n),m=E.media(n);return {edit:e,media:Object.fromEntries(Object.entries(m).map(([k,x])=>[k,{...x,ready:fs.existsSync(M.home(n,k)+'/ready.json')}])),...E.canUndo(n),problems:[],captions:e.over.some(o=>o.type==='captions')?F.spoken(n,e):[],project:project(n)}};
 const filmView=n=>{const e=E.load(n),m=E.media(n);return {edit:e,media:Object.fromEntries(Object.entries(m).map(([k,x])=>[k,{...x,ready:fs.existsSync(M.home(n,k)+'/ready.json'),words:!!M.transcript(n,k)}])),...E.canUndo(n),problems:F.problems(n),footage:!!L.footage()&&fs.existsSync(L.footage()),listen:C.get('listen.provider'),project:project(n)}};
 // Large files go straight to disk
 const save=(req,f)=>new Promise((ok,no)=>{const w=fs.createWriteStream(f+'.part'),bad=e=>{w.destroy();fs.rmSync(f+'.part',{force:true});no(e)};req.on('aborted',()=>bad(Error('The upload was interrupted.')));req.on('error',bad);w.on('error',bad);w.on('finish',()=>{fs.renameSync(f+'.part',f);ok()});req.pipe(w)});

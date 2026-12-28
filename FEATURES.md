@@ -114,11 +114,11 @@ The numbers go on from the list above.
 - [x] 15.4 Play from any position, on Record and on Tracks
 
 ## 16. Tracks
-- [ ] 16.1 Add, name, reorder, hide, mute, lock and delete tracks
-- [ ] 16.2 Delete, copy, split and move items: right-click menu, "..." button, keys
-- [ ] 16.3 More elements: text, lower third, callout, shapes, arrow, highlight, blur, background, captions
-- [ ] 16.4 No voice on the track where nothing was recorded
-- [ ] 16.5 Move and resize in the preview
+- [x] 16.1 Add, name, reorder, hide, mute, lock and delete tracks
+- [x] 16.2 Delete, copy, split and move items: right-click menu, "..." button, keys
+- [x] 16.3 More elements: text, lower third, callout, shapes, arrow, highlight, blur, background, captions
+- [x] 16.4 No voice on the track where nothing was recorded
+- [x] 16.5 Move and resize in the preview
 
 ## 17. Saving
 - [ ] 17.1 Autosave that can be seen, a Save button, versions to go back to
