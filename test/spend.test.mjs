@@ -16,3 +16,4 @@ test('unattended: nothing without a limit, and nothing with an unknown price',()
 test('a command that costs money asks first',async()=>{await s.cli(['new','v','--voice','openrouter','--voice.model','acme/say']);
   const a=await s.cli(['speak','v']);assert.equal(a.code,2);assert.match(a.err,/costs about \$0\.\d\d.*--yes/);assert.equal(s.mock.log.filter(x=>x.p==='/or/audio/speech').length,0);
   const b=await s.cli(['speak','v','--yes']);assert.equal(b.code,0,b.err);assert.equal(Spend.spentOn('v').toFixed(3),'0.016')});
+test('a number that now belongs to another program is not taken for work of the studio',async()=>{const {spawn}=await import('child_process'),c=spawn('sleep',['20']);try{assert.equal(C.alive(process.pid),true);assert.equal(C.alive(c.pid),false)}finally{c.kill()}});

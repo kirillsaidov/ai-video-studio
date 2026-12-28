@@ -2,8 +2,8 @@
 import {el,ask,toast,getLook,setLook,iconButton} from '/studio/ui.js';
 const money=x=>x===0?'$0':x<.01?'less than $0.01':'$'+x.toFixed(2);
 export function settingsPage({$,api,post,act:run}){
-  let D,lists={},timer=0,versions=null,conns=null,fresh=null,want={d:'ldc',v:''};const box=$('settings');
-  const note=(e,t,bad)=>{e.textContent=t;e.className='note'+(bad?' bad':'')},act=async(b,n,f)=>{b.disabled=true;note(n,'');try{await f()}catch(e){note(n,e.message,true)}finally{b.disabled=false}};
+  let D,lists={},timer=0,versions=null,conns=null,stay=null,fresh=null,want={d:'ldc',v:''};const box=$('settings');
+  const note=(e,t,bad)=>{e.textContent=t;e.className='note'+(bad?' bad':'')},act=async(b,n,f)=>{stay=place();b.disabled=true;note(n,'');try{await f()}catch(e){note(n,e.message,true)}finally{b.disabled=false;stay=null}};
   const find=n=>D.settings.find(s=>s.name===n),val=n=>find(n)?.value,key=k=>D.keys.find(x=>x.name===k),set=k=>!!key(k)?.set,button=(t,f,cls)=>{const b=el('button',cls,t);b.type='button';b.onclick=f;return b};
   const PURPOSE={assistant:()=>val('assistant.tool')==='opencode',voice:()=>true,listen:()=>val('listen.provider')==='openrouter',images:()=>true,video:()=>true};
   async function fill(s,sel,n){const cur=s.value,none=s.auto||'Not chosen';sel.replaceChildren(new Option(cur||none,cur));
@@ -52,7 +52,7 @@ export function settingsPage({$,api,post,act:run}){
     ['Set a spending limit',D.spending.limits.length>0,'limits']]};
   // Drawing again keeps the keyboard where it was
   const place=()=>{const a=document.activeElement;if(!a||!box.contains(a))return null;const i=a.closest('.pick')?.querySelector('select,input')||a;return i.id?`#${CSS.escape(i.id)}`:i.dataset.design?`[data-design="${i.dataset.design}"]`:null};
-  function draw(){const y=scrollY,at=place(),body=el('div','setbody'),nav=el('nav','setnav'),jump=(id,t)=>{const a=el('a','',t);a.href='#settings';a.onclick=e=>{e.preventDefault();box.querySelector('#g-'+id).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};return a};
+  function draw(){const y=scrollY,at=place()||stay,body=el('div','setbody'),nav=el('nav','setnav'),jump=(id,t)=>{const a=el('a','',t);a.href='#settings';a.onclick=e=>{e.preventDefault();box.querySelector('#g-'+id).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};return a};
     const sec=(id,t)=>{const s=el('section');s.id='g-'+id;s.append(el('h2','',t));body.append(s);nav.append(jump(id,t));return s},start=sec('start','Set up'),ol=el('ul','steps');for(const [t,done,g] of steps()){const li=el('li',done?'done':'');li.append(jump(g,t),el('span','dim',done?'Done':'Not yet'));ol.append(li)}start.append(ol,el('p','dim','Everything here is optional, and nothing is downloaded until you press its button. You can also ask the assistant in any video: "configure the studio". How one video looks and sounds is chosen in that video, not here.'));
     appearance(sec('look','Appearance'));const ks=sec('keys','Keys');ks.append(el('p','dim',D.panel&&!D.admin?'Stored on the server for you. They are never shown again in full.':`Kept on this computer in ${D.data}. They are never shown again in full.`),...D.keys.filter(k=>!k.group).map(keyField));
     for(const [g,t] of Object.entries(D.groups)){if(['look'].includes(g)||g==='studio'&&!D.admin)continue;const s=sec(g,t);if(g==='limits')spending(s);if(g==='d'){compiler(s);continue}

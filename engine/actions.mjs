@@ -91,7 +91,7 @@ export const ACTIONS={
   'schedule.remove':{about:'Take a video off the plan.',in:{id:'text*'},run:x=>R.remove(x.id)},
   'schedule.run':{about:'Start a planned video now.',right:'schedule',in:{id:'text*'},run:x=>R.runNow(x.id)},
   'schedule.answer':{about:'Answer the question of a video that is being made.',in:{id:'text*',text:'text'},run:async x=>{await R.answer(x.id,x.text)}},
-  'schedule.stop':{about:'Stop a video that is being made.',in:{id:'text*'},run:async(x,c)=>{const r=R.load(x.id);await R.markStopped(x.id);if(c.halt)c.halt(x.id);else if(r.state==='running'&&r.pid)try{process.kill(r.pid,'SIGTERM')}catch{}}},
+  'schedule.stop':{about:'Stop a video that is being made.',in:{id:'text*'},run:async(x,c)=>{const r=R.load(x.id);await R.markStopped(x.id);if(c.halt)c.halt(x.id);else if(r.state==='running'&&r.pid&&C.alive(r.pid))try{process.kill(r.pid,'SIGTERM')}catch{}}},
   'schedule.continue':{about:'Go on with a stopped or failed video.',right:'schedule',in:{id:'text*'},run:async x=>{await R.resume(x.id)}},
   'schedule.forget':{about:'Remove a finished or stopped entry from the list. The project stays.',in:{id:'text*'},run:x=>R.forget(x.id)},
   'settings.get':{about:'Settings with their choices, which keys are set (never the keys), downloads.',read:true,in:{},run:settingsView},

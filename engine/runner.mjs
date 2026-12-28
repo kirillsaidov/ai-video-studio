@@ -41,9 +41,8 @@ export const answer=(id,text)=>change(id,r=>{if(r.state!=='waiting')throw Error(
 export const resume=id=>change(id,r=>{if(!['stopped','failed'].includes(r.state))throw Error('This video is not stopped.');r.state='queued';r.tries=0;delete r.error});
 export const forget=id=>locked(()=>{const r=load(id);if(r.state==='running')throw Error('Stop it first.');fs.rmSync(file(id))});
 export const markStopped=id=>change(id,r=>{if(['queued','running','waiting'].includes(r.state)){r.state='stopped';delete r.question}});
-const alive=pid=>{try{process.kill(pid,0);return true}catch{return false}};
 // Runs that were cut off when the studio or the computer stopped go on
-export function recover(){for(const r of runs())if(r.state==='running'&&!(r.pid&&alive(r.pid)))locked(()=>{const x=load(r.id);x.state='queued';C.saveJson(file(r.id),x)})}
+export function recover(){for(const r of runs())if(r.state==='running'&&!(r.pid&&C.alive(r.pid)))locked(()=>{const x=load(r.id);x.state='queued';C.saveJson(file(r.id),x)})}
 // The assistant asks its question with `ask`; the run stops after the current step and waits for the user
 export const ask=(id,text)=>change(id,r=>{text=String(text||'').trim();if(text.length<5)throw Error('Write the question.');r.question={text:text.slice(0,3000),at:Date.now()}});
 
@@ -81,7 +80,7 @@ function brief(r){const before=r.repeats?runs().filter(x=>x.item===r.item&&x.id!
   return `You are making a finished video without a person watching. Follow the make-video skill.\n\nTITLE OF THE ORDER\n${r.title}\n\nWHAT THE USER WANTS\n${r.brief}\n${before.length?`\nAlready made from this order, so choose something new:\n${before.join('\n')}\n`:''}`}
 // Makes one video, stage after stage. Runs in a process of its own: node video.mjs work <run>
 export async function make(id){
-  if(!C.get('schedule.on'))throw Error('Scheduled videos are not allowed in Settings.');let r=await change(id,r=>{if(r.state==='running'&&r.pid!==process.pid&&r.pid&&alive(r.pid))throw Error('This video is already being made.');r.state='running';r.pid=process.pid});
+  if(!C.get('schedule.on'))throw Error('Scheduled videos are not allowed in Settings.');let r=await change(id,r=>{if(r.state==='running'&&r.pid!==process.pid&&r.pid&&C.alive(r.pid))throw Error('This video is already being made.');r.state='running';r.pid=process.pid});
   const stop=new AbortController();let ending=false;process.on('SIGTERM',()=>{ending=true;stop.abort();setTimeout(()=>process.exit(143),3000)});
   // `ask` writes into the same file from another process, so its question is taken over before saving
   const keep=()=>locked(()=>{if(ending)return;const now=C.readJson(file(id),{});if(now.state==='stopped'){r.state='stopped';return}if(now.question&&!r.question)r.question=now.question;C.saveJson(file(id),r)});

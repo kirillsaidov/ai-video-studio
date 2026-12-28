@@ -82,3 +82,5 @@ export const ownKey=(service,purpose)=>!user()||!!pick(secret(),service,purpose)
 export const key=(service,purpose)=>pick(secret(),service,purpose)||pick(shared(),service,purpose)||env(service);
 export const keys=()=>{const x=secret(),y=shared();return KEYS.map(k=>{const v=x[k.name]||(!user()&&k.env&&process.env[k.env])||'',s=!v&&!!user()&&!!(y[k.name]||k.env&&process.env[k.env]);return {name:k.name,label:k.label,help:k.help,group:k.group,set:!!v||s,shared:s,ends:v?v.slice(-4):'',from:x[k.name]?'settings':v?'.env':''}})};
 export const hide=t=>{t=String(t);for(const v of [...Object.values(secret()),...Object.values(shared()),...KEYS.map(k=>k.env&&process.env[k.env])])if(v&&v.length>7)t=t.split(v).join('[key]');return t};
+// Is this program of the studio still running? After a restart of the computer its number can belong to any other program.
+export function alive(pid){try{process.kill(pid,0)}catch{return false}if(!fs.existsSync('/proc/self/exe'))return true;try{return fs.realpathSync(`/proc/${pid}/exe`)===fs.realpathSync('/proc/self/exe')&&/\.mjs/.test(fs.readFileSync(`/proc/${pid}/cmdline`,'utf8'))}catch{return false}}
