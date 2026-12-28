@@ -58,14 +58,15 @@ Or ask the assistant: "help me set up the studio". It follows the same list, and
 Keys are kept in the data folder (`DATA_DIR`), readable only by you. The page and the assistant see only their last four characters.
 
 Every paid request shows its price first where the service publishes one, and is refused if it would pass the limit.
+A working assistant holds a part of the limit, so several at once cannot pass it together. When a price is not known in advance, you are asked; with the limit used up, or for users of a shared key, it is refused.
 ElevenLabs does not report costs in dollars, so enter your own price per 1,000 characters.
 
 ## Projects
 
 The first page searches names and scripts, and sorts projects into folders. The menu of a project renames, duplicates, archives, exports or deletes it.
-Deleted projects wait in the trash until you empty it. An exported project is one zip with everything in it; **More > Import a project** brings it back, here or on another computer.
+Deleted projects wait in the trash until you empty it. An exported project is one zip with everything in it; **More > Import a project** brings it back, here or on another computer. By command: `node video.mjs do projects.export` and `projects.import`.
 
-**Media** shows every file of a project: footage, uploads, generated pictures, recordings, music, results and texts. Drag a file from there, or from your computer, onto the tracks.
+**Media** shows every file of a project: footage, uploads, generated pictures, recordings, music, results (also the guide video) and texts. Drag a file from there, or from your computer, onto the tracks.
 **Tracks** shows scenes, voice, music and what lies over them, with sound waves and pictures. In a video with a script the scenes follow the script; titles, pictures and sounds can be placed over them.
 
 A path in the page opens in your file manager. In Docker that is impossible, so there it is copied instead.
@@ -129,7 +130,7 @@ studio/          the web app: server.mjs and public/
 styles/          the video styles
 template/        what a new video starts from
 examples/        a video that shows every ready-made scene part
-test/            npm test, with stand-ins for the paid services
+test/            npm test, with stand-ins for the paid services; needs about 4 GB of free memory
 .claude/skills/  how the assistant plans, builds, edits, checks and publishes
 data/            settings, keys, spending, schedule, downloads (DATA_DIR)
 videos/<name>/
