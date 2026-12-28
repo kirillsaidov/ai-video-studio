@@ -133,8 +133,8 @@ The numbers go on from the list above.
 - [x] 19.2 "Made from" shows every choice
 
 ## 20. Projects
-- [ ] 20.1 Grid or list
-- [ ] 20.2 Folders to open, a New folder button, moving several at once
+- [x] 20.1 Grid or list
+- [x] 20.2 Folders to open, a New folder button, moving several at once
 
 ## 21. All of it
 - [ ] 21.1 The AI can do everything above by command and MCP

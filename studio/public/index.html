@@ -6,11 +6,11 @@
 <header class="nav" id="nav" hidden><nav aria-label="Studio"><a href="#/" data-page="home">Videos</a><a href="#schedule" data-page="schedule">Schedule</a><a href="#settings" data-page="settings">Settings</a><a href="#users" data-page="users" hidden>Users</a></nav><span class="grow"></span><span class="lookbtn"></span><span id="who"></span></header>
 <main id="gate" hidden></main>
 <main id="home" class="sheet" hidden>
-  <header class="homehead"><h1>Videos</h1><span class="grow"></span><button id="libmore">More</button><button id="new" class="primary">New video</button></header>
+  <header class="homehead"><h1>Videos</h1><span class="grow"></span><button id="libmore">More</button><button id="newfolder">New folder</button><button id="new" class="primary">New video</button></header>
   <div id="setup" hidden></div><div id="making" hidden></div>
-  <div class="finder"><input type="search" id="find" placeholder="Search names and scripts" aria-label="Search videos"><select id="sort" aria-label="Sort by"><option value="changed">Last changed</option><option value="name">Name</option><option value="created">Newest</option></select></div>
-  <div class="chips" id="folders" role="group" aria-label="Folders"></div>
-  <ul id="cards"></ul><p id="where" class="dim"></p>
+  <div class="finder"><input type="search" id="find" placeholder="Search names and scripts" aria-label="Search videos"><select id="sort" aria-label="Sort by"><option value="changed">Last changed</option><option value="name">Name</option><option value="created">Newest</option></select><span id="how" role="group" aria-label="Show as"></span></div>
+  <nav id="folders" aria-label="Place"></nav>
+  <ul id="dirs" aria-label="Folders"></ul><ul id="cards"></ul><p id="where" class="dim"></p><div id="picked" role="toolbar" aria-label="Selected videos" hidden></div>
 </main>
 <main id="settings" class="sheet" hidden></main><main id="schedule" class="sheet" hidden></main><main id="users" class="sheet" hidden></main>
 <main id="work" hidden>

@@ -27,7 +27,7 @@ async function mayLeave(){const old=P,to=location.hash;if(!old||decodeURICompone
 let leaving=false;async function route(){
   if(leaving)return;leaving=true;try{if(!await mayLeave())return}finally{leaving=false}
   if(mode!=='idle')stop(true);closeTerm();talk.show(false);const page=/^#(settings|schedule|users)$/.exec(location.hash)?.[1];for(const k of ['settings','schedule','users'])$(k).hidden=k!==page;document.querySelectorAll('.pop').forEach(p=>p.hidePopover());drawer('');
-  const name=page?'':decodeURIComponent(location.hash.replace(/^#\/?/,''));$('nav').hidden=!!name;scrollTo(0,0);document.querySelectorAll('#nav [data-page]').forEach(a=>a.dataset.page===(page||'home')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  const name=page||/^#(in\/.*|archived|trash)$/.test(location.hash)?'':decodeURIComponent(location.hash.replace(/^#\/?/,''));$('nav').hidden=!!name;scrollTo(0,0);document.querySelectorAll('#nav [data-page]').forEach(a=>a.dataset.page===(page||'home')?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   if(page){P=null;ready=false;$('home').hidden=$('work').hidden=true;document.title={settings:'Settings',schedule:'Scheduled videos',users:'Users'}[page]+' · Video studio';return sheets[page].open()}
   P=null;ready=false;if(name)try{P=await api('projects/'+encodeURIComponent(name))}catch(e){location.hash='#/';return}
   film.stop();$('home').hidden=!!name;$('work').hidden=!name;document.title=name?name+' · Video studio':'Video studio';
