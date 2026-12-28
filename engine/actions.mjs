@@ -1,3 +1,4 @@
+// @ts-check
 // Everything the studio can do, in one list. The page (POST /api/do/<action>), the command line (node video.mjs do <action> '<json>') and other AIs (MCP) all use it.
 // in: {name:'type description'}; type: text, number, yes, list, object, any; * = required; a|b|c = one of these.
 // read = changes nothing. right = what the user needs (see users.mjs); admin = admins only. danger = what is lost: it needs confirm.
@@ -275,7 +276,7 @@ export const ACTIONS = {
           f = `${d}/${exists(x.project)}.zip`;
         fs.mkdirSync(d, { recursive: true });
         const o = fs.createWriteStream(f),
-          end = new Promise((ok, no) => o.on('close', ok).on('error', no));
+          end = /** @type {Promise<void>} */ (new Promise((ok, no) => o.on('close', () => ok()).on('error', no)));
         await (await import('./zip.mjs')).write(o, Lib.pack(x.project, { footage: x.footage !== false }));
         await end;
         return { file: f };
@@ -491,7 +492,7 @@ export const ACTIONS = {
       return {
         pictures: at.map(a => {
           const [s, q] = a.split(':');
-          return `${d.trim().split('\n').pop()}/${L.pad(s)}_${String(Math.round(q * 10)).padStart(4, '0')}.png`;
+          return `${d.trim().split('\n').pop()}/${L.pad(s)}_${String(Math.round(+q * 10)).padStart(4, '0')}.png`;
         }),
       };
     },

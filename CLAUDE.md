@@ -20,7 +20,7 @@ configure-studio (settings, keys, downloads), make-video (scheduled videos).
 - Run `node video.mjs review <video>`, then look at the changed scenes with `node video.mjs stills <video> 3:10,3:25` (scene:second).
 - Style, size, frame rate, quality and voice are chosen in each project (`node video.mjs project <video>`), never in the studio's settings. Follow the project's style.
 - Footage: change the timeline only with `edit`. Never alter or invent real people.
-- After changing the studio: `npm test`.
+- After changing the studio: `npm run format`, `npm run types` and `npm test`.
 - Once recording has started, change the script only when asked: every edited sentence has to be recorded again.
 
 ## Next planned video

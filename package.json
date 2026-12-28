@@ -6,7 +6,8 @@
     "start": "node studio/server.mjs",
     "video": "node video.mjs",
     "test": "NODE_OPTIONS=--max-old-space-size=1536 node --test --test-concurrency=2 test/*.test.mjs",
-    "format": "prettier --write \"**/*.{js,mjs,css}\""
+    "format": "prettier --write \"**/*.{js,mjs,css}\"",
+    "types": "tsc -p ."
   },
   "keywords": [],
   "author": "",

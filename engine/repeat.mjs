@@ -1,3 +1,4 @@
+// @ts-check
 // When a planned video is made: rules a person can choose in the page or say to an AI, and cron lines. Times are in the time zone of the studio.
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   MONTHS = [
@@ -31,7 +32,7 @@ const EVERY = [1, 2, 3, 4, 6, 8, 12],
 const minutes = t => {
     const m = TIME.exec(t || '');
     if (!m) throw Error('Give the time like 09:00.');
-    return m[1] * 60 + +m[2];
+    return +m[1] * 60 + +m[2];
   },
   whole = (v, a, b, what) => {
     if (!Number.isInteger(v) || v < a || v > b) throw Error(what);
@@ -69,7 +70,7 @@ function field(text, min, max, names, what) {
 const week = (y, m, k) => Math.floor((Date.UTC(y, m, k) / 864e5 + 3) / 7),
   dayOf = t => {
     const m = DATE.exec(t || ''),
-      d = m && new Date(m[1], m[2] - 1, +m[3]);
+      d = m && new Date(+m[1], +m[2] - 1, +m[3]);
     if (!d || d.getDate() !== +m[3]) throw Error('Give the day like 2027-03-31.');
     return d;
   },
@@ -181,7 +182,7 @@ export function clean(w) {
     throw Error('Leave at least an hour between two videos.');
   if (w.until) {
     const m = DATE.exec(w.until),
-      d = m && new Date(m[1], m[2] - 1, +m[3]);
+      d = m && new Date(+m[1], +m[2] - 1, +m[3]);
     if (!d || d.getDate() !== +m[3]) throw Error('Give the last day like 2027-03-31.');
     o.until = w.until;
   }
@@ -197,7 +198,7 @@ export function nextTime(w, from = Date.now(), made = 0) {
   const p = plan(w),
     a = new Date(from),
     u = w.until && DATE.exec(w.until),
-    end = u ? new Date(u[1], u[2] - 1, +u[3] + 1).getTime() : Infinity;
+    end = u ? new Date(+u[1], +u[2] - 1, +u[3] + 1).getTime() : Infinity;
   for (let i = 0; i < 3000; i++) {
     const d = new Date(a.getFullYear(), a.getMonth(), a.getDate() + i),
       y = d.getFullYear(),
@@ -272,7 +273,7 @@ export function words(w) {
     ? `on ${month} of ${mo || 'every month'}${week ? (p.either ? ` and also ${week}` : `, if it is ${week.replace('every ', '')}`) : ''} ${at}`
     : `${w.type === 'hours' ? '' : (week || 'every day') + ' '}${at}${mo ? `, in ${mo}` : ''}`;
   s = s[0].toUpperCase() + s.slice(1);
-  if (w.until) s += `, until ${+DATE.exec(w.until)[3]} ${MONTHS[DATE.exec(w.until)[2] - 1]} ${DATE.exec(w.until)[1]}`;
+  if (w.until) s += `, until ${+DATE.exec(w.until)[3]} ${MONTHS[+DATE.exec(w.until)[2] - 1]} ${DATE.exec(w.until)[1]}`;
   if (w.count) s += `, ${w.count} video${w.count === 1 ? '' : 's'} in all`;
   return s + (n.some(d => d > 28) && !p.mo ? `. Months without day ${Math.max(...n)} are left out` : '');
 }

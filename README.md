@@ -139,6 +139,7 @@ styles/          the video styles
 template/        what a new video starts from
 examples/        a video that shows every ready-made scene part
 test/            npm test, with stand-ins for the paid services; needs about 4 GB of free memory
+                 npm run format and npm run types check the code while developing; nothing has to be built
 .claude/skills/  how the assistant plans, builds, edits, checks and publishes
 data/            settings, keys, spending, schedule, downloads (DATA_DIR)
 videos/<name>/

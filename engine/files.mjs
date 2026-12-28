@@ -186,7 +186,11 @@ export function place(n, name) {
   return { file: `${d}/${f}`, kind };
 }
 // A sound file of the project as the voice of a sentence, a scene, the whole video, or a voice-over over footage. Longer files are split at the pauses.
-export async function asVoice(n, f, { scene = 0, sentence = 0, over } = {}) {
+export async function asVoice(
+  n,
+  f,
+  /** @type {{scene?: number, sentence?: number, over?: string}} */ { scene = 0, sentence = 0, over } = {},
+) {
   const x = get(n, f);
   if (x.kind !== 'audio' && x.kind !== 'video') throw Error('This file has no sound.');
   const pcm = await L.decode(where(n, f));

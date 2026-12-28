@@ -36,7 +36,7 @@ export function tool(want) {
   if (no) throw Error(no);
   return id;
 }
-export async function ask(n, text, { with: want, files = [] } = {}) {
+export async function ask(n, text, /** @type {{with?: string, files?: string[]}} */ { with: want, files = [] } = {}) {
   if (Spend.unattended()) throw Error('This is not possible while a scheduled video is being made.');
   text = String(text || '').trim();
   if (!text) throw Error('Write what the assistant should do.');

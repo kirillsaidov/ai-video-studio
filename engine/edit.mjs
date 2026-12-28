@@ -1,3 +1,4 @@
+// @ts-check
 // The timeline of a footage video, edit.json, and every operation on it. The studio's buttons and the AI both come through apply().
 import fs from 'fs';
 import crypto from 'crypto';
@@ -104,6 +105,7 @@ const good = (f, v) => {
   ID = /^[a-z]\d{1,9}$/,
   NAME = /^[a-z0-9-]{1,60}$/,
   sec = v => num(v, -60, 1e6, 'time');
+/** @returns {any} */
 const keepOnly = (o, rules) => {
   const r = {};
   for (const [k, f] of Object.entries(rules))
@@ -118,7 +120,7 @@ export function tidy(e, voice = true) {
     list = l => (Array.isArray(l) ? l : []).filter(o => o && typeof o === 'object' && ID.test(o.id)),
     ref = v => pick(ID.test(v), [true], 'clip') && v;
   const clips = list(e.clips)
-    .map(c => ({ id: c.id, ...keepOnly(c, { src, in: sec, out: sec, ...CLIP }) }))
+    .map(c => /** @type {any} */ ({ id: c.id, ...keepOnly(c, { src, in: sec, out: sec, ...CLIP }) }))
     .filter(c => c.src && c.out > c.in);
   const over = list(e.over)
     .filter(o => Object.hasOwn(OVER, o.type))
@@ -842,7 +844,7 @@ export const changeMedia = (n, f) =>
     return r;
   });
 // ops: one or many. version: the timeline the change was based on; if it is older than the current one, the change is refused.
-export const apply = (n, ops, { version } = {}) =>
+export const apply = (n, ops, /** @type {{version?: number}} */ { version } = {}) =>
   locked(n, () => {
     ops = Array.isArray(ops) ? ops : [ops];
     if (!ops.length || ops.some(q => !q || typeof q !== 'object')) throw Error('Give an operation.\n' + HELP);
@@ -937,7 +939,7 @@ export function describe(n) {
               Object.keys(OVER[o.type])
                 .filter(k => k !== 'text')
                 .concat('src')
-                .toSorted((a, b) => (b === 'src') - (a === 'src'))
+                .toSorted((a, b) => +(b === 'src') - +(a === 'src'))
                 .toSpliced(1, 0, 'text'),
             )}${o.type === 'voice' ? (o.file ? ` (${{ mic: 'recorded', upload: 'uploaded', voice: 'generated' }[o.kind]})` : ' (NO VOICE YET)') : ''}`,
         ),

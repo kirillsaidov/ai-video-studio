@@ -1,3 +1,4 @@
+// @ts-check
 // Where everything is on a footage timeline. Used by the studio page and by rendering, so both agree.
 export const FPS = 30,
   SIZES = { wide: [1920, 1080], tall: [1080, 1920] };
@@ -143,7 +144,19 @@ const N = (v, d) => (Number.isFinite(+v) && v !== null && v !== '' ? +v : d),
 export const FONTS = { sans: 'Inter,"Inter Variable",sans-serif', hand: 'Hand,cursive', mono: 'JB,monospace' };
 export const DRAWN = ['title', 'text', 'lower', 'callout', 'shape', 'highlight', 'background'];
 export const LINES = o => o.type === 'shape' && (o.shape === 'line' || o.shape === 'arrow');
-function free(o, size, inner, { width, height, align = 'center', y = 0.5, css = '', box = true } = {}) {
+function free(
+  o,
+  size,
+  inner,
+  /** @type {{width?: number, height?: number, align?: string, y?: number, css?: string, box?: boolean}} */ {
+    width,
+    height,
+    align = 'center',
+    y = 0.5,
+    css = '',
+    box = true,
+  } = {},
+) {
   const [w, h] = SIZES[size],
     fw = N(o.width, width);
   return `<div data-box style="position:absolute;box-sizing:border-box;left:${Math.round(w * N(o.x, 0.5))}px;top:${Math.round(h * N(o.y, y))}px;${fw ? `width:${['text', 'callout', 'title', 'lower'].includes(o.type) && o.width === undefined ? 'max-content;max-width:' + Math.round(w * fw) : Math.round(w * fw)}px;` : ''}${height ? `height:${Math.round(h * N(o.height, height))}px;` : ''}transform:translate(-50%,-50%) rotate(${N(o.rotate, 0)}deg);opacity:${N(o.opacity, 1)};text-align:${['left', 'center', 'right'].includes(o.align) ? o.align : align};color:${COL(o.color, '#ffffff')};font-family:${esc(FONTS[o.font] || FONTS.sans).replaceAll('&quot;', "'")};${box && COL(o.box) ? `background:${o.box};padding:.35em .6em;border-radius:18px;` : ''}${css}">${inner}</div>`;

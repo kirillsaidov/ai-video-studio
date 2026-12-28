@@ -100,7 +100,15 @@ export const inWork = n => {
     })
   );
 };
-export function create(n, repo, { footage, format = 'wide', options = {} } = {}) {
+export function create(
+  n,
+  repo,
+  /** @type {{footage?: boolean, format?: string, options?: Record<string, any>}} */ {
+    footage,
+    format = 'wide',
+    options = {},
+  } = {},
+) {
   options = Options.checkAll(options, footage ? 'footage' : 'script');
   if (!validName(n)) throw Error('Use lowercase letters, digits and dashes for the name.');
   if (fs.existsSync(dir(n))) throw Error(`A project named "${n}" already exists.`);
@@ -310,7 +318,13 @@ export function addClips(n, s, scene, clips) {
   keep(n, s, lines);
 }
 // Change one sentence: steps [{cut:[a,b]} or {keep:[a,b]}] in seconds, one after the other, then volume in dB, and the pause before it
-export function editLine(n, s, scene, k, { steps = [], volume = 0, pause } = {}) {
+export function editLine(
+  n,
+  s,
+  scene,
+  k,
+  /** @type {{steps?: any[], volume?: number, pause?: number}} */ { steps = [], volume = 0, pause } = {},
+) {
   let x = sentence(n, s, scene, k);
   const had = recordedIn(n, s, scene)[k].pause || 0;
   pause = pause === undefined || pause === null ? had : Math.max(0, Math.min(5, +pause || 0));
