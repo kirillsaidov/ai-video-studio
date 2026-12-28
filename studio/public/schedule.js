@@ -223,7 +223,6 @@ export function schedulePage({ $, api, post }) {
       prefix: 's',
     });
     f.append(opts.node);
-    const v = opts.field('voice');
     const ai = inp(
       'Assistant',
       sel(

@@ -1,5 +1,5 @@
 // The media page of a video: every file that can be used in it, with upload, preview, generating and dragging onto the tracks.
-import { el, ask, menu, iconButton, icon, toast, css } from '/studio/ui.js';
+import { el, ask, menu, iconButton, toast, css } from '/studio/ui.js';
 export const wave = (cv, b, color) => {
   const d = devicePixelRatio || 1,
     W = cv.clientWidth || 200,

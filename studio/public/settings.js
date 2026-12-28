@@ -1,5 +1,5 @@
 // The Settings page. Its fields come from engine/config.mjs: a field for one service is shown only while that service is chosen.
-import { el, ask, toast, getLook, setLook, iconButton } from '/studio/ui.js';
+import { el, ask, toast, getLook, setLook } from '/studio/ui.js';
 const money = x => (x === 0 ? '$0' : x < 0.01 ? 'less than $0.01' : '$' + x.toFixed(2));
 export function settingsPage({ $, api, post, act: run }) {
   let D,

@@ -57,8 +57,7 @@ export function gate({ $, post }, me) {
 }
 export function usersPage({ $, act }) {
   const box = $('users');
-  let X,
-    timer = 0;
+  let X;
   const safe = f => async () => {
       try {
         await f();
