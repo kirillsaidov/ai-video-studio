@@ -21,13 +21,24 @@ export function limits(own=false){const u=C.user(),l=[],all=entries(),mine=(C.re
   return l}
 export const left=own=>{const l=limits(own);return l.length?Math.min(...l.map(x=>x.amount-x.used)):unattended()?0:Infinity};
 export const status=()=>({limits:limits(),periods:PERIODS,day:spentBy(C.user(),'day'),week:spentBy(C.user(),'week'),month:spentBy(C.user(),'month')});
+// Whether the user's own key pays for this service, so the studio's limit does not apply
+export const ownPays=key=>!!C.user()&&C.ownKey(...key);
 // What stands in the way of spending this much, or ''
+// A price nobody knows cannot be counted. The owner may still approve it while something is left; users of the shared keys may not.
+const unknown=(l,own)=>{const x=l.find(x=>x.used>=x.amount-1e-9);if(x)return `The ${money(x.amount)} limit for ${PERIODS[x.period]} is already used, and the price of this is not known.`;return l.length&&C.user()&&!own?'The price of this is not known, so it cannot be counted towards the limit. The admin can enter the ElevenLabs price in Settings, or you can add your own key.':''};
 export function refusal(project,usd,own=false){
-  if(usd===null)return unattended()?'The price of this is not known in advance, so a person has to approve it.':'';
+  if(usd===null)return unattended()?'The price of this is not known in advance, so a person has to approve it.':unknown(limits(own),own);
   const l=limits(own);if(!l.length&&unattended()&&usd>0)return 'No spending limit is set, so nothing can be spent without a person. Set one in Settings.';
   for(const x of l)if(x.used+usd>x.amount+1e-9)return `This would cost about ${money(usd)}. ${money(x.used)} of the ${money(x.amount)} limit for ${PERIODS[x.period]} is already used${x.whose==='user'?' (your limit, set by the admin)':''}.`;
   return ''}
 export const reserve=(project,what,usd,own=false)=>locked(()=>{const no=refusal(project,usd,own);if(no)throw Object.assign(Error(no),{limit:true});const id=crypto.randomUUID();write({id,project,what,...(C.user()?{user:C.user()}:{}),...(own&&C.user()?{own:true}:{}),usd:usd??0,state:'open'});return id});
+// An assistant learns its cost only while it works. It holds a part of what is left, so several at once cannot each spend all of it.
+const alive=pid=>{try{process.kill(pid,0);return true}catch{return false}};
+export const begin=(project,own=false)=>locked(()=>{const l=left(own);if(l<=0)return {error:'The assistant costs money, and nothing is left of the spending limit.'};let usd=null;
+  if(l!==Infinity){const free=l-entries().filter(e=>e.hold&&!!e.own===!!own&&(!own||(e.user||'')===C.user())&&alive(e.pid)).reduce((a,e)=>a+Math.max(0,e.hold-(e.usd||0)),0);if(free<=.005)return {error:'Another assistant is working and may use what is left of the spending limit. Wait until it is finished.'};usd=Math.min(free,Math.max(5,free/4))}
+  const id=crypto.randomUUID();write({id,project,what:'Assistant',...(C.user()?{user:C.user()}:{}),...(own&&C.user()?{own:true}:{}),usd:0,...(usd?{hold:usd,pid:process.pid}:{}),state:'open'});return {id,usd}});
+// true when this work, now at usd, is over a limit together with everything else
+export const over=(id,usd,own=false)=>{const was=entries().find(e=>e.id===id)?.usd||0;return limits(own).some(x=>x.used-was+(usd||0)>=x.amount)};
 export const settle=async(id,usd,about)=>id&&locked(()=>write({id,...(usd===null||usd===undefined?{}:{usd}),state:usd===null||usd===undefined?'estimated':'known',...(about||{})}));
 export const release=id=>locked(()=>write({id,usd:0,state:'failed'}));
 // run() returns {cost, value}; cost null = the service did not say, so the estimate stays. key = [service, purpose] that pays.

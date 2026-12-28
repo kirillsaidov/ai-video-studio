@@ -9,6 +9,6 @@ test('create a video, record it with a pause in between, play it and make the fi
     await p.keyboard.press('r');await p.waitForFunction(()=>document.querySelector('.scene .n').textContent==='2/2',null,{timeout:30000});
     await p.click('.scene:nth-child(2) > button');await p.keyboard.press('r');await p.waitForFunction(()=>[...document.querySelectorAll('.scene')].every(s=>s.classList.contains('full')),null,{timeout:40000});
     await p.keyboard.press('Space');await p.waitForTimeout(1200);assert.equal(await p.textContent('#play'),'Stop');await p.keyboard.press('Space');
-    await p.click('#make');await p.waitForSelector('#player[open]',{timeout:120000});await p.shot('done');
+    await p.click('#make');await p.waitForSelector('#xform select');await p.shot('export');await p.click('#xgo');await p.waitForSelector('#player[open]',{timeout:120000});await p.shot('done');
     const f=probe(s.video('demo')+'/output/final.mp4'),v=f.streams.find(x=>x.codec_type==='video');assert.equal(v.width,1920);assert.equal(v.r_frame_rate,'30/1');assert.ok(f.streams.some(x=>x.codec_type==='audio'));
     assert.match(fs.readFileSync(s.video('demo')+'/output/captions.srt','utf8'),/-->/);assert.deepEqual(errors,[])}finally{await close()}});

@@ -25,3 +25,4 @@ There is no setting for it: choose what fits the video, or do what the user says
 - Never name an artist or a song. The user is responsible for the right to publish a track; check the provider's current terms with them.
 - `"music": {"file": "audio/...", "level": -14}` in `project.json`: level in dB compared with the voice. For tutorials -18 to -12.
 - Tutorials suit ambient, calm or lofi; energetic suits short showcases. You cannot hear the result, so ask the user to listen.
+- The user has a recording as a file: put it into the project, then `do voice.upload '{"project":"...","file":"assets/voice.wav","scene":2,"sentence":3}'`. Without a sentence it is split at the pauses. No speech recognition is used.

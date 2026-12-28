@@ -1,6 +1,6 @@
 // Videos made without a person. The assistant does the creative work; after every stage the studio itself checks the result.
 // schedule.json: what to make and when. runs/<id>.json: one video being made, so it continues where it stopped.
-import fs from 'fs';import path from 'path';import crypto from 'crypto';import {spawn} from 'child_process';import * as C from './config.mjs';import * as L from './lib.mjs';import * as A from './assistants.mjs';import * as Spend from './spend.mjs';import * as O from './options.mjs';import * as Speech from './speech.mjs';import {OPTIONS} from './options.mjs';import * as E from './edit.mjs';import * as F from './film.mjs';import * as V from './verify.mjs';
+import * as U from './users.mjs';import fs from 'fs';import path from 'path';import crypto from 'crypto';import {spawn} from 'child_process';import * as C from './config.mjs';import * as L from './lib.mjs';import * as A from './assistants.mjs';import * as Spend from './spend.mjs';import * as O from './options.mjs';import * as Speech from './speech.mjs';import {OPTIONS} from './options.mjs';import * as E from './edit.mjs';import * as F from './film.mjs';import * as V from './verify.mjs';
 const FILE=()=>C.home()+'/schedule.json',RUNS=()=>C.home()+'/runs',file=id=>{if(!/^[a-z0-9-]{4,60}$/.test(id||''))throw Error('There is no such scheduled video.');return `${RUNS()}/${id}.json`},HOUR=36e5;
 const locked=f=>C.locked(C.home()+'/schedule.lock',f);
 export const items=()=>C.readJson(FILE(),[]);
@@ -29,7 +29,10 @@ const s=(v,n,max)=>{v=String(v??'').trim();if(!v)throw Error(`Give it a ${n}.`);
   const w=x.when||{type:'now'};one(w.type,['now','once','daily','weekly'],'when.type');o.when={type:w.type};if(w.type==='once'){if(!Number.isFinite(Date.parse(w.at)))throw Error('Give the date and time, like 2027-01-05T09:00.');o.when.at=w.at}if(['daily','weekly'].includes(w.type)){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(w.time||''))throw Error('Give the time like 09:00.');o.when.time=w.time}if(w.type==='weekly'){if(!(Number.isInteger(w.day)&&w.day>=0&&w.day<=6))throw Error('Give the day as a number, 0 is Sunday.');o.when.day=w.day}return o}
 export const add=x=>{const o=clean(x);return locked(()=>{const all=items(),it={id:crypto.randomUUID().slice(0,8),...o,created:Date.now(),next:nextTime(o.when)};C.saveJson(FILE(),[...all,it]);return it})};
 // Change an order that is planned. What is not given stays.
-export const edit=(id,x)=>{const old=items().find(i=>i.id===id);if(!old)throw Error('There is no such entry.');const o=clean({...old,...x,options:{...old.options,...x.options}});return locked(()=>{const all=items(),i=all.findIndex(i=>i.id===id);if(i<0)throw Error('There is no such entry.');all[i]={id,...o,created:old.created,next:x.when||!old.next?nextTime(o.when):old.next};C.saveJson(FILE(),all);return all[i]})};
+export const edit=(id,x)=>{const old=items().find(i=>i.id===id);if(!old)throw Error('There is no such entry.');const y={...old,...x},more={...old.options,...x.options};
+  // Voice, shape and repository stand beside the other options in an order. An empty value takes a choice back.
+  for(const k of ['voice','format','repo']){if(x.options&&k in x.options&&x[k]===undefined)y[k]=x.options[k];delete more[k]}if(y.voice!==old.voice)for(const k of ['voice.model','voice.voice'])if(!x.options?.[k])delete more[k];
+  y.options=Object.fromEntries(Object.entries(more).filter(([,v])=>v!==''&&v!==null));const o=clean(y);return locked(()=>{const all=items(),i=all.findIndex(i=>i.id===id);if(i<0)throw Error('There is no such entry.');all[i]={id,...o,created:old.created,next:x.when||!old.next?nextTime(o.when):old.next};C.saveJson(FILE(),all);return all[i]})};
 export const remove=id=>locked(()=>{const all=items();if(!all.some(i=>i.id===id))throw Error('There is no such entry.');C.saveJson(FILE(),all.filter(i=>i.id!==id))});
 export const runNow=id=>locked(()=>{const all=items(),i=all.find(i=>i.id===id);if(!i)throw Error('There is no such entry.');i.next=Date.now();if(i.when.type!=='now')i.extra=true;C.saveJson(FILE(),all)});
 // Entries whose time has come become runs. One that was missed while the studio was closed starts once.
@@ -50,7 +53,7 @@ const own=(n,f,min)=>{const t=text(n,f);return t.length<min||t===template(f)?[`$
 const command=(r,...a)=>new Promise(done=>{let o='';const c=spawn(process.execPath,[C.ROOT+'/video.mjs',...a],{env:{...process.env,STUDIO_USER:C.user(),...runEnv(r),STUDIO:''},stdio:['ignore','pipe','pipe']});c.stdout.on('data',d=>o=(o+d).slice(-6000));c.stderr.on('data',d=>o=(o+d).slice(-6000));c.on('close',k=>done({ok:!k,out:o.trim()}))});
 const ran=async(r,...a)=>{const x=await command(r,...a);return x.ok?[]:[`"${a[0]}" reports:\n${x.out}`]};
 const quiet=n=>L.timings(n).flatMap((s,i)=>L.recordedIn(n,i+1,s)).filter(x=>!x).length,unspoken=n=>E.load(n).over.filter(o=>o.type==='voice'&&!o.file).length;
-const pictures=async r=>{const n=r.project,bad=await ran(r,'review',n);if(fs.existsSync(L.dir(n)+'/code/check.json'))bad.push(...await ran(r,'check',n));return bad};
+const pictures=async r=>{const n=r.project,bad=await ran(r,'review',n);if(U.may('code')&&fs.existsSync(L.dir(n)+'/code/check.json'))bad.push(...await ran(r,'check',n));return bad};
 const film=r=>{const l=F.problems(r.project).filter(p=>!/no voice yet/.test(p));if(voiceOf(r)==='none'&&E.load(r.project).over.some(o=>o.type==='voice'))l.push('This video has no voice-over, so remove the voice-overs.');return l};
 const voiceOf=r=>r.voice||'own';
 const voiceStage={name:'Voice',async do(r){const n=r.project,footage=r.kind==='footage',left=()=>footage?unspoken(n):quiet(n);if(!left())return;
@@ -101,7 +104,7 @@ export async function make(id){
       r.stage++;r.tries=0;await keep()}
     await end('done',{finished:Date.now()})}
   catch(e){if(!stop.signal.aborted)await end('failed',{error:C.hide(e.message)})}}
-async function assist(r,tool,prompt,signal,minutes){const n=r.project,paid=tool!=='claude'||!!C.key('anthropic'),own=!!C.user()&&C.ownKey(tool==='claude'?'anthropic':'openrouter','assistant'),left=Spend.left(own),before=Spend.spentOn(n);
-  if(paid&&left<=0)return {error:'The assistant costs money, and nothing is left of the spending limit.',limit:true};const id=paid?await Spend.reserve(n,'Assistant',0,own):null,spentSince=()=>Spend.entries().filter(e=>e.project===n&&e.id!==id).reduce((a,e)=>a+(e.usd||0),0)-before; // what its commands spent meanwhile
-  const x=await A.work(n,tool,{prompt,session:r.session,usd:paid&&left!==Infinity?left:null,web:C.get('schedule.web'),env:runEnv(r),signal,minutes:Math.max(1,minutes),onEvent:e=>{if(e.text)note(r,e.text);else if(e.tool)note(r,e.tool==='refused'?'Refused: '+e.fault:`${e.tool} ${JSON.stringify(e.input||{}).slice(0,200)}${e.fault?' (refused)':''}`)},onCost:c=>{Spend.settle(id,c);return c+spentSince()>left}});
-  if(id)await Spend.settle(id,x.cost||0);r.session=x.session||r.session;if(/log ?in|authenticat|api key/i.test(x.error||''))x.login=true;return x}
+async function assist(r,tool,prompt,signal,minutes){const n=r.project,paid=tool!=='claude'||!!C.key('anthropic'),own=!!C.user()&&C.ownKey(tool==='claude'?'anthropic':'openrouter','assistant'),b=paid?await Spend.begin(n,own):{usd:null},id=b.id;
+  if(b.error)return {error:b.error,limit:true};
+  const x=await A.work(n,tool,{prompt,session:r.session,usd:b.usd,web:C.get('schedule.web'),env:runEnv(r),signal,minutes:Math.max(1,minutes),onEvent:e=>{if(e.text)note(r,e.text);else if(e.tool)note(r,e.tool==='refused'?'Refused: '+e.fault:`${e.tool} ${JSON.stringify(e.input||{}).slice(0,200)}${e.fault?' (refused)':''}`)},onCost:c=>{if(!id)return false;Spend.settle(id,c);return Spend.over(id,c,own)}});
+  if(id)await Spend.settle(id,x.cost||0,{hold:0});r.session=x.session||r.session;if(/log ?in|authenticat|api key/i.test(x.error||''))x.login=true;return x}

@@ -20,7 +20,7 @@ export const list=()=>fs.existsSync(videos())?fs.readdirSync(videos()).filter(ex
 const json=C.readJson,save=C.saveJson;
 export const hash=(...x)=>x.reduce((h,v)=>h.update(v).update('\0'),crypto.createHash('sha256')).digest('hex').slice(0,16);
 // project.json: {wpm, repo, voice, music, style, size, fps, ...}, see options.mjs
-export const settings=n=>({wpm:140,...json(dir(n)+'/project.json',{})});
+export const settings=n=>{const x={wpm:140,...json(dir(n)+'/project.json',{})},f=x.music?.file;if(f!==undefined&&!(/^(audio|assets|footage)\/[^\0]+$/.test(f)&&!f.split('/').includes('..'))){const {file,...m}=x.music;x.music=m}if(x.music?.level!==undefined&&!Number.isFinite(x.music.level))delete x.music.level;return x};
 // The first start after an update: what the studio's settings used to say about voice and pace goes into the projects that relied on it
 export function upgrade(){const o=C.upgrade();if(!o)return;const v=o['voice.source'],add={...(o.pace?{wpm:o.pace}:{}),...(v&&v!=='own'?{voice:{provider:v,model:o['voice.model']||'',voice:o['voice.voice']||'',speed:o['voice.speed']||1}}:{}),...(o['listen.language']?{language:o['listen.language']}:{})};if(Object.keys(add).length)for(const n of list())save(dir(n)+'/project.json',{...add,...json(dir(n)+'/project.json',{})})}
 export const setSettings=(n,x)=>save(dir(n)+'/project.json',{...json(dir(n)+'/project.json',{}),...x});
@@ -54,7 +54,8 @@ export function timings(n){
 const recDir=(n,s)=>`${dir(n)}/audio/${pad(s)}`,recFile=(n,s)=>recDir(n,s)+'/lines.json';
 const newId=()=>new Date().toISOString().replace(/[:.]/g,'-')+'-'+crypto.randomBytes(2).toString('hex');
 export function recorded(n,s,texts){ // one entry per sentence, or null. Matched by text, so editing one sentence keeps the others.
-  const have=[...json(recFile(n,s),{lines:[]}).lines];
+  // lines.json may come from an imported project: a recording is always a file beside it
+  const have=[].concat(json(recFile(n,s),{lines:[]}).lines||[]).filter(r=>r&&/^[\w-]+$/.test(r.take)&&Number.isFinite(r.at)&&Number.isFinite(r.dur)).map(r=>Number.isFinite(r.pause)?r:(({pause,...x})=>x)(r));
   return texts.map(t=>{const i=have.findIndex(r=>r.text===t);return i<0?null:have.splice(i,1)[0]});
 }
 export const recordedIn=(n,s,scene)=>recorded(n,s,scene.lines.map(l=>l.text));

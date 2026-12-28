@@ -41,7 +41,7 @@
   <fieldset class="kinds"><legend class="dim">Made from</legend><label><input type="radio" name="nkind" value="script" checked> A script, with drawn scenes</label><label><input type="radio" name="nkind" value="film"> Your own footage</label></fieldset>
   <div id="nopts"></div>
   <p class="dim" id="nohint"></p><p class="bad" id="nerr" role="alert"></p>
-  <menu><button value="no" formnovalidate>Cancel</button><button value="yes" class="primary" id="ncreate">Create video</button></menu></form></dialog>
+  <menu><button type="button" id="ncancel">Cancel</button><button value="yes" class="primary" id="ncreate">Create video</button></menu></form></dialog>
 <dialog id="editbox"><h2>Edit sentence</h2><p id="etext" class="dim"></p><canvas id="ewave" tabindex="0" aria-label="Waveform. Drag to select a part."></canvas>
   <p id="esel" class="dim"></p><div class="row"><button id="eplay">Play</button><button id="ecut">Delete selection</button><button id="ekeep">Keep only selection</button><button id="ereset">Start over</button></div>
   <div class="row"><label>Volume <input id="evol" type="range" min="-12" max="12" step="1"><output id="evolout"></output></label><label>Pause before <input id="epause" type="range" min="0" max="3" step="0.1"><output id="epauseout"></output></label></div>

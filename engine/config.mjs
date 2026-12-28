@@ -27,7 +27,6 @@ export const DESIGNS={default:'Default',simple:'Simple',terminal:'Terminal',rain
 export const SETTINGS=[
   {name:'assistant.tool',type:'choice',options:{claude:'Claude Code',opencode:'OpenCode'},default:'claude',label:'Assistant',help:'Works in the panel and makes scheduled videos.'},
   {name:'assistant.model',type:'text',default:'',pick:'chat',when:{'assistant.tool':'opencode'},label:'Model',help:'An OpenRouter model. It must be able to see images, or it cannot check pictures and footage.'},
-  {name:'voice.provider',type:'choice',options:{none:'None, I record myself',elevenlabs:'ElevenLabs',openrouter:'OpenRouter'},default:'none',label:'Service',help:'Offered first when a video needs a generated voice. Which voice is used is chosen in each project.'},
   {name:'listen.provider',type:'choice',options:{off:'Off',vosk:'Vosk, free, on this computer',openrouter:'OpenRouter, paid'},default:'off',label:'Speech recognition',help:'Finds out what people say in your footage. Recording from a script never uses it.'},
   {name:'listen.size',type:'choice',options:{best:'The most accurate one downloaded',small:'Small, fast',large:'Large, accurate'},default:'best',when:{'listen.provider':'vosk'},label:'Vosk model to use',help:'For languages with both sizes downloaded.'},
   {name:'listen.model',type:'text',default:'',pick:'listen',auto:'Let the studio choose the cheapest',when:{'listen.provider':'openrouter'},label:'Model',help:'Only models that return the time of every word are listed, because cutting needs it.'},
@@ -68,9 +67,9 @@ export function set(n,v){const s=find(n);
   const x=stored(s);if(v===null)delete x[n];else x[n]=v;saveJson(FILE(s),x);return get(n)}
 
 // Settings of earlier versions: what belongs to a video is returned once, so it can be written into the projects that relied on it
-const OLD=['voice.source','voice.model','voice.voice','voice.speed','listen.language','pace','music.style','music.level','limits.video','limits.month'];
+const OLD=['voice.source','voice.provider','voice.model','voice.voice','voice.speed','listen.language','pace','music.style','music.level','limits.video','limits.month'];
 export function upgrade(){const f=FILE(),x=readJson(f,null);if(!x||!OLD.some(k=>k in x))return null;const old=Object.fromEntries(OLD.filter(k=>k in x).map(k=>[k,x[k]]));for(const k of OLD)delete x[k];
-  if(old['limits.month']!==undefined&&x['limits.amount']===undefined&&!user()){x['limits.amount']=old['limits.month'];x['limits.period']='month'}if(old['voice.source']&&old['voice.source']!=='own'&&!x['voice.provider'])x['voice.provider']=old['voice.source'];saveJson(f,x);return old}
+  if(old['limits.month']!==undefined&&x['limits.amount']===undefined&&!user()){x['limits.amount']=old['limits.month'];x['limits.period']='month'}saveJson(f,x);return old}
 
 // ---- keys: only the studio's own requests ever see them in full. Other users share the first user's keys, unless they add their own.
 const secret=()=>readJson(SECRET(),{}),shared=()=>user()?readJson(SHARED,{}):{};

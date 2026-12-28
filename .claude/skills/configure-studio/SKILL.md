@@ -10,7 +10,7 @@ installed, and what was spent. Start there. The Settings page shows the same thi
 ## First set-up
 Go through these one at a time. Ask what the user wants, recommend one choice with a reason, then set it. Skip what they do not need.
 1. **What will they make?** Narrated programming videos, videos from their own footage, scheduled videos?
-2. **Generated voice**, only if they want one: `voice.provider` is ElevenLabs (also for a cloned voice) or OpenRouter. Which voice reads a video is chosen in the project.
+2. **Generated voice**, only if they want one: a key for ElevenLabs (also for a cloned voice) or OpenRouter. The service and the voice themselves are chosen in each project.
 3. **Speech recognition**, only for footage: Vosk is free and private, OpenRouter is better with difficult sound and costs money. For Vosk, ask for the
    languages and size, and say how much each downloads: `components` lists them.
 4. **Spending limit**: one amount (`limits.amount`) for a day, a week or a month (`limits.period`). Scheduled videos spend nothing until it is set.
@@ -25,7 +25,7 @@ Not here: style, size, frame rate, quality, voice, pace and language belong to o
 `components versions` lists LDC and DMD versions; `components add ldc@1.43.0` downloads one, `settings set d.active ldc@1.43.0` chooses it.
 
 ## Other AI apps
-`do connections.create '{"name":"Claude Code"}'` makes a token for MCP; the user can also do it under Settings > Connections. It is shown once and gives access to everything they can do.
+The user makes a token for MCP under Settings > Connections; you cannot do it for them. It is shown once and gives access to everything they can do.
 
 ## Commands
 - `node video.mjs settings set <name> <value>`

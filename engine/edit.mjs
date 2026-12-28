@@ -4,12 +4,20 @@ import fs from 'fs';import crypto from 'crypto';import * as C from './config.mjs
 const film=n=>L.kind(n)==='footage',file=n=>L.dir(n)+(film(n)?'/edit.json':'/layers.json'),past=n=>L.dir(n)+(film(n)?'/edit-history.json':'/layers-history.json'),list=n=>L.dir(n)+'/media.json';
 export const EMPTY={version:1,format:'wide',clips:[],over:[]};
 const fpsOf=n=>+L.settings(n).fps||30;
-export function load(n){const e={...EMPTY,...C.readJson(file(n),{})};if(film(n))return {...e,fps:fpsOf(n)};const T=L.timings(n),clips=T.map((s,i)=>({id:'s'+(i+1),src:'scene',title:s.title,in:0,out:s.duration}));
+// Project files can come from elsewhere or be written by an AI. What is read from them ends up in commands and in the page, so every value has to follow the same rules as an operation.
+const good=(f,v)=>{try{return f(v)}catch{}},ID=/^[a-z]\d{1,9}$/,NAME=/^[a-z0-9-]{1,60}$/,sec=v=>num(v,-60,1e6,'time');
+const keepOnly=(o,rules)=>{const r={};for(const [k,f] of Object.entries(rules))if(o[k]!==undefined&&o[k]!==null){const v=good(f,o[k]);if(v!==undefined)r[k]=v}return r};
+export function tidy(e){const src=v=>pick(NAME.test(v),[true],'src')&&v,list=l=>(Array.isArray(l)?l:[]).filter(o=>o&&typeof o==='object'&&ID.test(o.id)),ref=v=>pick(ID.test(v),[true],'clip')&&v;
+  const clips=list(e.clips).map(c=>({id:c.id,...keepOnly(c,{src,in:sec,out:sec,...CLIP})})).filter(c=>c.src&&c.out>c.in);
+  const over=list(e.over).filter(o=>Object.hasOwn(OVER,o.type)).map(o=>({id:o.id,type:o.type,...keepOnly(o,{src,clip:ref,offset:v=>num(v,-60,1e6,'offset'),dur:v=>num(v,0,36000,'dur'),scene:v=>text(v,500,'scene'),...OVER[o.type],...(o.type==='voice'?{file:v=>pick(/^audio\/over\/[\w-]+\.wav$/.test(v),[true],'file')&&v,kind:v=>pick(v,['mic','upload','voice'],'kind')}:{})})})).filter(o=>o.dur!==undefined&&(!['picture','sound'].includes(o.type)||o.src)&&(!['title','voice'].includes(o.type)||o.text));
+  return {version:Math.max(1,Math.floor(+e.version)||1),format:['wide','tall','both'].includes(e.format)?e.format:'wide',clips,over}}
+export const tidyMedia=x=>Object.fromEntries(Object.entries(x&&typeof x==='object'?x:{}).filter(([k,m])=>NAME.test(k)&&m&&typeof m.file==='string'&&['video','image','audio'].includes(m.kind)).map(([k,m])=>{m={...m};for(const f of ['width','height','duration','fps'])if(m[f]!==undefined&&!(typeof m[f]==='number'&&Number.isFinite(m[f])&&m[f]>=0&&m[f]<1e7))delete m[f];return [k,m]}));
+export function load(n){const e=tidy(C.readJson(file(n),{}));if(film(n))return {...e,fps:fpsOf(n)};const T=L.timings(n),clips=T.map((s,i)=>({id:'s'+(i+1),src:'scene',title:s.title,in:0,out:s.duration}));
   // Things stay with their scene when scenes are added, moved or renumbered
   const bare=t=>String(t).replace(/^\d+\.\s*/,''),over=clips.length?e.over.map(o=>{const c=clips.find(c=>o.scene&&bare(c.title)===bare(o.scene))||clips.find(c=>c.id===o.clip)||clips.at(-1);return {...o,clip:c.id}}):[];return {version:e.version,format:'wide',fps:fpsOf(n),clips,over}}
 const store=(n,e)=>{const {fps,...x}=e;return film(n)?x:{version:e.version,over:e.over.map(o=>({...o,scene:e.clips.find(c=>c.id===o.clip)?.title}))}};
 const back=(n,x)=>film(n)?x:{...load(n),over:x.over};
-export const media=n=>C.readJson(list(n),{});
+export const media=n=>tidyMedia(C.readJson(list(n),{}));
 export const HELP=`Operations, as one JSON object or an array of them. They are applied together or not at all, and undone together.
 Times are in seconds. "in" and "out" are places in the source; "time" is a place on the timeline.
   {"op":"add","src":"<media>","in":2,"out":6}       a clip at the end; or with "index":0, "before":"c3", "after":"c3"
@@ -64,7 +72,7 @@ export const changeMedia=(n,f)=>locked(n,()=>{const m=media(n),r=f(m);C.saveJson
 export const apply=(n,ops,{version}={})=>locked(n,()=>{ops=Array.isArray(ops)?ops:[ops];if(!ops.length||ops.some(q=>!q||typeof q!=='object'))throw Error('Give an operation.\n'+HELP);
   const now=load(n),h=C.readJson(past(n),{undo:[],redo:[]});if(version!==undefined&&+version!==now.version)throw Object.assign(Error('The timeline was changed in the meantime. Look at it again, then repeat your change.'),{conflict:true});
   let e=structuredClone(now);const ids=[];
-  if(ops[0].op==='undo'||ops[0].op==='redo'){const a=ops[0].op,b=a==='undo'?'redo':'undo';if(ops.length>1)throw Error(`Use "${a}" on its own.`);if(!h[a].length)throw Error(`There is nothing to ${a}.`);h[b].push(store(n,now));e=back(n,h[a].pop())}
+  if(ops[0].op==='undo'||ops[0].op==='redo'){const a=ops[0].op,b=a==='undo'?'redo':'undo';if(ops.length>1)throw Error(`Use "${a}" on its own.`);if(!h[a].length)throw Error(`There is nothing to ${a}.`);h[b].push(store(n,now));e=back(n,tidy(h[a].pop()))}
   else{const M=media(n);ops.forEach((q,i)=>{try{ids.push(change(e,M,q))}catch(x){throw Error(ops.length>1?`Operation ${i+1} (${q.op}): ${x.message}`:x.message)}});h.undo.push(store(n,now));h.undo=h.undo.slice(-200);h.redo=[]}
   e.version=now.version+1;C.saveJson(past(n),h);C.saveJson(file(n),store(n,e));return {ids,edit:{...e,fps:now.fps}}});
 // Attach a recorded, uploaded or generated voice to a voice-over; not an undo step of its own

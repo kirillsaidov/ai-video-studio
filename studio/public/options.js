@@ -18,4 +18,5 @@ export function optionForm({api,form,styles,values={},kind='script',prefix='o',s
     if(m)fill(m.i,x.models,v['voice.model']);fill(q.i,x.models.find(k=>k.id===(v['voice.model']||x.models[0]?.id))?.voices??x.voices,v['voice.voice'])}
   const fill=(s,l,cur)=>{s.replaceChildren(new Option('Usual one',''),...l.map(k=>new Option(k.name+(k.own?' (yours)':''),k.id)));if(cur&&!l.some(k=>k.id===cur))s.append(new Option(cur,cur));s.value=cur||''};
   let shown='';function fit(){for(const {o,w} of fields.values())w.hidden=!!o.kind&&o.kind!==kind||Object.entries(o.when||{}).some(([k,l])=>!l.includes(v[k]))||o.name==='repo'&&Object.keys(o.options).length<2;more.hidden=![...rest.children].some(c=>!c.hidden);const s=v.voice+v['voice.model'];if(s!==shown){shown=s;voice()}}
-  fit();return {node:root,values:()=>Object.fromEntries([...fields.values()].filter(f=>!f.w.hidden&&v[f.o.name]!==''&&v[f.o.name]!==undefined).map(f=>[f.o.name,v[f.o.name]])),kind(k){kind=k;fit()},field:n=>fields.get(n)}}
+  fit();return {node:root,// empty=true also gives what was cleared, so a change can take a choice back
+    values:({empty}={})=>Object.fromEntries([...fields.values()].filter(f=>!f.w.hidden&&(empty||v[f.o.name]!=='')&&v[f.o.name]!==undefined).map(f=>[f.o.name,v[f.o.name]])),kind(k){kind=k;fit()},field:n=>fields.get(n)}}
