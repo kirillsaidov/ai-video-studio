@@ -1,0 +1,11 @@
+# Videos belong to their makers; world.js is map data
+videos/
+repos/
+footage/
+data/
+toolchain/
+engine/world.js
+*.md
+*.html
+*.json
+*.yaml
