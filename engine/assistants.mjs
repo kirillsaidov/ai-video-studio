@@ -45,6 +45,8 @@ export const ASSISTANTS={
     run:(n,{prompt,session,web,mode})=>({args:['run','--standalone','--format','json','--model',model(),...(session?['--session',session]:[]),prompt],env:env(n,openConfig(n,openRules(n,web),mode))}),
     read(x,r){r.session=x.sessionID||r.session;r.billed=true;if(x.type==='text')r.say(r.text=x.part.text);if(x.type==='tool_use')r.say(null,x.part.tool,x.part.state?.input,x.part.state?.error);if(x.type==='step_finish'){r.cost=(r.cost||0)+(x.part.cost||0);r.over?.()}if(x.type==='error')r.error=x.error?.data?.message||x.error?.message||'The model stopped with an error.'}},
 };
+// All of them: which are set up, and which is chosen in Settings
+export const all=()=>Object.entries(ASSISTANTS).map(([id,a])=>{const why=C.user()&&id==='claude'&&!C.key('anthropic')?'Add an Anthropic key in Settings: the Claude plan of this computer belongs to its owner.':a.ready();return {id,label:a.label,ready:!why,...(why?{why}:{}),current:id===C.get('assistant.tool')}});
 export const current=()=>{const id=C.get('assistant.tool');return {id,label:ASSISTANTS[id].label}};
 // Give an assistant one task without a person. Returns {session, text, cost, error}. cost 0 = covered by a plan.
 export function work(n,tool,{prompt,session,usd=null,web=false,chat=false,env:more={},onEvent=()=>{},onCost=()=>false,signal,minutes=60}){

@@ -15,7 +15,7 @@
 <main id="settings" class="sheet" hidden></main><main id="schedule" class="sheet" hidden></main><main id="users" class="sheet" hidden></main>
 <main id="work" hidden>
   <header id="top"><span id="scenesbtn" class="drawerbtn"></span><span id="libbtn"></span><a href="#/" id="back">Videos</a><h1 id="title"></h1><span id="total" class="dim num"></span><div id="views" role="tablist"><button role="tab" data-view="record" aria-selected="true">Record</button><button role="tab" data-view="tracks" aria-selected="false">Tracks</button><button role="tab" data-view="media" aria-selected="false">Media</button><button role="tab" data-view="music" aria-selected="false">Music</button><button role="tab" data-view="publish" aria-selected="false">Publish</button><button role="tab" data-view="project" aria-selected="false">Project</button></div><span class="grow"></span>
-    <span id="job" role="status"></span><button id="stopjob" hidden>Cancel</button><span id="saved" class="dim" role="status"></span><button id="save">Save</button><span id="versionsbtn"></span><button id="watch" hidden>Watch</button><button id="make" class="primary">Make video</button><button id="toggleterm" aria-pressed="true">Assistant</button><span class="lookbtn"></span></header>
+    <span id="job" role="status"></span><button id="stopjob" hidden>Cancel</button><span id="saved" class="dim" role="status"></span><button id="save">Save</button><span id="versionsbtn"></span><button id="watch" hidden>Watch</button><button id="make" class="primary">Make video</button><button id="toggleterm" aria-pressed="true" title="Open or close the AI panel">AI</button><span class="lookbtn"></span></header>
   <div id="shade" hidden></div>
   <nav id="scenes" aria-label="Scenes"></nav>
   <section id="center">
@@ -34,7 +34,7 @@
   <section id="film" hidden></section>
   <section id="media" class="page" hidden></section><section id="music" class="page" hidden></section><section id="publish" class="page" hidden></section><section id="project" class="page" hidden></section>
   <div id="grip" role="separator" aria-orientation="vertical" aria-label="Resize the assistant"></div>
-  <aside id="side"><div class="tabs"><button data-kind="chat" aria-pressed="false">Chat</button><button data-kind="ai" aria-pressed="true">Assistant</button><button data-kind="shell" aria-pressed="false">Terminal</button><span class="grow"></span><button id="restart" hidden>Start again</button><span id="closeside"></span></div><div id="chat" hidden></div><div id="term"></div></aside>
+  <aside id="side"><div class="tabs"><button data-kind="chat" aria-pressed="false">Chat</button><button data-kind="shell" aria-pressed="false">Terminal</button><span class="grow"></span><button id="restart" hidden>Start again</button><span id="closeside"></span></div><div id="chat" hidden></div><div id="term"></div></aside>
 </main>
 <dialog id="newbox"><form method="dialog"><h2>New video</h2>
   <label class="field">Name <input id="nname" autocomplete="off" placeholder="streamlitd" pattern="[a-z0-9][a-z0-9\-]*" title="Lowercase letters, digits and dashes" required></label>

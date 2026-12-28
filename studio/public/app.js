@@ -33,9 +33,9 @@ let leaving=false;async function route(){
   film.stop();$('home').hidden=!!name;$('work').hidden=!name;document.title=name?name+' · Video studio':'Video studio';
   if(!name)return lib.open().catch(e=>toast(e.message,true));
   unwritten='';savedNow();$('work').classList.toggle('footage',isFilm());document.querySelector('[data-view=record]').textContent=isFilm()?'Edit':'Record';document.querySelector('[data-view=tracks]').hidden=isFilm();$('project').replaceChildren();view('record');
-  if(isFilm()){$('title').textContent=P.name;document.querySelector('.tabs [data-kind=ai]').textContent=$('toggleterm').textContent=P.assistant;if(!$('work').classList.contains('noside'))openTerm(kind);try{await film.open()}catch(e){$('job').textContent=e.message}return pollJob()}
+  if(isFilm()){$('title').textContent=P.name;aiTabs();if(!$('work').classList.contains('noside'))openTerm(kind);try{await film.open()}catch(e){$('job').textContent=e.message}return pollJob()}
   const at=P.scenes.findIndex(s=>s.recorded.includes(null));scene=Math.max(0,at);line=Math.max(0,S()?.recorded.indexOf(null)??0);
-  $('title').textContent=P.name;document.querySelector('.tabs [data-kind=ai]').textContent=$('toggleterm').textContent=P.assistant;$('mic').value=localStorage.mic||'';show();loadStage();if(!$('work').classList.contains('noside'))openTerm(kind);
+  $('title').textContent=P.name;aiTabs();$('mic').value=localStorage.mic||'';show();loadStage();if(!$('work').classList.contains('noside'))openTerm(kind);
   hint(P.recovered?'A recording that was interrupted has been saved.':'Press R to record from the selected sentence. Press it again to stop.');pollJob();
 }
 // ---------- scenes and sentences
@@ -169,15 +169,18 @@ function watch(){const v=$('player').querySelector('video'),films=P.output.filte
 $('watch').onclick=()=>{if(mode==='play')stop();film.stop();watch()};$('closeplayer').onclick=()=>$('player').close();$('player').onclose=()=>$('player').querySelector('video').pause();
 
 // ---------- the assistant as a conversation, in its own terminal, and a plain terminal
-let ws=null,xt=null,fitter=null,kind=localStorage.kind||'ai';
+let ws=null,xt=null,fitter=null,kind=localStorage.kind||'chat';
+// One tab for every assistant that is set up. When none is, the chosen one says what is missing.
+function aiTabs(){const l=P.assistants||[],show=l.some(a=>a.ready)?l.filter(a=>a.ready):l.filter(a=>a.current),bar=document.querySelector('#side .tabs');bar.querySelectorAll('[data-tool]').forEach(b=>b.remove());for(const a of show){const b=el('button','',a.label);b.dataset.kind=a.id;b.dataset.tool='1';b.title=a.why||`${a.label} in its own terminal`;b.onclick=()=>tab(a.id);bar.querySelector('[data-kind=shell]').before(b)}if(kind==='ai')kind=l.find(a=>a.current)?.id||'chat';if(!['chat','shell'].includes(kind)&&!show.some(a=>a.id===kind))kind='chat'}
+const tab=k=>{localStorage.kind=k;openTerm(k);xt?.focus()};
 const termTheme=()=>({background:css('--well'),foreground:css('--ink'),cursor:css('--accent-ink'),cursorAccent:css('--well'),selectionBackground:css('--hover'),...(getLook().dark?{}:{black:'#24292f',red:'#b3261e',green:'#1d6b3a',yellow:'#7a5200',blue:'#1f5fae',magenta:'#8a3ca8',cyan:'#0f6a78',white:'#4b5563',brightBlack:'#57606a',brightRed:'#a32a20',brightGreen:'#176033',brightYellow:'#6b4a00',brightBlue:'#174f94',brightMagenta:'#74308f',brightCyan:'#0b5a66',brightWhite:'#24292f'})});
 function closeTerm(){if(ws){ws.onclose=null;ws.close();ws=null}xt?.dispose();xt=null}
-function openTerm(k){closeTerm();if(k!=='chat'&&!may('terminal'))k='chat';kind=k;document.querySelectorAll('.tabs [data-kind]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.kind===k);b.hidden=b.dataset.kind!=='chat'&&!may('terminal')});$('restart').hidden=k!=='chat';$('restart').textContent=k==='chat'?'New conversation':'Start again';$('term').hidden=k==='chat';talk.show(k==='chat');if(k==='chat')return;
+function openTerm(k){closeTerm();if(k!=='chat'&&!may('terminal'))k='chat';kind=k;document.querySelectorAll('.tabs [data-kind]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.kind===k);b.hidden=b.dataset.kind!=='chat'&&!may('terminal')});$('restart').hidden=k!=='chat';$('restart').textContent=k==='chat'?'New chat':'Start again';$('term').hidden=k==='chat';talk.show(k==='chat');if(k==='chat')return;
   xt=new Terminal({fontFamily:'JB, monospace',fontSize:13,cursorBlink:true,scrollback:8000,minimumContrastRatio:4.5,theme:termTheme()});fitter=new FitAddon.FitAddon();xt.loadAddon(fitter);xt.open($('term'));fitter.fit();
   const s=ws=new WebSocket(`${location.protocol==='https:'?'wss':'ws'}://${location.host}/term?${new URLSearchParams({project:P.name,kind:k,cols:xt.cols,rows:xt.rows})}`),t=xt,tell=x=>s.readyState===1&&s.send(JSON.stringify(x));
   s.onmessage=e=>t.write(e.data);s.onopen=()=>tell({cols:t.cols,rows:t.rows});t.onData(d=>tell({d}));t.onResize(({cols,rows})=>tell({cols,rows}));s.onclose=()=>{if(ws===s)$('restart').hidden=false}}
 new ResizeObserver(()=>{if(xt&&$('term').clientWidth>40)fitter.fit()}).observe($('term'));
-document.querySelectorAll('.tabs [data-kind]').forEach(b=>b.onclick=()=>{localStorage.kind=b.dataset.kind;openTerm(b.dataset.kind);xt?.focus()});$('restart').onclick=()=>{if(kind==='chat')return talk.clear();openTerm(kind);xt.focus()};
+document.querySelectorAll('.tabs [data-kind]').forEach(b=>b.onclick=()=>tab(b.dataset.kind));$('toggleterm').replaceChildren(icon('ai'),el('span','','AI'));$('restart').onclick=()=>{if(kind==='chat')return talk.clear();openTerm(kind);xt.focus()};
 const small=matchMedia('(max-width: 1100px)');
 function side(on,keep){$('work').classList.toggle('noside',!on);$('toggleterm').setAttribute('aria-pressed',on);if(!small.matches&&!keep)localStorage.side=on?'1':'0';if(on&&P&&!xt)openTerm(kind);if(!on){closeTerm();talk.show(false)}shade()}
 // On small screens the lists and the assistant lie over the page
@@ -189,7 +192,7 @@ $('toggleterm').onclick=()=>{const on=$('work').classList.contains('noside');if(
 const width=w=>$('work').style.setProperty('--side',Math.max(280,Math.min(innerWidth-620,w))+'px');
 $('grip').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);e.target.onpointermove=m=>width(innerWidth-m.clientX);e.target.onpointerup=u=>{e.target.onpointermove=null;localStorage.width=innerWidth-u.clientX}};
 if(localStorage.width)width(+localStorage.width);
-const talk=chat({$,act,get:()=>P});
+const talk=chat({$,act,api,get:()=>P});
 if(small.matches||localStorage.side==='0')side(false,true);
 const reloadP=async()=>{const n=P?.name,x=n&&await api('projects/'+n);if(P?.name===n&&x)refresh(x)};
 const film=timeline({rights:()=>me.user.rights,$,el,api,post,act,view,reload:reloadP,scene(i,k){view('record');pick(i,k??Math.max(0,P.scenes[i].recorded.indexOf(null)))},job:()=>{started=true;return pollJob()},get P(){return P},took(x){P=x},changed(){if(isFilm())filmButtons()},generate(o){ui.speakOver(o)},async mic(){return openMic()}});

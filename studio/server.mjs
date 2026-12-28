@@ -76,10 +76,10 @@ const outputs=n=>{const d=L.dir(n)+'/output',l=fs.existsSync(d)?fs.readdirSync(d
 const publish=n=>{let x={};try{x=JSON.parse(fs.readFileSync(L.dir(n)+'/publish.json'))}catch{}return {title:String(x.title||''),description:String(x.description||''),tags:Array.isArray(x.tags)?x.tags.map(String):[]}};
 const chapters=(T,fps=30)=>{let t=0;return T.map(s=>{const l=`${L.mmss(t)} ${s.title.replace(/^\d+\.\s*/,'')}`;t+=Math.round(s.duration*fps)/fps;return l}).join('\n')};
 const common=n=>({saved:Ver.status(n),options:O.values(n),extra:extra(n),host:Act.hostPath(L.dir(n)),...(p=>({folder:p?.folder||'',archived:!!p?.archived}))(Lib.list({state:'all'}).find(p=>p.name===n))});
-function project(n){if(film(n)){const e=E.load(n);return {name:n,kind:'footage',...L.settings(n),version:version(n),look:'',path:L.dir(n),duration:layout(e).duration,clips:e.clips.length,scenes:[],output:outputs(n),finalAt:mtime(L.dir(n)+'/output/final.mp4'),thumbAt:mtime(L.dir(n)+'/output/thumbnail.png'),hasThumb:fs.existsSync(L.dir(n)+'/thumbnail.js'),publish:publish(n),chapters:F.chapters(e).trim(),...common(n),...assets(n),speech:Speech.providers(),assistant:A.current().label}}
+function project(n){if(film(n)){const e=E.load(n);return {name:n,kind:'footage',...L.settings(n),version:version(n),look:'',path:L.dir(n),duration:layout(e).duration,clips:e.clips.length,scenes:[],output:outputs(n),finalAt:mtime(L.dir(n)+'/output/final.mp4'),thumbAt:mtime(L.dir(n)+'/output/thumbnail.png'),hasThumb:fs.existsSync(L.dir(n)+'/thumbnail.js'),publish:publish(n),chapters:F.chapters(e).trim(),...common(n),...assets(n),speech:Speech.providers(),assistants:A.all()}}
   const T=L.timings(n),out=outputs(n);
   const scenes=T.map((s,i)=>{const r=L.recordedIn(n,i+1,s);return {...s,recorded:r.map(r=>r?r.kind:null),parts:r.map(r=>!!r?.part),spans:r.map(r=>r&&{dur:r.dur}),pauses:r.map(r=>r?.pause||0),canUndo:L.canUndo(n,i+1)}});
-  return {name:n,...L.settings(n),version:version(n),look:look(n),path:L.dir(n),duration:T.reduce((a,s)=>a+s.duration,0),scenes,output:out,finalAt:mtime(L.dir(n)+'/output/final.mp4'),thumbAt:mtime(L.dir(n)+'/output/thumbnail.png'),hasThumb:fs.existsSync(L.dir(n)+'/thumbnail.js'),publish:publish(n),chapters:chapters(T,O.value(n,'fps')),...common(n),layers:E.load(n).over.length,...assets(n),speech:Speech.providers(),assistant:A.current().label}}
+  return {name:n,...L.settings(n),version:version(n),look:look(n),path:L.dir(n),duration:T.reduce((a,s)=>a+s.duration,0),scenes,output:out,finalAt:mtime(L.dir(n)+'/output/final.mp4'),thumbAt:mtime(L.dir(n)+'/output/thumbnail.png'),hasThumb:fs.existsSync(L.dir(n)+'/thumbnail.js'),publish:publish(n),chapters:chapters(T,O.value(n,'fps')),...common(n),layers:E.load(n).over.length,...assets(n),speech:Speech.providers(),assistants:A.all()}}
 // ---- downloads
 function bundle(n,what,what2){const D=L.dir(n);
   if(what==='project')return Lib.pack(n,{footage:!what2});
@@ -202,19 +202,19 @@ const server=http.createServer(async(req,res)=>{
 const pty=await import('node-pty').then(m=>m.default||m,e=>(console.error('Terminal unavailable:',e.message),null));
 const terms=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:1e6});
 function term(n,kind,cols,rows){
-  const tool=C.get('assistant.tool'),id=`${C.user()}/${n}/${kind==='ai'?tool:kind}`;if(terms.has(id))return terms.get(id);
+  if(kind==='ai')kind=C.get('assistant.tool');const id=`${C.user()}/${n}/${kind}`;if(terms.has(id))return terms.get(id);
   let cmd=process.env.SHELL||'bash',args=[],env={...process.env,PATH:K.PATH(),STUDIO_USER:C.user()};
-  if(kind==='ai'){const a=A.ASSISTANTS[tool];({args,env}=a.panel(n));cmd=K.findBin(a.bin)}
+  if(Object.hasOwn(A.ASSISTANTS,kind)){const a=A.ASSISTANTS[kind];({args,env}=a.panel(n));cmd=K.findBin(a.bin)}
   Object.assign(env,{TERM:'xterm-256color',COLORTERM:'truecolor'});
   const t={log:'',clients:new Set()};t.pty=pty.spawn(cmd,args,{name:'xterm-256color',cols,rows,cwd:L.dir(n),env});
   t.pty.onData(d=>{t.log=(t.log+d).slice(-200000);for(const c of t.clients)c.send(d)});
   t.pty.onExit(()=>{terms.delete(id);for(const c of t.clients)c.close(4000)});terms.set(id,t);return t}
 server.on('upgrade',(req,sock,head)=>{
   sock.on('error',()=>{});let u;try{u=new URL(req.url,'http://x')}catch{return sock.destroy()}const n=u.searchParams.get('project'),kind=u.searchParams.get('kind');
-  const me=actor(req);if(!hostOk(req)||!originOk(req)||u.pathname!=='/term'||!me?.rights.terminal||!C.asUser(me.id,()=>L.exists(n))||!['ai','shell'].includes(kind))return sock.destroy();
+  const me=actor(req);if(!hostOk(req)||!originOk(req)||u.pathname!=='/term'||!me?.rights.terminal||!C.asUser(me.id,()=>L.exists(n))||!['ai','shell',...Object.keys(A.ASSISTANTS)].includes(kind))return sock.destroy();
   wss.handleUpgrade(req,sock,head,ws=>C.asUser(me.id,()=>{
     if(!pty){ws.send('The terminal could not be loaded. Run "npm install" again.\r\n');return ws.close(4001)}
-    const no=kind==='ai'&&A.ASSISTANTS[C.get('assistant.tool')].ready();if(no){ws.send(no+'\r\n');return ws.close(4001)}
+    const as=kind==='ai'?C.get('assistant.tool'):kind,no=Object.hasOwn(A.ASSISTANTS,as)&&A.ASSISTANTS[as].ready();if(no){ws.send(no+'\r\n');return ws.close(4001)}
     const size=(k,d)=>Math.max(2,Math.min(500,+u.searchParams.get(k)||d));let t;try{t=term(n,kind,size('cols',90),size('rows',30))}catch(e){ws.send(e.message+'\r\n');return ws.close(4001)}
     if(t.log)ws.send(t.log);t.clients.add(ws);ws.on('close',()=>t.clients.delete(ws));ws.on('error',()=>{});
     ws.on('message',m=>{let x;try{x=JSON.parse(m)}catch{return}if(!x||typeof x!=='object')return;if(typeof x.d==='string')t.pty.write(x.d);else if(x.cols>1&&x.rows>1)try{t.pty.resize(Math.min(500,x.cols|0),Math.min(500,x.rows|0))}catch{}})}))});

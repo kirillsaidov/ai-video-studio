@@ -125,8 +125,8 @@ The numbers go on from the list above.
 - [x] 17.2 Keep, Discard or Stay when leaving with changes
 
 ## 18. AI panel
-- [ ] 18.1 The button is called AI; tabs only for assistants that are set up
-- [ ] 18.2 A real chat
+- [x] 18.1 The button is called AI; tabs only for assistants that are set up
+- [x] 18.2 A real chat
 
 ## 19. Schedule
 - [ ] 19.1 Flexible repeat rules with a cron line, next dates, an end
