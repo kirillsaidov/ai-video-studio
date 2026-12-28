@@ -129,8 +129,8 @@ The numbers go on from the list above.
 - [x] 18.2 A real chat
 
 ## 19. Schedule
-- [ ] 19.1 Flexible repeat rules with a cron line, next dates, an end
-- [ ] 19.2 "Made from" shows every choice
+- [x] 19.1 Flexible repeat rules with a cron line, next dates, an end
+- [x] 19.2 "Made from" shows every choice
 
 ## 20. Projects
 - [ ] 20.1 Grid or list
