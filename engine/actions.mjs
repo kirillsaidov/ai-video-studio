@@ -959,15 +959,15 @@ export const ACTIONS = {
   },
   'work.list': {
     about:
-      'Everything that is being done in all projects: tasks of the assistant, scheduled videos and videos being made. group: needs (waits for an answer), working, waiting (in line or paused), ended. Also how many need the user or are new.',
+      'Everything that is being done in all projects: tasks of the assistant, scheduled videos and videos being made. `cards` has one entry for each project as the Work page shows it, with its status and the actions that stop or continue it; `items` has every single task. group: needs (waits for an answer), working, waiting (in line or paused), ended. Finished ones are on a card until the project was opened.',
     read: true,
     in: { brief: 'yes Without steps and answers' },
     run: (x, c) => Work.list({ brief: x.brief, jobs: c.jobs?.(), terms: c.terms?.() }),
   },
   'work.seen': {
-    about: 'Note that the user has seen what is finished, so it is no longer counted as new.',
-    in: { project: 'text Only the tasks of this project' },
-    run: x => Work.seen(x.project),
+    about: 'Note that the user has seen what is finished, so it is no longer shown on the Work page.',
+    in: { project: 'text Only what belongs to this project', id: 'text Only this one, if it has no project' },
+    run: x => Work.seen(x.project, x.id),
   },
   'assistant.history': {
     about: 'The conversation about a project.',

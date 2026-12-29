@@ -232,11 +232,12 @@ test('the Work page, its number, and the marks on the videos', async () => {
         }),
       );
     };
-  for (const n of ['wa', 'wb', 'wc']) await act('projects.create', { name: n });
+  for (const n of ['wa', 'wb', 'wc', 'wd']) await act('projects.create', { name: n });
   await act('work.list', {});
   one('wa', { state: 'asked', answer: 'Shall I go on?', ended: at });
   one('wb', { state: 'paused', why: 'The connection was lost.', until: Date.now() + 36e5 });
   one('wc', { state: 'failed', error: 'Something went wrong.', ended: Date.now() + 1000 });
+  one('wd', { state: 'done', answer: 'Done.', ended: Date.now() + 1000 });
   const { p, close } = await browser(s.url + '/');
   try {
     await p.waitForSelector('#cards .mark.needs');
@@ -246,22 +247,22 @@ test('the Work page, its number, and the marks on the videos', async () => {
       ['the number', '.nav .count'],
     ]);
     await p.goto(s.url + '/#tasks');
-    await p.waitForSelector('.task.is-needs');
+    await p.waitForSelector('#workcards .is-needs');
     await each(
       p,
       [
-        ['a task', '.task .what'],
-        ['who works', '.task .state'],
-        ['why it waits', '.task .note'],
-        ['what went wrong', '.task .bad'],
-        ['steps', '.task summary'],
-        ['an answer', '.task .reply button'],
+        ['a name', '#workcards b'],
+        ['needs you', '#workcards .is-needs .about'],
+        ['waiting', '#workcards .is-waiting .about'],
+        ['a problem', '#workcards .was-failed .about'],
+        ['finished', '#workcards .was-done .about'],
+        ['a button', '#workcards .do button'],
       ],
       'd-work',
     );
   } finally {
     await close();
-    for (const n of ['wa', 'wb', 'wc']) fs.rmSync(`${chats}/${n}.json`);
+    for (const n of ['wa', 'wb', 'wc', 'wd']) fs.rmSync(`${chats}/${n}.json`);
   }
 });
 test('an order for a video: chosen days, dates and rules, and lists to choose from', async () => {

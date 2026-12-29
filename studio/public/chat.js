@@ -41,7 +41,7 @@ const IDEAS = {
     'Make a vertical version',
   ],
 };
-export const span = ms => {
+const span = ms => {
   const s = Math.max(0, Math.round(ms / 1000));
   return s < 60
     ? `${s} s`
@@ -50,9 +50,9 @@ export const span = ms => {
       : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 };
 // What a step was, in words
-export const stepText = x => `${TOOLS[x.tool] || x.tool}${x.about ? ' ' + x.about : ''}`;
+const stepText = x => `${TOOLS[x.tool] || x.tool}${x.about ? ' ' + x.about : ''}`;
 // Buttons for an answer: the choices it lists, or yes and no for a question that can be answered so
-export function answers(m) {
+function answers(m) {
   const text = (m.answer || m.text || '').trim(),
     q = /(?:^|[.!?:\n]\s*)([^.!?\n]*\?)["')*_\s]*$/.exec(text)?.[1]?.trim() || '',
     items = text
@@ -66,7 +66,7 @@ export function answers(m) {
     ? ['Yes', 'No']
     : [];
 }
-export function chat({ $, act, api, get, reload, seen: looked }) {
+export function chat({ $, act, api, get, reload }) {
   const box = $('chat'),
     talk = el('div'),
     form = el('form'),
@@ -429,7 +429,6 @@ export function chat({ $, act, api, get, reload, seen: looked }) {
         down();
       } else draw(messages);
       if (open()) wait = 900;
-      else if (messages.length) looked(n);
     } catch (e) {
       say.textContent = e.message;
     }

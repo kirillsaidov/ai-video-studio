@@ -114,14 +114,14 @@ ElevenLabs does not report costs in dollars, so enter your own price per 1,000 c
 
 ## Work
 
-**Work** shows what is going on in all projects: tasks of the AI, scheduled videos, and videos being made. You can answer a question of the AI there, stop a task, continue it, or open its project.
+**Work** shows a card for each project where something is going on, with a short status: the AI is working, a video is being made, it waits, or it needs your answer. A click opens the project with its chat, where you see the details and answer; **Stop** and **Continue** are on the card. A finished one stays until you open the project or press **Clear finished**.
 
 - A task goes on when you open another project, close the page or sign out. Give one to project A, one to project B, and edit project C meanwhile.
 - Three assistants work at the same time (**Settings > Assistants working at the same time**). Further tasks wait in line. In one project, one task runs at a time.
 - After a restart of the studio or the computer, tasks continue in the same conversation, and **Make video** starts again with the pictures it already has. Work that costs money, such as a generated picture, is not repeated by itself.
 - After a lost connection it tries again after 1, 5 and then every 15 minutes. When the limit of your Claude plan is used up, it continues after the reset. After a day of waiting it stops and says so.
 - It never continues by itself after **Stop**, when it asks you something, when a login is missing, or when your spending limit is reached. A task ends after 12 hours of work, or when nothing was heard from it for an hour.
-- The number at **Work** counts what needs you and what is newly finished. **Notify me** turns on notifications of the browser, while the studio is open in a tab. Browsers allow them only on `localhost` or over HTTPS.
+- The number at **Work** counts what needs you and what finished and was not opened yet. **Notify me** turns on notifications of the browser, while the studio is open in a tab. Browsers allow them only on `localhost` or over HTTPS.
 - Programs in a terminal tab also run on when the page is closed, but end when the studio is restarted.
 
 For an AI or a script: `node video.mjs do work.list`, `assistant.continue`, `assistant.stop`.

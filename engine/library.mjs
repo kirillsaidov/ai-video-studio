@@ -39,7 +39,7 @@ const must = n => {
   mtime = f => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs || 0;
 export const folders = () => read().folders;
 // A picture for the project's card
-const cover = n => ['output/thumbnail.png'].find(f => fs.existsSync(`${L.dir(n)}/${f}`));
+export const cover = n => ['output/thumbnail.png'].find(f => fs.existsSync(`${L.dir(n)}/${f}`));
 function words(n) {
   const D = L.dir(n),
     t = f => {

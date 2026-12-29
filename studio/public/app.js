@@ -322,6 +322,7 @@ async function route() {
   $('work').hidden = !name;
   document.title = name ? name + ' · Video studio' : 'Video studio';
   if (!name) return lib.open().catch(e => toast(e.message, true));
+  sheets.tasks.look();
   app.unwritten = '';
   app.failed = [];
   savedNow();
@@ -749,7 +750,7 @@ const { isFilm, pollJob, watch } = share(making(app));
 
 const { aiTabs, closeTerm, drawer, openTerm, side, small, termTheme } = share(sidePanel(app));
 
-const talk = chat({ $, act, api, get: () => app.P, reload: () => reloadP(), seen: n => sheets.tasks.seen(n) });
+const talk = chat({ $, act, api, get: () => app.P, reload: () => reloadP() });
 app.talk = talk;
 Object.assign(app, { pick, small, drawer, stop });
 share(scriptEditor(app));
@@ -834,7 +835,19 @@ const sheets = {
     settings: settingsPage({ $, el, api, post, act }),
     schedule: schedulePage({ $, el, api, post }),
     users: usersPage({ $, act }),
-    tasks: workPage({ $, act, get: () => app.P?.name || '', chat: n => (app.wantChat = n), marks: x => lib.marks(x) }),
+    tasks: workPage({
+      $,
+      act,
+      get: () => app.P?.name || '',
+      chat: n => {
+        if (n !== app.P?.name) app.wantChat = n;
+        else {
+          app.kind = 'chat';
+          side(true, true);
+        }
+      },
+      marks: x => lib.marks(x),
+    }),
   },
   lib = library({ $, api, post, act, mmss, openPath, sheets });
 app.lib = lib;

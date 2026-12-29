@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
-import { spawn } from 'child_process';
+import { spawn, execFileSync } from 'child_process';
 import { sleep, ROOT } from './helpers.mjs';
 import { make, kill } from './work.mjs';
 import { passing, again } from '../engine/assistants.mjs';
@@ -53,6 +53,68 @@ test('what is finished counts as new until it was seen', async () => {
   assert.equal(l.count, 0);
   assert.equal(l.items.length, 4);
   assert.match(l.items[0].answer, /Finished with/);
+  assert.deepEqual(l.cards, []);
+});
+test('one card for each project, with the most important status and what can be done', async () => {
+  const cards = async () => (await s.act('work.list', { brief: true })).cards,
+    one = async n => (await cards()).find(c => c.project === n);
+  await s.ask('k1', { hold: true }, 'A secret task text');
+  await s.ask('k2', { error: 'fetch failed' });
+  await s.ask('k3', { answer: 'Shall I go on?' });
+  await s.ask('k4', { error: 'It broke.' });
+  await s.until('k2', 'paused');
+  await s.until('k3', 'asked');
+  await s.until('k4', 'failed');
+  assert.deepEqual(
+    (await cards()).map(c => c.project),
+    ['k3', 'k1', 'k2', 'k4'],
+  );
+  let c = await one('k1');
+  assert.equal(c.status, 'AI is working, under 1 min');
+  assert.deepEqual(c.stop, [{ do: 'assistant.stop', with: { project: 'k1' } }]);
+  assert.doesNotMatch(JSON.stringify(await cards()), /secret task|go on\?/);
+  c = await one('k2');
+  assert.match(c.status, /^Paused until \d\d:\d\d$/);
+  assert.match(c.why, /connection was lost/);
+  assert.equal(c.next.do, 'assistant.continue');
+  assert.equal((await one('k3')).status, 'Needs your answer');
+  c = await one('k4');
+  assert.deepEqual([c.status, c.why, c.next.do], ['Stopped by a problem', 'It broke.', 'assistant.continue']);
+  assert.equal((await s.act('work.list')).count, 2);
+  // Stopped by the user: a card, but no news
+  await s.act('assistant.stop', { project: 'k1' });
+  assert.equal((await one('k1')).status, 'Stopped');
+  assert.equal((await s.act('work.list')).count, 2);
+  await s.act('work.seen', { project: 'k4' });
+  assert.equal(await one('k4'), undefined);
+  // Several things in one project are one card; without a project there is one of its own
+  const at = Date.now();
+  const code = `process.stdout.write(JSON.stringify((await import('${ROOT}/engine/work.mjs')).list({brief:true,jobs:[
+    {id:'j1',project:'k3',cmd:'final',state:'running',p:.45,at:1,began:1},{id:'j2',project:'k4',cmd:'final',state:'running',p:.45,at:${at},began:${at}},
+    {id:'j3',project:'k4',cmd:'guide',state:'waiting',at:${at}},{id:'j4',project:'',cmd:'components',state:'running',p:.1,at:${at},began:${at}},
+    {id:'j5',project:'',cmd:'components',state:'done',at:${at},ended:${at + 9e5}}],terms:[{project:'k4',kind:'claude'},{project:'a',kind:'claude'}]})))`;
+  const out = JSON.parse(
+      execFileSync(process.execPath, ['--input-type=module', '-e', code], { env: s.env }).toString(),
+    ).cards,
+    of = n => out.filter(c => c.id === n);
+  assert.deepEqual(
+    of('k3').map(c => c.status),
+    ['Needs your answer'],
+  );
+  assert.deepEqual(
+    of('k4').map(c => [c.status, c.stop.length]),
+    [['Making the video, 45%', 2]],
+  );
+  assert.deepEqual(
+    of('j4').map(c => [c.name, c.status, c.open]),
+    [['Studio', 'Downloading, 10%', '']],
+  );
+  assert.equal(of('j5').length, 0);
+  assert.deepEqual(
+    of('a').map(c => c.status),
+    ['Open in a terminal'],
+  );
+  assert.equal(out.at(-1).id, 'a');
 });
 test('the computer stops in the middle: tasks go on in the same conversation', async () => {
   await s.ask('r1', { hold: true, steps: ['one', 'two'] }, 'Make the first video');
@@ -256,7 +318,14 @@ test('a scheduled video waits as well, and it is no failed attempt', async () =>
   await s.when(() => s.asked('short').length === 3, 'the third try');
   assert.equal((await run()).state, 'running');
   assert.equal((await s.act('work.list')).items[0].group, 'working');
-  await s.act('schedule.stop', { id: (await run()).id });
+  const { id } = await run();
+  await s.act('schedule.stop', { id });
+  // One whose project is gone is seen by its id
+  await s.act('projects.trash', { project: 'short' }).catch(() => {});
+  const c = (await s.act('work.list')).cards[0];
+  assert.deepEqual([c.status, c.next.do], ['Stopped', 'schedule.continue']);
+  await s.act('work.seen', c.project ? { project: c.project } : { id });
+  assert.equal((await s.act('work.list')).cards.length, 0);
 });
 test('users have lists of their own and take turns', async () => {
   const s = await make({ 'studio.assistants': 1 }, { ADMIN_PANEL: 'on' }),
@@ -287,6 +356,7 @@ test('users have lists of their own and take turns', async () => {
   s.go('ann2');
   s.go('bob1');
   await s.when(() => s.asked().length === 3, 'the third');
+  await s.when(async () => JSON.parse((await as('bob', 'work.list')).out).items[0].state === 'done', 'its end');
   // Someone whose account was closed does not go on
   s.does('bob1', { hold: true });
   fs.rmSync(s.dir + '/fake/go-bob1');
