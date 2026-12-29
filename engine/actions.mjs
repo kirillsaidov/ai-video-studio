@@ -934,7 +934,7 @@ export const ACTIONS = {
   'schedule.preview': {
     about: 'Check a rule for when videos are made: what it means in words, and the next five times. ' + When.HELP,
     read: true,
-    in: { when: 'object* The rule, for example {"type":"weekly","days":[1],"times":["09:00"]}' },
+    in: { when: 'object* The rule, for example {"type":"repeat","weekdays":[1],"times":["09:00"]}' },
     run: x => R.preview(x.when),
   },
   'schedule.edit': {

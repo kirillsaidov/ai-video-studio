@@ -13,7 +13,7 @@ Deleted projects wait in the trash until you empty it. An exported project is on
 **Media** shows every file of a project. **Where is it from?** narrows it to what you uploaded, files from the footage folder, pictures made with AI, voice recordings, music, finished videos (also the guide video) or the project's texts. Drag a file from there, or from your computer, onto the tracks.
 **Tracks** shows everything the video is made of, with sound waves and pictures. **Music** makes, uploads and lists the music of the project. Both are described below.
 
-Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go back to; the clock beside it lists them. Leaving a project asks nothing: what changed is kept as a version too. Only if something could not be saved, or while you record, the studio asks first. Recordings are never deleted by going back.
+Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go back to; the clock beside it lists them. Leaving a project asks nothing: what changed is kept as a version too. Only if something could not be saved, or while you record, the studio asks first; what you were just typing is saved before leaving. Recordings are never deleted by going back.
 
 **AI** opens the assistant: a chat, a tab for each assistant that is set up, and a terminal. Files can be attached to a message. It can do everything the page can.
 
@@ -123,7 +123,7 @@ claude mcp add --transport http studio http://localhost:4600/mcp --header "Autho
 ```
 
 Then ask there: "Make a two-minute stickman video about backups in the studio." The app creates the project and adds material, the studio's own assistant does the work, and its questions come back to you in the app.
-Every action of the studio is available. Actions that cost money or delete something ask first. Keys can never be read. Removing the connection ends its access at once.
+Every action of the studio is available, each value with a description. Actions that cost money or delete something for good ask first; a project goes to the trash without a question and can be restored. Finished work is fetched with a download link: one file, the whole project, or everything for YouTube. Dates are given as `2027-01-05T09:00`, so that day and month cannot be confused. Keys can never be read. Removing the connection ends its access at once.
 
 ## Several users
 
