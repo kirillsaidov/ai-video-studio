@@ -28,7 +28,7 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 | Generated pictures and clips | Through OpenRouter, only when asked |
 | Export | 720p to 4K, 24 to 60 frames, H.264 or H.265, estimated file size |
 | Publishing | Thumbnail, title, description, tags, captions and chapters in one download |
-| Projects | Search, folders, grid or list, archive, trash, copy, export and import |
+| Projects | Search, folders (drag videos onto them, or choose one in a window), grid or list, archive, trash, copy, export and import |
 | Media | All files of a project: search, preview, upload, copy from another video, rename, drag onto tracks |
 | Saving | Autosave, versions to go back to, also from before each request to the AI, a question only if something is not saved |
 | AI assistants | Claude Code and OpenCode: chat with files, earlier messages can be changed and sent again, several messages can wait in a queue, assistant, model and permissions chosen for each project, terminal |

@@ -422,6 +422,7 @@ textarea::placeholder {
 .pop > :is(.pickbox, .chooser) > .find {
   flex: none;
   width: 100%;
+  max-width: none;
   margin-bottom: 6px;
 }
 .pop > :is(.pickbox, .chooser) > .options {
@@ -4672,6 +4673,159 @@ dialog.borrow[open] {
   color: var(--mute);
 }
 
+/* Choosing a folder, and the shelf while videos are dragged */
+.folderbox {
+  width: min(720px, calc(100vw - 24px));
+}
+.folderbox form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 74px);
+  margin: 0;
+}
+.folderbox .search {
+  width: 100%;
+  max-width: none;
+  margin-bottom: 12px;
+  flex: none;
+}
+.foldertiles {
+  display: grid;
+  grid-auto-rows: max-content;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  overflow: auto;
+  min-height: 0;
+  padding: 3px;
+}
+.foldertile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: 10px;
+  text-align: left;
+  white-space: normal;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--panel);
+  color: var(--ink);
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  box-shadow: none;
+}
+.foldertile[hidden] {
+  display: none;
+}
+.foldertile:hover {
+  border-color: var(--edge);
+}
+.foldertile b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.foldertile small {
+  color: var(--mute);
+  font-size: 13px;
+}
+.mosaic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 2px;
+  aspect-ratio: 16/9;
+  flex: none;
+  margin-bottom: 6px;
+  border-radius: calc(var(--r) * 0.6);
+  overflow: hidden;
+  background: var(--raise);
+  color: var(--mute);
+}
+.mosaic:not([data-n='2'], [data-n='3'], [data-n='4']) {
+  grid-template-columns: 1fr;
+}
+.mosaic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-height: 0;
+}
+.mosaic[data-n='3'] img:first-child {
+  grid-row: span 2;
+}
+.mosaic .icon {
+  width: 30px;
+  height: 30px;
+  place-self: center;
+}
+.foldertile.fresh {
+  border-style: dashed;
+  border-color: var(--edge);
+  cursor: text;
+}
+.foldertile.fresh input {
+  width: 100%;
+  min-width: 0;
+}
+.folderbox menu {
+  flex: none;
+}
+.shelf {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 40;
+  display: grid;
+  gap: 10px;
+  padding: 14px 20px 18px;
+  background: var(--panel);
+  border-top: 1px solid var(--edge);
+  box-shadow: var(--shadow);
+  animation: shelf 0.16s ease-out;
+}
+@keyframes shelf {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf {
+    animation: none;
+  }
+}
+.shelfrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-height: 34vh;
+  overflow: auto;
+}
+.shelfitem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  padding: 14px 18px;
+  border: 1px dashed var(--edge);
+  border-radius: var(--r);
+  background: var(--bg);
+}
+.shelfitem span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shelfitem.over {
+  border-style: solid;
+  border-color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent-ink) 18%, var(--panel));
+}
+.shelfitem > * {
+  pointer-events: none;
+}
 /* What is chosen stands in a viewfinder: corner marks like in a camera, and a light tint. The marks lie inside on a layer of their own, so nothing moves.
    Small buttons get two of the four corners. Every design has its own marks; see themes.css. */
 :root,
@@ -4703,6 +4857,7 @@ dialog.borrow[open] {
   .designs button[aria-pressed='true'],
   .styles label:has(:checked),
   .borrow figure.on,
+  .foldertile[aria-selected='true'],
   :is(#cards, #worklist) li.on,
   #film .media button.on,
   #film .names .name.chosen
@@ -4746,6 +4901,7 @@ dialog.borrow[open] {
   .chooser [aria-current],
   .designs button[aria-pressed='true'],
   .borrow figure.on,
+  .foldertile[aria-selected='true'],
   :is(#cards, #worklist) li.on,
   #film .media button.on,
   #film .names .name.chosen,
@@ -4762,6 +4918,7 @@ dialog.borrow[open] {
   .chooser [aria-current],
   .styles label:has(:checked),
   .borrow figure.on,
+  .foldertile[aria-selected='true'],
   :is(#cards, #worklist) li.on,
   #film .media button.on,
   #film .names .name.chosen,

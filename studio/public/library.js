@@ -1,6 +1,7 @@
 // The first page: all videos, folders, archive, trash, import and export, and the New video form.
 import { day } from '/engine/dates.mjs';
 import { el, ask, menu, icon, iconButton, toast, point, whenUp } from '/studio/ui.js';
+import { folderWindow, shelf } from '/studio/folders.js';
 import { optionForm } from '/studio/options.js';
 export function library({ $, api, post, act, mmss, openPath, sheets }) {
   let X = null,
@@ -85,10 +86,13 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
       if (!d) return;
       e.preventDefault();
       e.stopPropagation();
-      moveTo(JSON.parse(d), folder);
+      off();
+      const l = JSON.parse(d);
+      typeof folder === 'function' ? folder(l) : moveTo(l, folder);
     };
     return b;
   };
+  let off = () => {}; // closes the shelf
   // Names by id, also of videos that have just gone
   const names = new Map(),
     several = (l, t) => (l.length === 1 ? `"${names.get(l[0]) || l[0]}"` : `${l.length} videos${t ? ' ' + t : ''}`),
@@ -107,21 +111,32 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
       if (bad) throw Error(n ? `${n} of ${l.length} done. ${bad}` : bad);
     };
   const moveTo = safe(async (l, folder) => {
+    const x = await act('projects.list', { state: 'all' });
     await each(l, p => act('projects.move', { project: p, folder }));
-    toast(folder ? `${several(l)} moved to "${folder}".` : `${several(l)} taken out of the folder.`);
+    moved(l, folder, x);
   });
-  async function pickFolder(l, now = '') {
-    const s = el('select');
-    s.append(
-      new Option('No folder', ''),
-      ...(X?.folders || (await api('projects')).folders).map(f => new Option(f, f)),
-      new Option('New folder…', '\n'),
-    );
-    s.value = now;
-    s.setAttribute('aria-label', 'Folder');
-    if (!(await ask('', { title: `Move ${several(l)}`, yes: 'Move', more: s }))) return null;
-    if (s.value !== '\n') return s.value;
-    return (await ask('', { title: 'New folder', input: 'Name', yes: 'Create' })) || null;
+  // before: the projects and folders as they were, to go back
+  const moved = (l, folder, before, after = load) => {
+    for (const p of before.projects) names.set(p.name, p.title);
+    toast(folder ? `${several(l)} moved to "${folder}".` : `${several(l)} taken out of the folder.`, false, {
+      text: 'Undo',
+      run: safe(async () => {
+        for (const p of before.projects)
+          if (l.includes(p.name)) await act('projects.move', { project: p.name, folder: p.folder || '' });
+        const now = await act('projects.list', { state: 'all' }),
+          same = f => f.toLowerCase() === folder.toLowerCase();
+        // A folder that was made for this goes too
+        if (folder && !before.folders.some(same) && !now.projects.some(p => p.folder && same(p.folder)))
+          for (const f of now.folders.filter(same)) await act('folders.remove', { folder: f });
+        toast(`${several(l)} back where ${l.length === 1 ? 'it was' : 'they were'}.`);
+        after();
+      }),
+    });
+  };
+  async function pickFolder(l) {
+    const { projects, folders } = await act('projects.list', { state: 'all' });
+    for (const p of projects) names.set(p.name, p.title);
+    return folderWindow({ title: `Move ${several(l)}`, projects, folders, moving: l });
   }
   const trashAll = safe(async l => {
       if (
@@ -139,14 +154,14 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
       toast(on ? `${several(l)} archived.` : `${several(l)} back in the list.`);
     }),
     moveAll = safe(async l => {
-      const f = await pickFolder(l, at.folder || '');
+      const f = await pickFolder(l);
       if (f !== null) await moveTo(l, f);
     });
   const newFolder = safe(async l => {
     const n = await ask('', { title: 'New folder', input: 'Name', yes: 'Create' });
     if (!n) return;
-    const f = await act('folders.create', { name: n });
     if (l?.length) return moveTo(l, n);
+    const f = await act('folders.create', { name: n });
     if (at.folder || at.state !== 'active') goto('active');
     else await load();
     toast(`Folder "${typeof f === 'string' ? f : n}" was made. Drag videos onto it.`);
@@ -235,6 +250,11 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
       const l = chosen.has(p.name) ? [...chosen] : [p.name];
       e.dataTransfer.setData('text/x-project', JSON.stringify(l));
       e.dataTransfer.effectAllowed = 'move';
+      // Not at once: a change of the page now would end the drag in some browsers
+      setTimeout(() => {
+        off();
+        off = shelf({ folders: X.folders, here: at.folder, target, fresh: l => newFolder(l) });
+      });
     };
     a.onclick = e => {
       if (e.ctrlKey || e.metaKey || e.shiftKey) {
@@ -462,9 +482,11 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
       }
     }),
     move: safe(async () => {
-      const f = await pickFolder([p.name], p.folder || '');
+      const f = await pickFolder([p.name]);
       if (f === null) return;
+      const before = await act('projects.list', { state: 'all' });
       await act('projects.move', { project: p.name, folder: f });
+      moved([p.name], f, before, () => done(p.name));
       done(p.name);
     }),
     archive: safe(async () => {
