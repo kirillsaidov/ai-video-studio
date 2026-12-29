@@ -125,8 +125,9 @@ export function drawWaves(tl) {
                 : 'media:' + o.src,
         );
         if (p?.length) {
-          const hh = H - h,
-            mid = h + hh / 2,
+          const top = pic ? h : H > 50 ? 20 : 0, // in a tall row the wave starts below the name
+            hh = H - top,
+            mid = top + hh / 2,
             gain = (
               music
                 ? base('music').muted
