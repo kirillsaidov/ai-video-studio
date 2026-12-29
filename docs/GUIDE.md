@@ -6,7 +6,7 @@ How to use the studio, page by page. What it is: [README.md](../README.md). How 
 
 ## Projects
 
-The first page searches names and scripts, as a grid or a list. **New folder** makes a folder; drag videos onto it, and onto **Videos** to take them out. Select several with their box or `Ctrl`+click to move, archive or delete them together.
+The first page searches names and scripts, as a grid or a list. **New folder** makes a folder; drag videos onto it, and onto **Videos** to take them out. While you drag, all folders appear at the lower edge. **Move to folder** in the menu of a video shows them with what is in them, and makes new ones. **Undo** takes a move back. Select several with their box or `Ctrl`+click to move, archive or delete them together.
 Give a video any name of up to 100 characters, in any language; two videos cannot have the same one. The studio makes a short id from it for the address and the folder, for example `izuchaem-d` from "Изучаем D", and a made-up one when the letters cannot be written in Latin. Renaming changes only the name, at any time.
 The menu of a project (**...** or right-click) renames, duplicates, archives, exports or deletes it.
 Deleted projects wait in the trash until you empty it. An exported project is one zip with everything in it; **More > Import a project** brings it back, here or on another computer. By command: `node video.mjs do projects.export` and `projects.import`.
@@ -20,6 +20,7 @@ The address holds the open page, so after a reload you are where you were, and B
 
 **AI** opens the assistant: a chat, the assistant in its own terminal, and a plain terminal. Files can be attached to a message. It can do everything the page can.
 To change what you asked, press **Stop** if it is still working, then the pencil at your message, and send it again. That message and everything below it are replaced, and the AI forgets them. It works for every earlier message. What the AI changed in the video stays, unless you tick **Also take back the changes to the video since then**: that also takes back your own changes since then, and what was there is kept as a version.
+What you type and do not send stays there, for each video, also after a reload. The copy button at a message copies its text.
 **Speak instead of typing**: with speech recognition on in **Settings**, a microphone stands in the message field. Press it, speak, and press the check mark (or `Enter`). Your words appear in the field, where you can correct them before you send. `Esc` throws them away. It ends by itself after 5 minutes. The sound is not kept. With OpenRouter each use costs a little and nothing is asked first; your spending limit applies.
 
 While the AI works you can go on writing: each message you send then waits above the field, and they are done one after another, also with the page closed. **Edit**, **Move up** and **Delete** change one of them and leave the others as they are. A message uses the assistant, model and permissions chosen when it starts.
@@ -102,7 +103,7 @@ By command: `node video.mjs music <video> lofi 42 --mood dark --length video`.
 5. **Transcript**: with speech recognition on, select words to cut them. It also gives you captions.
 
 **Speech recognition** is off at first. *Vosk* is free, runs on your computer and has models for English, Russian and Kazakh; its text has no punctuation.
-*OpenRouter* is paid and receives the sound. With several languages, Vosk tries each one you downloaded on a part of the recording and keeps the best match.
+*OpenRouter* is paid and receives the sound. You can choose any of its models, or type the name of one that is not in the list. Models marked "text only" do not say when each word was spoken; in footage the studio then estimates it from your pauses, so listen to a cut afterwards. With several languages, Vosk tries each one you downloaded on a part of the recording and keeps the best match.
 It is used for footage and for speaking in the chat, never for recording a script. Large Vosk models need several GB of memory and take longer to start; for the chat a small one is quicker.
 
 ## Video styles

@@ -407,12 +407,27 @@ textarea::placeholder {
   color: var(--mute);
   cursor: default;
 }
-.pickbox .find {
+/* The search stays where it is; only the list below it scrolls */
+.pop:popover-open:has(> :is(.pickbox, .chooser)) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.pop > :is(.pickbox, .chooser) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+.pop > :is(.pickbox, .chooser) > .find {
+  flex: none;
   width: 100%;
   margin-bottom: 6px;
-  position: sticky;
-  top: 0;
-  z-index: 1;
+}
+.pop > :is(.pickbox, .chooser) > .options {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .menu li {
   padding: 0;
@@ -3681,15 +3696,6 @@ dialog.versions {
 }
 .sheetpop .chooser {
   width: 100%;
-}
-.chooser .find {
-  width: 100%;
-  max-width: none;
-  margin-bottom: 6px;
-}
-.chooser .options {
-  max-height: 46vh;
-  overflow: auto;
 }
 .chooser .options button {
   display: grid;

@@ -654,7 +654,7 @@ async function api(req, res, url, me) {
       return send(res, 200, view());
     }
     if (p[1] === 'test' && POST) return send(res, 200, { text: await S.testKey((await q()).name) });
-    if (p[1] === 'models' && GET) return send(res, 200, { models: await S.withPrices(p[2]) });
+    if (p[1] === 'models' && GET) return send(res, 200, { models: await S.named(p[2], SPACE(req).get('id')) });
     if (p[1] === 'components' && POST) {
       const { name, action } = await q();
       await Act.run(action === 'remove' ? 'downloads.remove' : 'downloads.add', { name }, context(req, 'page'));

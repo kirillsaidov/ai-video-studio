@@ -6,7 +6,7 @@ export const el = (tag, cls, text) => {
   if (text !== undefined) e.textContent = text;
   return e;
 };
-const make = (tag, cls, props = {}, ...kids) => {
+export const make = (tag, cls, props = {}, ...kids) => {
   const e = Object.assign(el(tag, cls), props);
   e.append(...kids);
   return e;
@@ -101,7 +101,9 @@ function pop(anchor, content, { cls = '', onclose, width } = {}) {
       up = h > below && above > below;
     p.style.maxHeight = Math.min(560, up ? above : below) + 'px';
     p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left)) + 'px';
-    p.style.top = (up ? Math.max(8, r.top - Math.min(h, above, 560) - 4) : r.bottom + 4) + 'px';
+    // Above its control it keeps its lower edge when a search makes the list shorter
+    p.style.top = up ? 'auto' : r.bottom + 4 + 'px';
+    p.style.bottom = up ? innerHeight - r.top + 4 + 'px' : 'auto';
   };
   p.showPopover();
   place();
@@ -182,7 +184,11 @@ function select(s) {
     ul.setAttribute('role', 'listbox');
     let at = Math.max(0, all.indexOf(s.selectedOptions[0])),
       shown = all;
-    const q = all.length > 9 ? make('input', 'find', { type: 'search', placeholder: 'Search' }) : null;
+    const free = s.dataset.free, // also takes a value that is not in the list
+      q =
+        all.length > 9 || free
+          ? make('input', 'find', { type: 'search', placeholder: free ? 'Search, or type a name' : 'Search' })
+          : null;
     const mark = () => {
       [...ul.children].forEach((l, i) => l.classList.toggle('at', i === at));
       const l = ul.children[at];
@@ -191,7 +197,9 @@ function select(s) {
     };
     const fill = () => {
       const w = (q?.value || '').toLowerCase().split(/\s+/).filter(Boolean);
-      shown = all.filter(o => w.every(x => o.textContent.toLowerCase().includes(x)));
+      shown = all.filter(o => w.every(x => `${o.textContent} ${free ? o.value : ''}`.toLowerCase().includes(x)));
+      const own = q?.value.trim();
+      if (free && own && !all.some(o => o.value === own)) shown.push(new Option(`Use "${own}"`, own));
       ul.replaceChildren(
         ...shown.map((o, i) => {
           const l = el('li', '', o.textContent);
@@ -216,6 +224,7 @@ function select(s) {
     const take = i => {
       const o = shown[i];
       if (!o || o.disabled) return;
+      if (!o.parentNode) s.append(new Option(o.value, o.value));
       const other = s.value !== o.value;
       s.value = o.value;
       close();
@@ -834,13 +843,14 @@ export function menu(anchor, items) {
   (u.querySelector('[aria-checked=true]') || u.querySelector('button'))?.focus();
 }
 // A long list to choose from, with a search: [{id, name, note}]
-export function chooser(anchor, { label, items, value, take }) {
+// free: also takes a name that is not in the list
+export function chooser(anchor, { label, items, value, take, free }) {
   const w = el('div', 'chooser'),
     q = el('input', 'find'),
     u = el('ul', 'options menu'),
     b = l => l.querySelector('button');
   q.type = 'search';
-  q.placeholder = 'Search';
+  q.placeholder = free ? 'Search, or type a name' : 'Search';
   q.setAttribute('aria-label', label);
   for (const x of items) {
     const l = el('li'),
@@ -860,14 +870,31 @@ export function chooser(anchor, { label, items, value, take }) {
   none.hidden = true;
   w.append(q, u, none);
   const all = [...u.children],
-    shown = () => all.filter(l => !l.hidden);
+    use = el('li'),
+    shown = () => [...u.children].filter(l => !l.hidden);
+  if (free) {
+    const c = el('button');
+    c.type = 'button';
+    c.onclick = () => {
+      p.hidePopover();
+      take(q.value.trim());
+    };
+    use.append(c);
+    use.hidden = true;
+    u.append(use);
+  }
   q.oninput = () => {
     const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
     all.forEach((l, i) => {
       const t = `${items[i].name} ${items[i].id} ${items[i].note || ''}`.toLowerCase();
       l.hidden = !words.every(x => t.includes(x));
     });
-    none.hidden = !!shown().length;
+    if (free) {
+      const own = q.value.trim();
+      use.hidden = !own || items.some(x => x.id === own);
+      b(use).textContent = `Use "${own}"`;
+    }
+    none.hidden = all.some(l => !l.hidden);
   };
   w.onkeydown = e => {
     const l = shown(),

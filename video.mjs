@@ -287,7 +287,7 @@ if (cmd === 'settings')
       else if (name === 'models')
         for (const m of await S.withPrices(a))
           console.log(
-            `${m.id}  ${m.per ? (m.usd === null ? 'price not known' : '$' + +m.usd.toPrecision(2) + ' for ' + m.per) + '  ' : ''}${m.note || ''}${m.frames?.includes('first_frame') || m.parameters?.input_references ? 'can start from a picture  ' : ''}${m.durations ? `${m.durations.join('/')} s, ${m.resolutions.join('/')}, ${m.ratios.join(' ')}` : ''}`,
+            `${m.id}  ${m.per ? (m.usd === null ? 'price not known' : '$' + +m.usd.toPrecision(2) + ' for ' + m.per) + '  ' : ''}${m.note || ''}${m.words === false ? 'text only, no word times' : ''}${m.frames?.includes('first_frame') || m.parameters?.input_references ? 'can start from a picture  ' : ''}${m.durations ? `${m.durations.join('/')} s, ${m.resolutions.join('/')}, ${m.ratios.join(' ')}` : ''}`,
           );
       else if (name === 'voices')
         for (const v of await S.elevenVoices()) console.log(`${v.id}  ${v.name}${v.own ? ' (yours)' : ''}`);

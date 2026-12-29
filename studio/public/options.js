@@ -71,6 +71,7 @@ export function optionForm({
         i.value = v[o.name];
       } else {
         i = el('select');
+        i.dataset.free = '1';
         i.append(new Option(v[o.name] || 'Usual one', v[o.name] || ''));
       }
       i.id = id;

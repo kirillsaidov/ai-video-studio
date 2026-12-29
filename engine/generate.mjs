@@ -21,6 +21,25 @@ const ratioOf = n => {
   const f = C.readJson(L.dir(n) + '/edit.json', {}).format;
   return f === 'tall' ? '9:16' : '16:9';
 };
+// A model that OpenRouter has but does not list for this. What it can do is not known, so it is simply tried.
+async function unlisted(kind, id, want) {
+  const m = await S.lookup(id);
+  return (
+    m &&
+    (kind === 'image'
+      ? { id, name: m.name, price: null, parameters: want.from || want.refs ? { input_references: {} } : {} }
+      : {
+          id,
+          name: m.name,
+          durations: [5, 8],
+          resolutions: [],
+          ratios: [],
+          frames: ['first_frame'],
+          sound: true,
+          skus: {},
+        })
+  );
+}
 // Which model: the one asked for, the one from Settings, the one this project used before, or the cheapest that can do it.
 // Staying with one model keeps the pictures of a video alike.
 async function model(kind, ask, want, cost) {
@@ -29,7 +48,7 @@ async function model(kind, ask, want, cost) {
     by = id => all.find(m => m.id === id),
     chosen = ask || C.get(key + '.model');
   if (chosen) {
-    const m = by(chosen);
+    const m = by(chosen) || (await unlisted(kind, chosen, want));
     if (!m) throw Error(`OpenRouter does not offer ${chosen}. See the list with: settings models ${key}`);
     return m;
   }

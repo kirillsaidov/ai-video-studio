@@ -105,10 +105,12 @@ async function model() {
   if (id) return id;
   const l = (
     await Promise.all(
-      (await S.models('listen')).map(async m => ({
-        id: m.id,
-        usd: m.price ? await S.price('listen', m.id, 600) : null,
-      })),
+      (await S.models('listen'))
+        .filter(m => m.words)
+        .map(async m => ({
+          id: m.id,
+          usd: m.price ? await S.price('listen', m.id, 600) : null,
+        })),
     )
   )
     .filter(m => m.usd !== null)
@@ -169,16 +171,113 @@ async function local(n, f, say, slowly = false) {
     m = await language(pcm, models, slowly);
   return { language: m.lang, words: (await vosk(m.dir, pcm, say)).map(({ conf, ...w }) => w) };
 }
+// Loudness of every 20 ms, and from which loudness on someone speaks
+const FRAME = (L.RATE / 50) | 0;
+function levels(x) {
+  const e = new Float32Array(Math.ceil(x.length / FRAME));
+  for (let i = 0; i < e.length; i++) {
+    let s = 0;
+    const to = Math.min(x.length, (i + 1) * FRAME);
+    for (let j = i * FRAME; j < to; j += 4) s += Math.abs(x[j]);
+    e[i] = s / Math.max(1, (to - i * FRAME) / 4);
+  }
+  const l = Float32Array.from(e).sort(),
+    at = q => l[Math.min(l.length - 1, (l.length * q) | 0)] || 0,
+    low = at(0.1),
+    top = at(0.95);
+  return { e, from: Math.max(20, low + (top - low) * 0.12) };
+}
+// The parts in which someone speaks, divided at pauses: [from, to] in samples
+export function spoken(x) {
+  const { e, from } = levels(x),
+    runs = [];
+  for (let i = 0; i < e.length; i++) {
+    if (e[i] < from) continue;
+    const r = runs.at(-1);
+    if (r && i - r[1] < 15) r[1] = i + 1;
+    else runs.push([i, i + 1]);
+  }
+  const l = [];
+  for (const r of runs) {
+    const p = l.at(-1);
+    // Very short parts are hard to understand alone
+    if (p && r[0] - p[1] < 50 && r[1] - p[0] < 200) p[1] = r[1];
+    else l.push([...r]);
+  }
+  const out = [];
+  for (let [a, b] of l) {
+    if (b - a < 6) continue;
+    while (b - a > 1000) {
+      let k = a + 600;
+      for (let i = a + 600; i < a + 1000; i++) if (e[i] < e[k]) k = i;
+      out.push([a, k]);
+      a = k;
+    }
+    out.push([a, b]);
+  }
+  return out.map(([a, b]) => [Math.max(0, a - 5) * FRAME, Math.min(x.length, (b + 5) * FRAME)]);
+}
+// Words without times, spread over the moments in which someone speaks, longer words over more of it
+export function spread(text, x, at = 0) {
+  const w = String(text).trim().split(/\s+/).filter(Boolean);
+  if (!w.length) return [];
+  const { e, from } = levels(x),
+    on = [...e.keys()].filter(i => e[i] >= from),
+    f = on.length ? on : [...e.keys()],
+    all = w.reduce((a, y) => a + y.length + 1, 0),
+    sec = k => +(at + (k * FRAME) / L.RATE).toFixed(3);
+  let n = 0;
+  return w.map(word => {
+    const a = f[Math.min(f.length - 1, ((n / all) * f.length) | 0)];
+    n += word.length + 1;
+    const b = f[Math.max(0, Math.min(f.length - 1, Math.ceil((n / all) * f.length) - 1))] + 1;
+    return { word, start: sec(a), end: sec(Math.max(b, a + 1)) };
+  });
+}
 async function online(n, f, duration, say, loose = false) {
   const model0 = await model(),
     want = language0(n),
     x = await L.decode(f),
     R = L.RATE,
-    words = [];
-  let a = 0,
-    lang = '',
-    text = '';
-  while (a < x.length - R * 0.2) {
+    words = [],
+    known = (await S.models('listen').catch(() => [])).find(m => m.id === model0);
+  let lang = '',
+    text = '',
+    // A model that is not in the list is asked for the times of the words; it may not know them
+    exact = !loose && (known ? known.words : true),
+    guessed = false;
+  const ask = async (part, times) => {
+    const form = new FormData(),
+      sec = part.length / R;
+    form.set('file', new Blob([L.writeWav(part)], { type: 'audio/wav' }), 'sound.wav');
+    form.set('model', model0);
+    form.set('response_format', times ? 'verbose_json' : 'json');
+    if (times) form.append('timestamp_granularities[]', 'word');
+    if (want !== 'auto') form.set('language', want === 'kz' ? 'kk' : want);
+    const r = await paid(
+      {
+        project: n,
+        what: `Speech recognition, ${Math.round(sec)} s`,
+        estimate: await S.price('listen', model0, sec),
+        key: ['openrouter', 'listen'],
+      },
+      async () => {
+        const j = await (
+          await S.call('openrouter', S.OR() + '/audio/transcriptions', {
+            purpose: 'listen',
+            method: 'POST',
+            body: form,
+          })
+        ).json();
+        return { cost: j.usage?.cost ?? null, value: j };
+      },
+    );
+    if (r.text?.trim()) text += (text ? ' ' : '') + r.text.trim();
+    lang ||= r.language || '';
+    return r;
+  };
+  let a = 0;
+  while ((exact || loose) && a < x.length - R * 0.2) {
     let b = Math.min(x.length, a + 50 * R);
     if (b < x.length) {
       let best = b,
@@ -194,36 +293,21 @@ async function online(n, f, duration, say, loose = false) {
       b = best;
     }
     const part = x.slice(a, b),
-      form = new FormData();
-    form.set('file', new Blob([L.writeWav(part)], { type: 'audio/wav' }), 'sound.wav');
-    form.set('model', model0);
-    form.set('response_format', 'verbose_json');
-    form.append('timestamp_granularities[]', 'word');
-    if (want !== 'auto') form.set('language', want === 'kz' ? 'kk' : want);
-    const at = a / R,
-      sec = part.length / R,
-      r = await paid(
-        {
-          project: n,
-          what: `Speech recognition, ${Math.round(sec)} s`,
-          estimate: await S.price('listen', model0, sec),
-          key: ['openrouter', 'listen'],
-        },
-        async () => {
-          const j = await (
-            await S.call('openrouter', S.OR() + '/audio/transcriptions', {
-              purpose: 'listen',
-              method: 'POST',
-              body: form,
-            })
-          ).json();
-          return { cost: j.usage?.cost ?? null, value: j };
-        },
-      );
-    if (r.text?.trim()) text += (text ? ' ' : '') + r.text.trim();
-    if (!loose && !Array.isArray(r.words) && r.text?.trim())
-      throw Error('This model did not return the time of each word. Choose another one in Settings.');
-    lang ||= r.language || '';
+      at = a / R;
+    let r;
+    try {
+      r = await ask(part, exact);
+    } catch (e) {
+      if (known || loose || ![400, 404, 415, 422].includes(e.status)) throw e;
+      exact = false;
+      break;
+    }
+    if (!loose && !Array.isArray(r.words) && r.text?.trim()) {
+      // It does not say when the words were spoken: from here on in short parts
+      words.push(...spread(r.text, part, at));
+      guessed = true;
+      exact = false;
+    }
     for (const w of r.words || [])
       words.push({
         word: w.word.trim(),
@@ -233,7 +317,17 @@ async function online(n, f, duration, say, loose = false) {
     a = b;
     say(a / x.length);
   }
-  return { language: lang, words, ...(loose ? { text } : {}) };
+  if (!exact && !loose && a < x.length) {
+    const rest = x.subarray(a);
+    for (const [p, q] of spoken(rest)) {
+      const part = rest.slice(p, q),
+        r = await ask(part, false);
+      words.push(...spread(r.text || '', part, (a + p) / R));
+      guessed = true;
+      say((a + q) / x.length);
+    }
+  }
+  return { language: lang, words, ...(guessed ? { guessed: true } : {}), ...(loose ? { text } : {}) };
 }
 // Correct the text by hand: the same number of words keeps every time; otherwise the changed part shares its time evenly.
 export function correct(n, id, text) {

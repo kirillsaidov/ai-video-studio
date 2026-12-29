@@ -624,6 +624,7 @@ export function mediaPage(A) {
     if (!panel.isConnected || my !== turn) return;
     const ms = el('select');
     ms.id = 'gmodelpick';
+    ms.dataset.free = '1';
     ms.append(
       new Option(set ? `As in Settings: ${M.find(m => m.id === set)?.name || set}` : 'Let the AI decide', ''),
       ...M.map(
@@ -634,6 +635,7 @@ export function mediaPage(A) {
           ),
       ),
     );
+    if (want.model && !M.some(m => m.id === want.model)) ms.append(new Option(want.model, want.model));
     ms.value = want.model || '';
     ms.onchange = () => {
       want.model = ms.value;

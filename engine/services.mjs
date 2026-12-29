@@ -99,6 +99,21 @@ const byName = (a, b) => a.name.localeCompare(b.name),
   num = x => (x === undefined || x === null ? null : +x);
 const priced = async kind =>
   new Map((await open('/models?output_modalities=' + kind).catch(() => [])).map(m => [m.id, m.pricing || {}]));
+// A model by its name, also one that is in none of the lists: what OpenRouter says about it, null if it does not know it
+export async function lookup(id) {
+  if (!/^[\w.~-]+\/[\w.:~-]+$/.test(id)) return null;
+  const u = `${OR()}/models/${id}/endpoints`,
+    h = cache.get(u);
+  if (h && Date.now() - h.at < 6e5) return h.x;
+  const r = await fetch(u, { signal: AbortSignal.timeout(15000) }).catch(() => null);
+  if (!r || (!r.ok && r.status !== 404))
+    throw Error('OpenRouter could not be asked about this model. Try again later.');
+  const d = r.ok ? (await r.json()).data : null,
+    p = d?.endpoints?.map(e => e.pricing).filter(Boolean) || [],
+    x = d && { id, name: d.name || id, price: p.sort((a, b) => +b.prompt - +a.prompt)[0] || null };
+  cache.set(u, { at: Date.now(), x });
+  return x;
+}
 // Lists for the menus in Settings: [{id,name,note,...}]
 export async function models(kind) {
   if (kind === 'chat')
@@ -130,15 +145,18 @@ export async function models(kind) {
   if (kind === 'listen') {
     const p = await priced('transcription');
     return (await open('/audio/transcriptions/models'))
-      .filter(m =>
-        params(m, 'transcription').some(
+      .map(m => ({
+        id: m.id,
+        name: m.name || m.id,
+        price: p.get(m.id) || null,
+        // Whether it says when each word was spoken, which cutting by words needs
+        words: params(m, 'transcription').some(
           q =>
             q.response_format?.values?.includes('verbose_json') &&
             (q.timestamp_granularities?.items?.values || q.timestamp_granularities?.values || []).includes('word'),
         ),
-      )
-      .map(m => ({ id: m.id, name: m.name || m.id, price: p.get(m.id) || null }))
-      .sort(byName);
+      }))
+      .sort((a, b) => +b.words - +a.words || byName(a, b));
   }
   if (kind === 'images') {
     const p = await priced('image');
@@ -203,6 +221,7 @@ export async function price(kind, model, amount, opt = {}) {
   } catch {
     return null;
   }
+  if (!m && kind === 'listen') m = await lookup(model).catch(() => null);
   if (!m) return null;
   if (kind === 'voice') {
     const p = m.price;
@@ -211,6 +230,7 @@ export async function price(kind, model, amount, opt = {}) {
       b = num(p.completion) || 0;
     return a || b ? (b ? (a * amount) / 3 + ((b * amount) / 12) * 35 : a * amount) : null;
   } // by character, or by text and sound tokens
+  if (kind === 'listen' && !m.price) return null;
   if (kind === 'listen') return Math.max((num(m.price?.prompt) || 0) * amount, amount * 0.0001);
   if (kind === 'images') {
     const p = m.price;
@@ -268,6 +288,15 @@ export async function withPrices(kind) {
     })),
   );
   return l.sort((a, b) => (a.usd ?? 1e9) - (b.usd ?? 1e9));
+}
+// The list, or only one model of it, or one that is not in it (`other`)
+export async function named(kind, id) {
+  const l = await withPrices(kind);
+  if (!id) return l;
+  const m = l.find(m => m.id === id);
+  if (m) return [m];
+  const o = await lookup(id);
+  return o ? [{ id, name: o.name, other: true }] : [];
 }
 export async function costOf(id, purpose) {
   if (!id) return null;

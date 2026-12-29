@@ -1253,9 +1253,12 @@ export const ACTIONS = {
     about:
       'Models at OpenRouter with prices and what they can do. For pictures and clips choose the cheapest that fits, and stay with one for a whole video.',
     read: true,
-    in: { kind: 'chat|voice|listen|images|video*' },
+    in: {
+      kind: 'chat|voice|listen|images|video*',
+      id: 'text Look up only this one, also a model that is not in the list. Its full name, such as qwen/qwen3-asr-0.6b. Any model that OpenRouter knows can be set.',
+    },
     run: async x => ({
-      models: (await S.withPrices(x.kind)).map(({ price, parameters, endpoints, voices, formats, ...m }) => ({
+      models: (await S.named(x.kind, x.id)).map(({ price, parameters, endpoints, voices, formats, ...m }) => ({
         ...m,
         ...(parameters
           ? {

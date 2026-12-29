@@ -170,7 +170,7 @@ export const SETTINGS = [
     auto: 'Let the studio choose the cheapest',
     when: { 'listen.provider': 'openrouter' },
     label: 'Model',
-    help: 'Only models that return the time of every word are listed, because cutting needs it.',
+    help: 'Models with word times are best for cutting footage by words. With the others, which return only text, the times are estimated from the pauses. In the chat all work alike.',
   },
   {
     name: 'images.model',

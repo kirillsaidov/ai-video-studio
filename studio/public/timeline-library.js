@@ -278,7 +278,15 @@ export function mediaList(tl) {
         box.replaceChildren(a, s);
       }),
     );
-    box.replaceChildren(el('p', 'dim', `${c.src}. Select words to cut them from the video.`), r, d);
+    box.replaceChildren(
+      el(
+        'p',
+        'dim',
+        `${c.src}. Select words to cut them from the video.${T.guessed ? ' Word times are estimated, so listen to a cut afterwards.' : ''}`,
+      ),
+      r,
+      d,
+    );
     spoken();
   }
   function spoken() {

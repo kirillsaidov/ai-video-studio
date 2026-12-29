@@ -54,12 +54,30 @@ export function settingsPage({ $, api, post, act: run }) {
       const x = (lists[s.pick] ??= (await api('settings/models/' + s.pick)).models);
       sel.replaceChildren(
         new Option(none, ''),
-        ...x.map(m => new Option(m.name + (m.sees === false ? ', cannot see images' : ''), m.id)),
+        ...x.map(
+          m =>
+            new Option(
+              m.name + (m.sees === false ? ', cannot see images' : m.words === false ? ', text only' : ''),
+              m.id,
+            ),
+        ),
       );
       if (cur && !x.some(m => m.id === cur)) sel.append(new Option(cur, cur));
       sel.value = cur;
+      if (cur && !x.some(m => m.id === cur)) {
+        const [o] = (await api(`settings/models/${s.pick}?id=${encodeURIComponent(cur)}`)).models;
+        if (sel.isConnected && sel.value === cur)
+          note(
+            n,
+            o
+              ? 'This model is not in the list for this. The studio will try it.'
+              : 'OpenRouter does not know this model. Check its name.',
+            !o,
+          );
+      }
       const m = x.find(m => m.id === cur);
       if (m?.note) note(n, m.note, m.sees === false);
+      if (m?.words === false) note(n, 'This model gives no word times. In footage they are estimated from the pauses.');
     } catch (e) {
       note(n, e.message);
     }
@@ -88,6 +106,7 @@ export function settingsPage({ $, api, post, act: run }) {
       if (s.empty) i.placeholder = 'empty';
     } else {
       i = el('select');
+      i.dataset.free = '1';
       fill(s, i, n);
     }
     i.id = 'set-' + s.name;

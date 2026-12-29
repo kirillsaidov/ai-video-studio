@@ -50,7 +50,7 @@ test('settings are checked, and work without a restart', async () => {
 test('only speech models with word times are offered', async () => {
   assert.deepEqual(
     (await s.api('settings/models/listen')).models.map(m => m.id),
-    ['acme/hear'],
+    ['acme/hear', 'acme/textonly'],
   );
 });
 test('a new video can be tied to a repository by command', async () => {

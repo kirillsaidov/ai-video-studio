@@ -316,7 +316,10 @@ export function panels(A) {
       if ($('gprov').value !== p) return;
       opt = o;
       $('gmodel').replaceChildren(...o.models.map(m => new Option(m.name, m.id)));
-      if (o.models.some(m => m.id === A.P.voice?.model)) $('gmodel').value = A.P.voice.model;
+      const mine = A.P.voice?.provider === p && A.P.voice.model;
+      $('gmodel').dataset.free = '1';
+      if (mine && !o.models.some(m => m.id === mine)) $('gmodel').append(new Option(mine, mine));
+      if (mine) $('gmodel').value = mine;
       voices();
       cost();
       $('ggo').disabled = false;

@@ -241,6 +241,20 @@ export async function services() {
       });
       if (p === '/or/audio/transcriptions/models')
         return j(200, { data: [stt('acme/hear', ['word', 'segment']), stt('acme/textonly', null)] });
+      if (/^\/or\/models\/.+\/endpoints$/.test(p))
+        return /^\/or\/models\/acme\/(quiet|hidden)\//.test(p)
+          ? j(200, {
+              data: { id: p.slice(11, -10), name: 'Acme, not listed', endpoints: [{ pricing: { prompt: '0.0002' } }] },
+            })
+          : j(404, { error: { message: 'Not Found', code: 404 } });
+      if (
+        p === '/or/audio/transcriptions' &&
+        /acme\/quiet/.test(raw.toString('latin1')) &&
+        /verbose_json/.test(raw.toString('latin1'))
+      )
+        return j(400, { error: { message: 'response_format is not supported' } });
+      if (p === '/or/audio/transcriptions' && !/verbose_json/.test(raw.toString('latin1')))
+        return j(200, { text: 'hello there friends', usage: { seconds: 3, cost: 0.001 } });
       if (p === '/or/audio/transcriptions')
         return j(200, {
           text: 'hello there friends',
