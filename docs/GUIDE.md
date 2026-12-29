@@ -29,9 +29,17 @@ A path in the page opens in your file manager. In Docker that is impossible, so 
 4. **Listen** with `Space`. Arrow keys move between sentences.
 5. **Make video** when every sentence has a voice, then **Publish**.
 
-Change **Pace** before recording if reading feels too fast or slow. Editing a sentence in the script means recording that sentence again; the others are kept.
+Change **Pace** before recording if reading feels too fast or slow.
 
-For a selected sentence: **Edit** cuts, keeps a part, changes volume or adds a pause. **Upload** takes a recording of the sentence, the scene
+**Changing the wording**: double-click a sentence, press `Enter` on it, or use its pencil. `Enter` or a click elsewhere saves, `Esc` cancels. The menu
+beside it adds a sentence, joins it with the next one, or deletes it; two sentences in the field become two. The length of the video follows at once.
+A changed sentence has to be recorded again, unless only capitals, commas, quotes, dashes or full stops changed; the others keep their recordings.
+**Undo** in the message, or in the menu, takes changes back. Whole scenes are added or taken out by the AI, or in `SCRIPT.md` itself.
+
+After a change, a line above the chat offers **Let the AI check**; with the panel closed, **AI** has a dot. One press gives the AI all changes together. It decides
+itself whether the pictures have to follow, often changes nothing, and never touches your wording. Nothing starts by itself.
+
+For a selected sentence: **Edit recording** cuts, keeps a part, changes volume or adds a pause. **Upload** takes a recording of the sentence, the scene
 or the whole video and divides it at your pauses. **Generate voice** sends the text to the service you chose. **Undo** takes back the last change.
 None of this uses speech recognition.
 

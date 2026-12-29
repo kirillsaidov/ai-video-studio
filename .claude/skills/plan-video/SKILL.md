@@ -22,3 +22,6 @@ description: Plan a narrated video and write its script (PLAN.md and SCRIPT.md).
 ## Format
 - One `## ` heading per scene (it becomes the YouTube chapter), a blank line between paragraphs, one or more sentences in each.
 - The user records sentence by sentence. Changing a sentence discards its recording, so after recording starts, edit only what was asked.
+  Changing only capitals, commas, quotes, dashes or full stops keeps it.
+- One sentence: `node video.mjs do script.edit '{"project":"...","op":"change","scene":2,"sentence":3,"text":"..."}'` (or `add`, `join`, `remove`) leaves the rest as it is.
+  The user changes sentences too: `do script.changes` shows what is not yet checked against the pictures.

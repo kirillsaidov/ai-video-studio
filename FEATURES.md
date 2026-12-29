@@ -16,6 +16,7 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 |---|---|
 | Script videos | Script in Markdown, scenes drawn by code and tied to spoken phrases, live preview |
 | Footage videos | Cuts, titles, voice-over, stabilizing, crossfades, wide and vertical versions |
+| Editing the script | Sentences changed in place, with undo; recordings of the others stay; the AI checks the pictures when you ask |
 | Recording | Sentence by sentence with highlighted words; every take is kept on disk while you speak |
 | Voice | Record, upload, or generate with ElevenLabs or OpenRouter |
 | Speech recognition | Optional, for footage: Vosk on your computer or OpenRouter; cut by selecting words |
