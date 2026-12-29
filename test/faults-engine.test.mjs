@@ -193,7 +193,7 @@ test('a video with a muted voice, and no renaming while it is made', async () =>
   for (let i = 0; i < 60 && !r; i++) {
     await new Promise(r => setTimeout(r, 100));
     if (fs.existsSync(V('mu') + '/build') && fs.readdirSync(V('mu') + '/build').some(f => /^working-/.test(f)))
-      r = await cli('do', 'projects.rename', '{"project":"mu","name":"mu2"}');
+      r = await cli('do', 'projects.trash', '{"project":"mu"}', '--yes');
   }
   const f = await p;
   assert.equal(f.code, 0, f.err);

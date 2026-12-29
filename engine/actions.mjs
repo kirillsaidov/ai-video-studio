@@ -35,12 +35,20 @@ import * as Work from './work.mjs';
 import * as Script from './script.mjs';
 import * as Bundle from './bundle.mjs';
 import { layout } from './layout.mjs';
-const P = "text* The project's name",
+const P = "text* The project's id or name",
   exists = n => {
-    if (!L.exists(n)) throw Error(`There is no project called "${n}". Projects: ${L.list().join(', ') || 'none yet'}.`);
+    if (!L.exists(n))
+      throw Error(
+        `There is no project called "${n}". Projects: ${
+          L.list()
+            .map(n => (L.title(n) === n ? n : `${n} ("${L.title(n)}")`))
+            .join(', ') || 'none yet'
+        }.`,
+      );
     return n;
   },
-  film = n => L.kind(exists(n)) === 'footage';
+  film = n => L.kind(exists(n)) === 'footage',
+  named = n => ({ project: n, title: L.title(n) });
 const scene = (n, s) => {
     const x = L.timings(n)[+s - 1];
     if (film(n) || !x) throw Error('There is no such scene.');
@@ -88,6 +96,7 @@ export function overview(n) {
     unfinished = spot(r => r?.part);
   return {
     name: n,
+    title: L.title(n),
     kind: f ? 'footage' : 'script',
     path: D,
     folder: lib?.folder || '',
@@ -183,7 +192,8 @@ export function hostPath(p) {
 }
 export const ACTIONS = {
   'projects.list': {
-    about: 'List projects. Search looks at names, titles and scripts.',
+    about:
+      'List projects. `title` is the name the user gave, `name` the id made from it, `youtube` the title for YouTube. Search looks at names, titles and scripts.',
     read: true,
     in: {
       search: 'text Words to look for',
@@ -198,16 +208,20 @@ export const ACTIONS = {
   'projects.create': {
     about: 'Create a project. Everything that describes the video goes into options; see options.list.',
     in: {
-      name: 'text* Lowercase letters, digits, dashes',
+      name: 'text* Any name of up to 100 characters, in any language. The answer has the id made from it as `name`',
       kind: 'script|footage A script with drawn scenes, or footage',
       folder: 'text Put it into this folder; a new one is made if needed',
       options: 'object For example {"style":"stickman","size":1080,"fps":30}',
     },
     async run(x) {
       const o = x.options || {};
-      L.create(x.name, o.repo || undefined, { footage: x.kind === 'footage', format: o.format || 'wide', options: o });
-      if (x.folder) await Lib.move(x.name, x.folder);
-      return overview(x.name);
+      const n = L.create(x.name, o.repo || undefined, {
+        footage: x.kind === 'footage',
+        format: o.format || 'wide',
+        options: o,
+      });
+      if (x.folder) await Lib.move(n, x.folder);
+      return overview(n);
     },
   },
   'projects.get': {
@@ -229,17 +243,14 @@ export const ACTIONS = {
     run: x => O.set(exists(x.project), x.options),
   },
   'projects.rename': {
-    about: 'Rename a project.',
-    in: { project: P, name: 'text* The new name' },
-    run: async (x, c) => {
-      c.free?.(x.project);
-      return { project: await Lib.rename(exists(x.project), x.name) };
-    },
+    about: 'Give a project another name. Its id and its folder stay as they are.',
+    in: { project: P, name: 'text* The new name, of up to 100 characters' },
+    run: x => ({ project: x.project, title: Lib.rename(exists(x.project), x.name) }),
   },
   'projects.duplicate': {
     about: 'Copy a project, without its finished videos.',
     in: { project: P, name: 'text Name of the copy' },
-    run: async x => ({ project: await Lib.duplicate(exists(x.project), x.name) }),
+    run: async x => named(await Lib.duplicate(exists(x.project), x.name)),
   },
   'projects.move': {
     about: 'Put a project into a folder. A new folder is made if needed; empty takes it out.',
@@ -296,7 +307,7 @@ export const ACTIONS = {
       }
       if (!c.url) {
         const d = C.home() + '/exports',
-          f = `${d}/${what === 'project' ? x.project + '.zip' : Bundle.name(x.project, what)}`;
+          f = `${d}/${what === 'project' ? L.fileName(x.project) + '.zip' : Bundle.name(x.project, what)}`;
         fs.mkdirSync(d, { recursive: true });
         const o = fs.createWriteStream(f),
           end = /** @type {Promise<void>} */ (new Promise((ok, no) => o.on('close', () => ok()).on('error', no)));
@@ -356,7 +367,7 @@ export const ACTIONS = {
   'trash.restore': {
     about: 'Bring a project back from the trash.',
     in: { id: 'text* The id from trash.list' },
-    run: async x => ({ project: await Lib.restore(x.id) }),
+    run: async x => named(await Lib.restore(x.id)),
   },
   'trash.delete': {
     about: 'Delete one project from the trash for good.',
@@ -1024,6 +1035,7 @@ export const ACTIONS = {
         pid: undefined,
         born: undefined,
         log: x.log === 0 ? [] : r.log.slice(-Math.min(300, x.log || 5)),
+        ...(r.project && L.exists(r.project) ? { name: L.title(r.project) } : {}),
         stages: R.stagesOf(r.kind),
         spent: r.project ? Spend.spentOn(r.project) : 0,
       })),
@@ -1411,6 +1423,9 @@ function check(name, a, x) {
   }
   return o;
 }
+// A video may be called by its name; from here on it is the id
+export const byName = (a, x) =>
+  a?.in.project && typeof x?.project === 'string' ? { ...x, project: L.find(x.project) ?? x.project } : x;
 // ctx: {job(project,command,args) starts long work; what else the server offers; via:'mcp'|'page'|'command'}
 export async function run(name, input = {}, ctx = {}) {
   const a = Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : null;
@@ -1419,7 +1434,7 @@ export async function run(name, input = {}, ctx = {}) {
   if (a.right) U.need(a.right);
   if (a.server && !ctx.jobs) throw Error('This works only while the studio is running, from its page or over MCP.');
   if (a.person && ctx.via !== 'page') throw Error('A person has to do this in the studio, under Settings.');
-  const x = check(name, a, input);
+  const x = check(name, a, byName(a, input));
   if (a.danger) {
     const lost = await a.danger(x);
     if (!x.confirm) return { confirm: true, danger: lost };

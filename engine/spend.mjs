@@ -171,7 +171,3 @@ export async function paid({ project, what, estimate, key = ['openrouter'] }, ru
   await settle(id, r.cost);
   return r.value;
 }
-export const rename = (from, to) =>
-  locked(() => {
-    for (const e of entries()) if (e.project === from && (e.user || '') === C.user()) write({ id: e.id, project: to });
-  });

@@ -114,7 +114,7 @@ export function making(app) {
       const li = el('li'),
         a = el('a', '', 'Download');
       a.href = `/videos/${app.P.name}/output/${x}`;
-      a.download = x === 'final.mp4' ? app.P.name + '.mp4' : x.startsWith('final') ? app.P.name + x.slice(5) : x;
+      a.download = x === 'final.mp4' ? app.P.file + '.mp4' : x.startsWith('final') ? app.P.file + x.slice(5) : x;
       li.append(el('span', 'grow', x));
       if (films.length > 1 && films.includes(x)) {
         const b = el('button', 'path', 'Play');

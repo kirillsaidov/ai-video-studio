@@ -4379,3 +4379,28 @@ dialog.versions {
 #film .block.held {
   outline: 3px solid var(--accent);
 }
+/* ---- names can be long: two lines, and the whole name when pointing at it */
+#cards li[data-name] b,
+#worklist b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* On a phone the button on top has only the ring and the number */
+@media (max-width: 600px) {
+  #towork span {
+    display: none;
+  }
+  #towork {
+    padding: 2px 7px;
+  }
+  #top {
+    gap: 5px;
+    padding: 8px;
+  }
+  #top h1 {
+    flex: 1 1 0;
+  }
+}

@@ -16,11 +16,16 @@ import * as Styles from './engine/styles.mjs';
 const { ROOT, COUNT, RATE, pad, mmss } = L,
   ARGS = process.argv.slice(2),
   YES = ARGS.includes('--yes'),
-  [cmd, name, ...rest] = ARGS.filter(a => a !== '--yes');
+  [cmd, given, ...rest] = ARGS.filter(a => a !== '--yes');
 C.enter(process.env.STUDIO_USER || '');
 L.upgrade();
-const HELP = `node video.mjs list                       list the videos
-node video.mjs new    <video> [--footage wide|tall|both] [--repo <folder in REPOS_DIR>] [--style ..] [--size 1080] [--fps 30] [--quality ..] [--voice own]   start a video with a script, or one made from footage
+// A video is called by its id or its name
+const name =
+  !given || ['list', 'new', 'do', 'settings', 'components', 'schedule', 'work', 'ask'].includes(cmd)
+    ? given
+    : (L.find(given) ?? given);
+const HELP = `node video.mjs list                       list the videos: id, and name where it is another one. Commands take both
+node video.mjs new    "<name>" [--footage wide|tall|both] [--repo <folder in REPOS_DIR>] [--style ..] [--size 1080] [--fps 30] [--quality ..] [--voice own]   start a video with a script, or one made from footage
 node video.mjs project <video> [name=value ...]    what describes this video: style, size, fps, quality, voice, pace ...
 node video.mjs times  <video>             scene lengths and start times
 node video.mjs stills <video> [1:5,2:10]  review images (scene:second), plus one contact sheet per scene
@@ -144,6 +149,7 @@ if (cmd === 'do')
       } catch (e) {
         die('Give the values as JSON, for example \'{"project":"my-video"}\'. ' + e.message);
       }
+    x = X.byName(a, x);
     if (Spend.unattended() && a && !X.alone(name, x, P))
       die('This is not possible while a scheduled video is being made.');
     const r = await X.run(
@@ -320,7 +326,11 @@ if (cmd === 'components')
     die(e);
   }
 if (cmd === 'list') {
-  console.log(L.list().join('\n'));
+  console.log(
+    L.list()
+      .map(n => (L.title(n) === n ? n : `${n}  ${L.title(n)}`))
+      .join('\n'),
+  );
   process.exit();
 }
 if (!cmd || /^(-h|--help|help)$/.test(cmd)) show(HELP);
@@ -340,11 +350,11 @@ if (cmd === 'new')
   try {
     const { footage, ...o } = flags(rest),
       film = footage !== undefined;
-    L.create(name, o.repo, { footage: film, format: footage || 'wide', options: o });
+    const n = L.create(name, o.repo, { footage: film, format: footage || 'wide', options: o });
     console.log(
       film
-        ? `Created ${L.dir(name)}. Add footage with: node video.mjs media ${name} add <file or folder>`
-        : `Created ${L.dir(name)}. Start with SCRIPT.md, then scenes.js.`,
+        ? `Created ${L.dir(n)}. Add footage with: node video.mjs media ${n} add <file or folder>`
+        : `Created ${L.dir(n)}. Start with SCRIPT.md, then scenes.js.`,
     );
     process.exit();
   } catch (e) {

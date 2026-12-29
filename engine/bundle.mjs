@@ -34,7 +34,7 @@ export const chapters = (T, fps = 30) => {
     return l;
   }).join('\n');
 };
-export const name = (n, what) => n + (what === 'project' ? '-project' : '') + '.zip';
+export const name = (n, what) => L.fileName(n) + (what === 'project' ? '-project' : '') + '.zip';
 export function files(n, what, footage = true) {
   const D = L.dir(n);
   if (what === 'project') return Lib.pack(n, { footage });
@@ -46,7 +46,7 @@ export function files(n, what, footage = true) {
     ...outputs(n)
       .filter(f => !Out.FILE.test(f) || /^final(-tall)?\.mp4$/.test(f))
       .map(f => ({
-        name: f === 'final.mp4' ? n + '.mp4' : f === 'final-tall.mp4' ? n + '-vertical.mp4' : f,
+        name: f === 'final.mp4' ? L.fileName(n) + '.mp4' : f === 'final-tall.mp4' ? L.fileName(n) + '-vertical.mp4' : f,
         file: `${D}/output/${f}`,
       })),
     { name: 'youtube.txt', data: Buffer.from(text) },

@@ -170,7 +170,7 @@ test('a failed change is not forgotten because a later one worked', async () => 
   const { p, errors } = await open('#/aa');
   await ready(p);
   await p.click('[data-view=project]');
-  await p.waitForSelector('#project .path');
+  await p.waitForSelector('#project h2');
   // As the page does it: two changes of different things, the first one meets a studio that is gone
   let gone = true;
   await p.route('**/api/do/project.set', r => (gone ? r.abort() : r.continue()));

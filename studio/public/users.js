@@ -315,7 +315,7 @@ export function usersPage({ $, act }) {
     for (const j of live) {
       const r = el('div', 'row');
       r.append(
-        el('span', '', `${j.who || ''} ${j.project || 'Studio'}: ${j.text || j.cmd}`),
+        el('span', '', `${j.who || ''} ${j.name || 'Studio'}: ${j.text || j.cmd}`),
         el('span', 'dim', j.state === 'waiting' ? 'Waiting' : Math.round((j.p || 0) * 100) + '%'),
       );
       all.append(r);

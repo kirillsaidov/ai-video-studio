@@ -732,7 +732,10 @@ export function choose(text, { title, answers }) {
     m.lastChild.focus();
   });
 }
-export function ask(text, { title, yes = 'Continue', no = 'Cancel', danger, input, value = '', more, note } = {}) {
+export function ask(
+  text,
+  { title, yes = 'Continue', no = 'Cancel', danger, input, value = '', most, more, note } = {},
+) {
   return new Promise(ok => {
     const d = el('dialog', 'question'),
       f = el('form');
@@ -742,7 +745,7 @@ export function ask(text, { title, yes = 'Continue', no = 'Cancel', danger, inpu
     if (text) f.append(el('p', '', text));
     if (input !== undefined) {
       const l = el('label', 'field', input);
-      i = make('input', '', { value, required: true, autocomplete: 'off' });
+      i = make('input', '', { value, required: true, autocomplete: 'off', ...(most ? { maxLength: most } : {}) });
       l.append(i);
       f.append(l);
     }

@@ -72,6 +72,12 @@ const bare = (f, t) => {
       const { version, ...x } = JSON.parse(t);
       return JSON.stringify(x);
     } catch {}
+  // The name of the video belongs to the video, not to a version
+  if (f === 'project.json')
+    try {
+      const { title, ...x } = JSON.parse(t);
+      if (title !== undefined) return JSON.stringify(x, null, 1) + '\n';
+    } catch {}
   if (/lines\.json$/.test(f))
     try {
       return JSON.stringify(JSON.parse(t).lines);
@@ -189,6 +195,12 @@ export const restore = (n, id) =>
       if (!fs.realpathSync(path.dirname(p)).startsWith(real))
         throw Error('A folder of this project leads outside of it.');
       let s = t;
+      // The name is not a part of a version
+      if (f === 'project.json') {
+        const { title: _, ...was } = JSON.parse(t),
+          { title } = C.readJson(p, {});
+        s = JSON.stringify({ ...was, ...(title ? { title } : {}) }, null, 1) + '\n';
+      }
       if (bump[f])
         s =
           JSON.stringify({ ...JSON.parse(t), version: Math.max(bump[f], JSON.parse(t).version || 1) }, null, 1) + '\n';

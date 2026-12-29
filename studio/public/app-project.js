@@ -118,14 +118,16 @@ export function projectPage(app) {
           }
         },
       });
-    const d = lib.project({ name: n, kind: app.P.kind, folder: app.P.folder, archived: app.P.archived }, to => {
-        if (to === null) location.hash = '#/';
-        else if (to && to !== n) location.hash = '#/' + to;
-        else
-          reloadP().then(() => {
-            if (app.P?.name === n && !$('project').hidden) about2();
-          });
-      }),
+    const d = lib.project(
+        { name: n, title: app.P.title, kind: app.P.kind, folder: app.P.folder, archived: app.P.archived },
+        to => {
+          if (to === null) location.hash = '#/';
+          else
+            reloadP().then(() => {
+              if (app.P?.name === n && !$('project').hidden) about2();
+            });
+        },
+      ),
       row = el('div', 'row'),
       b = (t, x, c) => {
         const e = el('button', c, t);
@@ -138,8 +140,14 @@ export function projectPage(app) {
     b(app.P.archived ? 'Take out of the archive' : 'Archive', d.archive);
     b('Export project', d.download);
     b('Delete', d.trash, 'danger');
-    const p = el('p', '', 'Files: ');
-    p.append(lib.pathLink(app.P.host, app.P.path));
+    // Where no file browser can be opened, the path is the only way to the files
+    const p = el('p');
+    if (app.opens()) {
+      const f = el('button', '', 'Show files');
+      f.title = 'Open the folder of this video in the file browser';
+      f.onclick = () => app.openPath(app.P.path);
+      p.append(f);
+    } else p.append('Files: ', lib.pathLink(app.P.host, app.P.path));
     const w = el('div');
     w.style.maxWidth = '900px';
     w.append(

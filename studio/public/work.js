@@ -58,7 +58,12 @@ export function workPage({ $, act, get, chat, shows, unread }) {
       c = el('span', 'cover blank');
       c.append(icon(x.kind === 'script' || !x.project ? 'text' : 'video'));
     }
-    a.append(c, el('b', '', x.name), el('span', 'about'), el('span', 'dim len', x.unread ? recent(x.at) : ''));
+    a.append(
+      c,
+      Object.assign(el('b', '', x.name), { title: x.name }),
+      el('span', 'about'),
+      el('span', 'dim len', x.unread ? recent(x.at) : ''),
+    );
     if (x.open) a.href = href(x);
     if (x.open === 'project') a.onclick = () => chat(x.project);
     li.append(a);
@@ -137,7 +142,7 @@ export function workPage({ $, act, get, chat, shows, unread }) {
     if (!was) return;
     for (const x of l) {
       if (was.has(key(x))) continue;
-      const name = x.project || x.title,
+      const name = x.name || x.title,
         plan = x.type === 'schedule' && (x.group === 'needs' || x.state === 'failed' || !x.project),
         text =
           x.group === 'needs'
@@ -177,7 +182,8 @@ export function workPage({ $, act, get, chat, shows, unread }) {
     at.hidden = !l.length;
     at.classList.toggle('new', !!fresh);
     at.classList.toggle('busy', !!going);
-    if (at.textContent !== before + l.length) at.textContent = before + l.length;
+    if (at.textContent !== before + l.length)
+      at.replaceChildren(...(before ? [el('span', '', before)] : []), String(l.length));
     at.title = text.join(', ') + where;
     at.setAttribute('aria-label', `${before}${text.join(', ')}${where}`);
   }

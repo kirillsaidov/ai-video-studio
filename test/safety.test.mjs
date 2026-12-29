@@ -362,9 +362,10 @@ test('the conversation goes with its project', async () => {
   await ok(admin, 'projects.create', { name: 'old' });
   assert.equal((await ok(admin, 'assistant.history', { project: 'old' })).messages.length, 0);
   await ok(admin, 'projects.rename', { project: 'old', name: 'other' });
+  // Its folder has been taken since then, so it gets another one, where the assistant cannot go on with its session
   const back = await ok(admin, 'trash.restore', { id });
-  assert.equal((await ok(admin, 'assistant.history', { project: 'old' })).messages.length, 2, JSON.stringify(back));
-  await ok(admin, 'projects.rename', { project: 'old', name: 'newer' });
+  assert.deepEqual([back.project, back.title], ['old-2', 'old']);
+  await ok(admin, 'projects.rename', { project: 'old-2', name: 'newer' });
   assert.equal((await ok(admin, 'assistant.history', { project: 'newer' })).messages[0].text, 'remember me');
-  assert.deepEqual(JSON.parse(fs.readFileSync(d + '/newer.json')).sessions, {});
+  assert.deepEqual(JSON.parse(fs.readFileSync(d + '/old-2.json')).sessions, {});
 });

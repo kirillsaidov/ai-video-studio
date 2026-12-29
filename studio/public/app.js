@@ -155,6 +155,8 @@ const openPath = async (p, f) => {
     toast(e.message, true);
   }
 };
+app.openPath = openPath;
+app.opens = () => !!me?.opens;
 const S = () => app.P?.scenes[app.scene],
   lineAt = t => {
     let k = 0;
@@ -321,7 +323,7 @@ async function route() {
     }
   $('home').hidden = !!name;
   $('work').hidden = !name;
-  document.title = name ? name + ' · Video studio' : 'Video studio';
+  document.title = name ? app.P.title + ' · Video studio' : 'Video studio';
   if (!name) return lib.open().catch(e => toast(e.message, true));
   sheets.tasks.look();
   app.unwritten = '';
@@ -333,7 +335,7 @@ async function route() {
   $('project').replaceChildren();
   view('record');
   if (isFilm()) {
-    $('title').textContent = app.P.name;
+    titled();
     aiTabs();
     toChat();
     if (!$('work').classList.contains('noside')) openTerm(app.kind);
@@ -347,7 +349,7 @@ async function route() {
   const at = app.P.scenes.findIndex(s => s.recorded.includes(null));
   app.scene = Math.max(0, at);
   app.line = Math.max(0, S()?.recorded.indexOf(null) ?? 0);
-  $('title').textContent = app.P.name;
+  titled();
   aiTabs();
   toChat();
   micList();
@@ -596,8 +598,14 @@ function filmButtons() {
   $('make').disabled = !!no || busyHere();
   $('make').title = no;
 }
+// The name can change at any time, also by the AI
+function titled(x = app.P) {
+  if ($('title').textContent !== x.title) $('title').textContent = $('title').title = x.title;
+  document.title = x.title + ' · Video studio';
+}
 function refresh(x, k) {
   if (!app.P || x.name !== app.P.name) return;
+  titled(x);
   if (x.kind === 'footage') {
     app.P = x;
     filmButtons();

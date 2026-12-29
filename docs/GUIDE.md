@@ -7,6 +7,7 @@ How to use the studio, page by page. What it is: [README.md](../README.md). How 
 ## Projects
 
 The first page searches names and scripts, as a grid or a list. **New folder** makes a folder; drag videos onto it, and onto **Videos** to take them out. Select several with their box or `Ctrl`+click to move, archive or delete them together.
+Give a video any name of up to 100 characters, in any language; two videos cannot have the same one. The studio makes a short id from it for the address and the folder, for example `izuchaem-d` from "Изучаем D", and a made-up one when the letters cannot be written in Latin. Renaming changes only the name, at any time.
 The menu of a project (**...** or right-click) renames, duplicates, archives, exports or deletes it.
 Deleted projects wait in the trash until you empty it. An exported project is one zip with everything in it; **More > Import a project** brings it back, here or on another computer. By command: `node video.mjs do projects.export` and `projects.import`.
 

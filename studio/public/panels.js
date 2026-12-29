@@ -829,7 +829,7 @@ export function panels(A) {
         ),
       );
     left.append(
-      field('title', 'Title', t, p.title, 100),
+      field('title', 'Title', Object.assign(t, { placeholder: A.P.title }), p.title, 100),
       field('description', 'Description, chapters are added below it', d, p.description, room),
       field('tags', 'Tags, separated by commas', g, p.tags.join(', '), 500),
     );

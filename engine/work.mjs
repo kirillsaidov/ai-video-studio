@@ -122,7 +122,7 @@ function cards(l) {
       return {
         id: x.project || x.id,
         project: x.project,
-        name: x.project || (x.type === 'job' ? 'Studio' : x.title),
+        name: (x.project && L.title(x.project)) || (x.type === 'job' ? 'Studio' : x.title),
         type: x.type,
         group: x.group,
         state: x.state,
@@ -228,7 +228,10 @@ export function list(/** @type {{brief?: boolean, jobs?: any[]}} */ { brief, job
   const l = gather({ brief, jobs }),
     m = marks(),
     by = (a, b) => b.ended - a.ended;
-  for (const x of l) x.unread = unread(x, m);
+  for (const x of l) {
+    x.unread = unread(x, m);
+    if (x.project) x.name = L.title(x.project);
+  }
   const live = l.filter(x => x.group !== 'ended').sort((a, b) => a.at - b.at),
     ended = l.filter(x => x.group === 'ended' && x.ended > Date.now() - DAYS).sort(by),
     show = cards([...live.filter(x => x.group !== 'needs' || x.unread), ...ended.filter(x => x.unread)]);

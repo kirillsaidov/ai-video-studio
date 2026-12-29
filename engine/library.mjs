@@ -7,7 +7,6 @@ import * as C from './config.mjs';
 import * as L from './lib.mjs';
 import * as O from './options.mjs';
 import * as Zip from './zip.mjs';
-import * as Spend from './spend.mjs';
 import * as M from './media.mjs';
 import * as Chat from './chat.mjs';
 import * as E from './edit.mjs';
@@ -51,6 +50,7 @@ function words(n) {
     };
   return [
     n,
+    L.title(n),
     C.readJson(D + '/publish.json', {}).title,
     t('SCRIPT.md'),
     L.kind(n) === 'footage' ? t('PLAN.md') + ' ' + t('edit.json') : '',
@@ -82,7 +82,8 @@ export function list({ search = '', folder, state = 'active', sort = 'changed', 
       k = L.kind(n);
     return {
       name: n,
-      title: String(C.readJson(L.dir(n) + '/publish.json', {}).title || ''),
+      title: L.title(n),
+      youtube: String(C.readJson(L.dir(n) + '/publish.json', {}).title || ''),
       kind: k,
       style: s.style || 'studio',
       repo: s.repo,
@@ -105,7 +106,7 @@ export function list({ search = '', folder, state = 'active', sort = 'changed', 
     )
     .sort((a, b) =>
       sort === 'name'
-        ? a.name.localeCompare(b.name)
+        ? a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' })
         : sort === 'created'
           ? b.created - a.created
           : b.changed - a.changed,
@@ -160,25 +161,6 @@ export const archive = (n, on = true) =>
     if (on) p.archived = true;
     else delete p.archived;
   });
-const fresh = n => {
-  if (!L.validName(n)) throw Error('Use lowercase letters, digits and dashes for the name.');
-  if (fs.existsSync(L.dir(n))) throw Error(`A project named "${n}" already exists.`);
-  return n;
-};
-export const free = base => {
-  base =
-    String(base)
-      .normalize('NFKD')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 50) || 'video';
-  let n = base,
-    k = 2;
-  while (fs.existsSync(L.dir(n))) n = `${base}-${k++}`;
-  return n;
-};
-const same = n => (L.validName(n) && !fs.existsSync(L.dir(n)) ? n : free(n));
 export const idle = n => {
   const f = fs.existsSync(C.home() + '/runs') ? fs.readdirSync(C.home() + '/runs') : [];
   if (
@@ -199,32 +181,7 @@ const chatOf = n => `${C.home()}/chats/${n}.json`,
     fs.renameSync(chatOf(a), chatOf(b));
     if (!resume) C.saveJson(chatOf(b), { ...C.readJson(chatOf(b), { messages: [] }), sessions: {} });
   };
-const runs = f => {
-  const d = C.home() + '/runs';
-  for (const x of fs.existsSync(d) ? fs.readdirSync(d) : [])
-    if (x.endsWith('.json')) {
-      const r = C.readJson(`${d}/${x}`, null);
-      if (r && f(r)) C.saveJson(`${d}/${x}`, r);
-    }
-};
-export async function rename(n, to) {
-  must(n);
-  if (n === to) return to;
-  fresh(to);
-  idle(n);
-  fs.renameSync(L.dir(n), L.dir(to));
-  moveChat(n, to);
-  await change(x => {
-    if (x.projects[n]) {
-      x.projects[to] = x.projects[n];
-      delete x.projects[n];
-    }
-  });
-  // Assistants keep a conversation by the folder it was in
-  runs(r => r.project === n && ((r.project = to), delete r.session, true));
-  await Spend.rename(n, to);
-  return to;
-}
+export const rename = (n, name) => L.rename(must(n), name);
 const SKIP =
   /^(build|output\/clean\.mp4|generating\.json|script-changes\.json)(\/|$)|(^|\/)(\.dub|node_modules|\.git|\.versions)(\/|$)/;
 export const filesOf = n => {
@@ -237,7 +194,7 @@ export const filesOf = n => {
 };
 export async function duplicate(n, to) {
   must(n);
-  to = to ? fresh(to) : free(n + '-copy');
+  const name = to || `${[...L.title(n)].slice(0, 90).join('')} (copy)`;
   const tmp = `${L.videos()}/.copy-${crypto.randomUUID()}`;
   try {
     for (const f of filesOf(n)) {
@@ -246,7 +203,7 @@ export async function duplicate(n, to) {
       fs.copyFileSync(`${L.dir(n)}/${f}`, `${tmp}/${f}`);
     }
     fs.mkdirSync(tmp + '/output', { recursive: true });
-    fs.renameSync(tmp, L.dir(to));
+    to = L.place(name, id => fs.renameSync(tmp, L.dir(id)), { other: !to });
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -289,16 +246,25 @@ const sizeOf = d => {
   return s;
 };
 export const size = n => sizeOf(L.dir(must(n)));
+// The name in the folder of a project that is not in its place
+const titleIn = (d, or) => titled(C.readJson(d + '/project.json', {})?.title, or);
 export const trashed = () =>
   (fs.existsSync(TRASH()) ? fs.readdirSync(TRASH()) : [])
     .filter(d => /~/.test(d))
-    .map(id => ({ id, name: id.split('~')[0], at: parseInt(id.split('~')[1], 36), bytes: sizeOf(`${TRASH()}/${id}`) }))
+    .map(id => ({
+      id,
+      name: id.split('~')[0],
+      title: titleIn(`${TRASH()}/${id}`, id.split('~')[0]),
+      at: parseInt(id.split('~')[1], 36),
+      bytes: sizeOf(`${TRASH()}/${id}`),
+    }))
     .sort((a, b) => b.at - a.at);
 export async function restore(id) {
   inTrash(id);
-  const n = same(id.split('~')[0]);
-  fs.renameSync(`${TRASH()}/${id}`, L.dir(n));
-  moveChat(id, n, n === id.split('~')[0]);
+  const was = id.split('~')[0],
+    from = `${TRASH()}/${id}`,
+    n = L.place(titleIn(from, was), n => fs.renameSync(from, L.dir(n)), { other: true, id: was });
+  moveChat(id, n, n === was);
   await change(x => {
     if (x.trashed?.[id]) {
       x.projects[n] = x.trashed[id];
@@ -352,7 +318,9 @@ export function pack(n, { footage = true } = {}) {
   for (const f of list)
     if (f === 'media.json' && edited) put(f, { data: Buffer.from(JSON.stringify(edited, null, 1)) });
     else put(f, { file: `${D}/${f}` });
-  put('studio.json', { data: Buffer.from(JSON.stringify({ format: 1, name: n, exported: new Date().toISOString() })) });
+  put('studio.json', {
+    data: Buffer.from(JSON.stringify({ format: 1, name: n, title: L.title(n), exported: new Date().toISOString() })),
+  });
   return out;
 }
 const MAY =
@@ -389,14 +357,24 @@ export async function unpack(file, { name } = {}) {
     for (const d of ['assets', 'audio', 'notes', 'output']) fs.mkdirSync(`${tmp}/${d}`, { recursive: true });
     const about = C.readJson(tmp + '/studio.json', {});
     fs.rmSync(tmp + '/studio.json', { force: true });
-    const n = name ? fresh(name) : same(about.name || root.slice(0, -1) || 'imported');
-    fs.renameSync(tmp, L.dir(n));
-    return { name: n, skipped };
+    const was = String(about.name || root.slice(0, -1) || 'imported'),
+      n = L.place(name || titleIn(tmp, titled(about.title, was)), n => fs.renameSync(tmp, L.dir(n)), {
+        other: !name,
+        id: name ? undefined : was,
+      });
+    return { name: n, title: L.title(n), skipped };
   } finally {
     z.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
+const titled = (...l) => {
+  for (const t of l)
+    try {
+      return L.checkName(t);
+    } catch {}
+  return '';
+};
 // What the studio reads later has to have the right form, whoever wrote it
 function verify(d) {
   const json = f => {
@@ -432,6 +410,7 @@ function verify(d) {
     } catch {}
   }
   const clean = {
+    ...(titled(p.title) ? { title: titled(p.title) } : {}),
     wpm: ok.pace || 140,
     ...Object.fromEntries(
       ['style', 'size', 'fps', 'quality', 'codec', 'language'].filter(k => ok[k] !== undefined).map(k => [k, ok[k]]),

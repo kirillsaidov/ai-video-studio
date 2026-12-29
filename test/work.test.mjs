@@ -32,7 +32,9 @@ test('two projects are worked on while a third is edited; the fourth waits in li
   const say = n => s.act('script.edit', { project: n, scene: 1, sentence: 1, op: 'change', text: 'Hello everyone.' });
   await say('d');
   await assert.rejects(say('a'), /working/);
-  await assert.rejects(s.act('projects.rename', { project: 'd', name: 'e' }), /Stop it first/);
+  await assert.rejects(s.act('projects.trash', { project: 'd', confirm: true }), /Stop it first/);
+  // A name can be changed at any time: the folder stays
+  assert.equal((await s.act('projects.rename', { project: 'd', name: 'Fourth' })).title, 'Fourth');
   await assert.rejects(s.act('assistant.ask', { project: 'd', text: 'More' }), /still working/);
   s.go('b');
   await s.until('b', 'done');

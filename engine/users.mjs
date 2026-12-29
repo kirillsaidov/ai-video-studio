@@ -330,10 +330,13 @@ export async function remove(id, projects) {
   if (projects === 'give' && fs.existsSync(from)) {
     const Lib = await import('./library.mjs');
     for (const n of C.asUser(id, () => L.list())) {
-      const to = Lib.free(n);
-      fs.renameSync(`${from}/${n}`, L.dir(to));
+      const to = L.place(
+        C.asUser(id, () => L.title(n)),
+        to => fs.renameSync(`${from}/${n}`, L.dir(to)),
+        { other: true, id: n },
+      );
       await Lib.move(to, 'From ' + u.login);
-      moved.push(to);
+      moved.push(L.title(to));
     }
   }
   await endSessions(id);

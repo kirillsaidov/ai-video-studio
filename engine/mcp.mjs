@@ -176,7 +176,7 @@ function build(ctx) {
     'upload_file',
     'Add a file to a project: a video, photo, sound or document. Small text can be given directly; for everything else you get a link that takes the file once, within an hour. Without a project the file is for a planned video: sending it returns a name for "footage" in the order.',
     {
-      project: z.string().optional().describe('Name of the project the file goes to'),
+      project: z.string().optional().describe('Id or name of the project the file goes to'),
       name: z.string().describe('File name with ending, for example beach.mp4'),
       text: z.string().optional().describe('Content of a small text file'),
     },
@@ -191,14 +191,15 @@ function build(ctx) {
           then: 'Put the "file" from the answer into "footage" of the order, with "kind":"footage".',
         });
       }
-      if (!L.exists(x.project)) throw Error(`There is no project called "${x.project}".`);
+      const n = L.find(x.project);
+      if (!n) throw Error(`There is no project called "${x.project}".`);
       if (x.text !== undefined) {
-        const { file, kind } = Files.place(x.project, x.name);
+        const { file, kind } = Files.place(n, x.name);
         if (kind !== 'document') throw Error('Only documents can be given as text. Leave text out to get a link.');
-        fs.writeFileSync(`${L.dir(x.project)}/${file}`, x.text);
+        fs.writeFileSync(`${L.dir(n)}/${file}`, x.text);
         return text({ file });
       }
-      const u = ctx.link({ kind: 'upload', project: x.project, name: x.name });
+      const u = ctx.link({ kind: 'upload', project: n, name: x.name });
       return text({
         link: u,
         how: `Send the file with: curl -T '<path of the file>' '${u}'`,
@@ -210,16 +211,17 @@ function build(ctx) {
     'download_file',
     'A link to download a file of a project, for example output/final.mp4, or the whole project as one zip. It works for an hour.',
     {
-      project: z.string().describe('Name of the project'),
+      project: z.string().describe('Id or name of the project'),
       file: z.string().optional().describe('Left out: the whole project'),
     },
     async x => {
-      if (!L.exists(x.project)) throw Error(`There is no project called "${x.project}".`);
-      if (x.file) Files.where(x.project, x.file);
+      const n = L.find(x.project);
+      if (!n) throw Error(`There is no project called "${x.project}".`);
+      if (x.file) Files.where(n, x.file);
       const u = ctx.link({
         kind: 'download',
-        project: x.project,
-        ...(x.file ? { file: x.file } : { zip: true, name: x.project + '-project.zip' }),
+        project: n,
+        ...(x.file ? { file: x.file } : { zip: true, name: L.fileName(n) + '-project.zip' }),
       });
       return text({ link: u, how: `curl -o '<where to save it>' '${u}'` });
     },

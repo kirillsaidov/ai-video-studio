@@ -47,19 +47,23 @@ test('search, folders, rename, duplicate, archive, trash', async () => {
   await ok('projects.archive', { project: 'sockets', archived: false });
   await ok('projects.rename', { project: 'sockets', name: 'net' });
   assert.equal((await D('projects.rename', { project: 'net', name: 'ranges' })).status, 400);
-  assert.equal((await D('projects.rename', { project: 'net', name: '../x' })).status, 400);
-  assert.equal((await ok('projects.duplicate', { project: 'ranges' })).project, 'ranges-copy');
+  assert.equal((await D('projects.rename', { project: 'net', name: ' ' })).status, 400);
+  assert.deepEqual(await ok('projects.duplicate', { project: 'ranges' }), {
+    status: 200,
+    project: 'ranges-copy',
+    title: 'ranges (copy)',
+  });
   assert.equal(
     fs.readFileSync(s.video('ranges-copy') + '/SCRIPT.md', 'utf8'),
     fs.readFileSync(s.video('ranges') + '/SCRIPT.md', 'utf8'),
   );
   const { id } = await ok('projects.trash', { project: 'net' });
-  assert.ok(!fs.existsSync(s.video('net')));
+  assert.ok(!fs.existsSync(s.video('sockets')));
   const lost = await ok('trash.delete', { id });
   assert.equal(lost.confirm, true);
   assert.equal((await ok('trash.list')).items.length, 1);
   await ok('trash.restore', { id });
-  assert.ok(fs.existsSync(s.video('net') + '/SCRIPT.md'));
+  assert.ok(fs.existsSync(s.video('sockets') + '/SCRIPT.md'));
   await ok('projects.trash', { project: 'net' });
   await ok('trash.empty', { confirm: true });
   assert.equal((await ok('trash.list')).items.length, 0);
@@ -259,7 +263,7 @@ for (const [name, open] of [
       const z = Buffer.from(await (await fetch(s.url + '/api/projects/alpha/bundle/project')).arrayBuffer());
       fs.writeFileSync(s.dir + '/r.zip', z);
       await (await w).setFiles(s.dir + '/r.zip');
-      await p.waitForSelector('#cards b:text-is("alpha-2")');
+      await p.waitForSelector('#cards b:text-is("alpha (2)")');
       assert.deepEqual(errors, []);
     } finally {
       await close();

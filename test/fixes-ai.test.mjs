@@ -107,7 +107,7 @@ test('only exact dates are taken, and the answer has one', async () => {
 });
 test('an AI reads what the values mean, what a job reported, and gets everything for YouTube', async () => {
   const l = (await use('list_actions')).text;
-  assert.match(l, /projects\.export[^\n]*\n[^\n]*\n\s+project: The project's name\n\s+what: /);
+  assert.match(l, /projects\.export[^\n]*\n[^\n]*\n\s+project: The project's id or name\n\s+what: /);
   assert.match(l, /footage: Include the original footage/);
   assert.match((await s.cli(['do'])).out, /footage: Include the original footage/);
   assert.match(JSON.stringify(fs.readFileSync(ROOT + '/engine/edit.mjs', 'utf8')), /mark-set/);
@@ -227,18 +227,18 @@ test('scheduled: answers arrive, a new assistant starts afresh, and music is not
   assert.ok(x.session);
   await act('schedule.stop', { id: r.id });
   await act('projects.rename', { project: 'one-run', name: 'renamed-run' });
-  assert.equal(JSON.parse(fs.readFileSync(f)).session, undefined, 'a conversation belongs to its folder');
+  assert.equal(JSON.parse(fs.readFileSync(f)).session, x.session, 'another name does not end the conversation');
   const y = JSON.parse(fs.readFileSync(f));
   fs.writeFileSync(
     f,
     JSON.stringify({
       ...y,
+      session: undefined, // lost
       state: 'waiting',
       question: { text: 'And which size?' },
       answers: [{ question: 'Which color?', answer: 'Emerald' }],
     }),
   );
-  fs.writeFileSync(F + '/steps', fs.readFileSync(F + '/steps', 'utf8').replaceAll('one-run', 'renamed-run'));
   assert.equal((await s.cli(['schedule', 'answer', r.id, 'Very', 'large'])).code, 0);
   r = await until(o.id, 'waiting', 'failed', 'done');
   assert.equal(r.state, 'done', JSON.stringify([r.question, r.error, r.log.slice(-8)]));
@@ -247,7 +247,7 @@ test('scheduled: answers arrive, a new assistant starts afresh, and music is not
   assert.match(second.prompt, /Emerald/);
   assert.match(second.prompt, /Very large/);
   assert.ok(!/Emerald/.test(asked()[2].prompt), 'an answer is said once');
-  const e = JSON.parse(fs.readFileSync(s.video('renamed-run') + '/layers.json'));
+  const e = JSON.parse(fs.readFileSync(s.video('one-run') + '/layers.json'));
   assert.ok(
     e.over.some(o => o.type === 'music'),
     'the music was made in the second attempt',

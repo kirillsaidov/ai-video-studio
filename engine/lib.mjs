@@ -34,6 +34,140 @@ export const exists = n =>
 export const list = () => (fs.existsSync(videos()) ? fs.readdirSync(videos()).filter(exists).sort() : []);
 const json = C.readJson,
   save = C.saveJson;
+// ---- names. The user gives a video any name. The studio makes a short id from it once: its folder, its address, and what commands use.
+const LONGEST = 100;
+const tidyName = v =>
+  String(v ?? '')
+    .normalize('NFC')
+    .replace(/\s+/g, ' ')
+    .trim();
+// Control characters, and marks that turn the direction of the text around it
+const HIDDEN = /[\p{Cc}\u2028\u2029\u202a-\u202e\u2066-\u2069]/u;
+export function checkName(v) {
+  v = tidyName(v);
+  if (!v.replace(/[\p{C}\p{Z}]/gu, '')) throw Error('Give the video a name.');
+  if (HIDDEN.test(v)) throw Error('This name has characters that cannot be shown.');
+  if ([...v].length > LONGEST) throw Error(`Use a name of up to ${LONGEST} characters.`);
+  return v;
+}
+// What the user calls it. Projects from before there were names show their id.
+export const title = n => {
+  const t = json(dir(n) + '/project.json', {})?.title;
+  try {
+    return typeof t === 'string' ? checkName(t) : n;
+  } catch {
+    return n;
+  }
+};
+const sameName = v => tidyName(v).normalize('NFKC').toLowerCase();
+const LETTERS = Object.fromEntries(
+  (
+    'а a б b в v г g д d е e ё yo ж zh з z и i й y к k л l м m н n о o п p р r с s т t у u ф f х kh ц ts ч ch ш sh щ shch ъ - ы y ь - э e ю yu я ya ' +
+    'ә a ғ g қ q ң n ө o ұ u ү u һ h і i ґ g є ye ї yi ў u ' +
+    'α a β v γ g δ d ε e ζ z η i θ th ι i κ k λ l μ m ν n ξ x ο o π p ρ r σ s ς s τ t υ y φ f χ ch ψ ps ω o ' +
+    'ß ss æ ae œ oe ø o đ d ð d þ th ł l ı i'
+  )
+    .split(' ')
+    .map((v, i, l) => (i % 2 ? null : [v, l[i + 1] === '-' ? '' : l[i + 1]]))
+    .filter(Boolean),
+);
+// "Изучаем D" -> izuchaem-d. Empty when its letters cannot be written in Latin ones.
+export function slug(v) {
+  // й and ї are letters of their own, but accents on Greek and Latin letters are left out
+  const t = [...tidyName(v).toLowerCase().replace(/ο[υύ]/g, 'ou')]
+    .map(c => LETTERS[c] ?? c.normalize('NFKD').replace(/\p{M}/gu, ''))
+    .join('')
+    .replace(/[^\x00-\x7f]/g, c => LETTERS[c] ?? c);
+  const s = t
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 50)
+    .replace(/^-+|-+$/g, '');
+  // A letter or two between others would say nothing
+  return s && !(/[^\x00-\x7f]/.test(t.replace(/[^\p{L}]/gu, '')) && s.replace(/[^a-z]/g, '').length < 3) ? s : '';
+}
+// A folder that is free
+const freeId = v => {
+  // One that could be an id already stays as it is
+  const s = validName(v) ? v : slug(v);
+  if (!s)
+    for (;;) {
+      const n = 'video-' + crypto.randomBytes(3).toString('hex');
+      if (!fs.existsSync(dir(n))) return n;
+    }
+  let n = s;
+  for (let k = 2; fs.existsSync(dir(n)); k++) n = `${s.slice(0, 50)}-${k}`;
+  return n;
+};
+// The id of a video by its id or its name
+export const find = v => {
+  if (exists(v)) return v;
+  const k = typeof v === 'string' && v ? sameName(v) : '';
+  return k ? list().find(n => sameName(title(n)) === k) : undefined;
+};
+const taken = (v, but) => list().some(n => n !== but && sameName(title(n)) === sameName(v));
+const unused = v => {
+  const cut = (t, end) =>
+    [...t]
+      .slice(0, LONGEST - end.length)
+      .join('')
+      .trimEnd() + end;
+  let t = cut(v, '');
+  for (let k = 2; taken(t); k++) t = cut(v, ` (${k})`);
+  return t;
+};
+// Names and folders are given to one at a time, also when two processes do it
+function naming(f) {
+  const d = `${C.home()}/names.lock`,
+    nap = new Int32Array(new SharedArrayBuffer(4));
+  fs.mkdirSync(C.home(), { recursive: true });
+  for (;;)
+    try {
+      fs.mkdirSync(d);
+      break;
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      const s = fs.statSync(d, { throwIfNoEntry: false });
+      if (s && Date.now() - s.mtimeMs > 10000) fs.rmSync(d, { recursive: true, force: true });
+      else Atomics.wait(nap, 0, 0, 15);
+    }
+  try {
+    return f();
+  } finally {
+    fs.rmSync(d, { recursive: true, force: true });
+  }
+}
+// Gives a name and an id to a new video, and puts it there. other = take another name when this one is taken; id = the wanted id.
+export function place(v, put, /** @type {{other?: boolean, id?: string}} */ { other, id } = {}) {
+  v = checkName(v);
+  return naming(() => {
+    if (other) v = unused(v);
+    else if (taken(v)) throw Error(`A video named "${v}" already exists.`);
+    const n = id && validName(id) && !fs.existsSync(dir(id)) ? id : freeId(v);
+    put(n);
+    setSettings(n, { title: v });
+    return n;
+  });
+}
+// Only the name changes: the id, the folder and the conversation stay
+export function rename(n, v) {
+  v = checkName(v);
+  naming(() => {
+    if (taken(v, n)) throw Error(`A video named "${v}" already exists.`);
+    setSettings(n, { title: v });
+  });
+  return v;
+}
+// The name as a file name, for downloads
+export const fileName = n =>
+  // A file name has at most 255 bytes
+  Buffer.from(title(n))
+    .subarray(0, 200)
+    .toString()
+    .replace(/\ufffd+$/, '')
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.]+|[\s.]+$/g, '') || n;
 export const hash = (...x) =>
   x
     .reduce((h, v) => h.update(v).update('\0'), crypto.createHash('sha256'))
@@ -101,33 +235,39 @@ export const inWork = n => {
     })
   );
 };
+// Answers with the id
 export function create(
-  n,
+  name,
   repo,
-  /** @type {{footage?: boolean, format?: string, options?: Record<string, any>}} */ {
+  /** @type {{footage?: boolean, format?: string, options?: Record<string, any>, other?: boolean}} */ {
     footage,
     format = 'wide',
     options = {},
+    other,
   } = {},
 ) {
   options = Options.checkAll(options, footage ? 'footage' : 'script');
-  if (!validName(n)) throw Error('Use lowercase letters, digits and dashes for the name.');
-  if (fs.existsSync(dir(n))) throw Error(`A project named "${n}" already exists.`);
   if (repo && !repos().includes(repo)) throw Error('That repository folder was not found.');
-  if (footage) {
-    if (!['wide', 'tall', 'both'].includes(format)) throw Error('Choose wide, tall or both.');
-    fs.mkdirSync(dir(n), { recursive: true });
-    save(dir(n) + '/edit.json', { version: 1, format, clips: [], over: [] });
-    fs.copyFileSync(ROOT + '/template/PLAN.md', dir(n) + '/PLAN.md');
-    fs.copyFileSync(ROOT + '/template/thumbnail.js', dir(n) + '/thumbnail.js');
-  } else fs.cpSync(ROOT + '/template', dir(n), { recursive: true });
-  for (const d of footage
-    ? ['footage', 'assets', 'audio', 'notes', 'output']
-    : ['assets', 'audio', 'code', 'notes', 'output'])
-    fs.mkdirSync(`${dir(n)}/${d}`, { recursive: true });
-  setSettings(n, { wpm: 140, created: Date.now(), ...(repo ? { repo } : {}) });
-  const { repo: _, format: __, ...rest } = options;
-  Options.write(n, rest);
+  if (footage && !['wide', 'tall', 'both'].includes(format)) throw Error('Choose wide, tall or both.');
+  return place(
+    name,
+    n => {
+      if (footage) {
+        fs.mkdirSync(dir(n), { recursive: true });
+        save(dir(n) + '/edit.json', { version: 1, format, clips: [], over: [] });
+        fs.copyFileSync(ROOT + '/template/PLAN.md', dir(n) + '/PLAN.md');
+        fs.copyFileSync(ROOT + '/template/thumbnail.js', dir(n) + '/thumbnail.js');
+      } else fs.cpSync(ROOT + '/template', dir(n), { recursive: true });
+      for (const d of footage
+        ? ['footage', 'assets', 'audio', 'notes', 'output']
+        : ['assets', 'audio', 'code', 'notes', 'output'])
+        fs.mkdirSync(`${dir(n)}/${d}`, { recursive: true });
+      setSettings(n, { wpm: 140, created: Date.now(), ...(repo ? { repo } : {}) });
+      const { repo: _, format: __, ...rest } = options;
+      Options.write(n, rest);
+    },
+    { other },
+  );
 }
 // SCRIPT.md -> scenes with the time of every sentence. This is the timing of the recording and of the video.
 // was = earlier wordings of the scene with their time now, for pictures that wait for words from before a change

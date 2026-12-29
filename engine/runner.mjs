@@ -523,21 +523,15 @@ const note = (r, t) => {
   r.log.push({ at: Date.now(), text: C.hide(String(t)).slice(0, 600) });
   r.log = r.log.slice(-300);
 };
+// The name of the order. One that is made again and again has the date as well.
 const nameFor = r => {
-  const b = (
-      r.title
-        .normalize('NFKD')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'video'
-    )
-      .slice(0, 40)
-      .replace(/-$/, ''),
-    stem = r.repeats ? `${b}-${D.isoDay(Date.now(), home())}` : b;
-  let n = stem,
-    k = 2;
-  while (fs.existsSync(L.dir(n))) n = `${stem}-${k++}`;
-  return n;
+  const day = r.repeats ? ` ${D.isoDay(Date.now(), home())}` : '';
+  return (
+    [...String(r.title).replace(/[\p{Cc}\s]+/gu, ' ')]
+      .slice(0, 90 - day.length)
+      .join('')
+      .trim() + day
+  );
 };
 function brief(r) {
   const before = r.repeats
@@ -545,7 +539,7 @@ function brief(r) {
         .filter(x => x.item === r.item && x.id !== r.id && x.project)
         .map(x => {
           const t = C.readJson(L.dir(x.project) + '/publish.json', {}).title;
-          return `- ${t || x.project}`;
+          return `- ${t || L.title(x.project)}`;
         })
         .slice(0, 60)
     : [];
@@ -608,15 +602,15 @@ export async function make(id) {
       delete r.session;
       r.stage = 0;
       throw Error(
-        `The project "${gone}" is no longer there: it was moved to the trash, renamed or deleted. Continue starts this video from the beginning.`,
+        `The video "${r.called || gone}" is no longer there: it was moved to the trash or deleted. Continue starts this video from the beginning.`,
       );
     }
     if (!r.project) {
-      const n = nameFor(r);
-      L.create(n, r.repo, { footage: r.kind === 'footage', format: r.format });
+      const n = L.create(nameFor(r), r.repo, { footage: r.kind === 'footage', format: r.format, other: true });
       r.project = n;
+      r.called = L.title(n);
       O.write(r.project, { ...r.options, ...(r.voice && r.voice !== 'none' ? { voice: r.voice } : {}) });
-      note(r, 'Created the project ' + r.project);
+      note(r, `Created the video "${L.title(n)}"`);
       await keep();
     }
     process.env.STUDIO_RUN = '1';

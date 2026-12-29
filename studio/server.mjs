@@ -341,6 +341,11 @@ async function importing(req, name) {
 const inDocker = !!process.env.STUDIO_DOCKER,
   here = req =>
     ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && !req.headers['x-forwarded-for'];
+const canOpen = req =>
+  !inDocker &&
+  here(req) &&
+  !C.user() &&
+  (['darwin', 'win32'].includes(process.platform) || !!process.env.DISPLAY || !!process.env.WAYLAND_DISPLAY);
 function openPath(req, p) {
   const roots = [L.videos(), C.home(), L.footage(), L.reposDir()]
     .filter(d => d && fs.existsSync(d))
@@ -359,8 +364,7 @@ function openPath(req, p) {
     host = Act.hostPath(dir),
     mac = process.platform === 'darwin',
     win = process.platform === 'win32';
-  if (inDocker || !here(req) || C.user() || (!mac && !win && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY))
-    return { opened: false, path: host };
+  if (!canOpen(req)) return { opened: false, path: host };
   const cmd = process.env.STUDIO_OPEN || (mac ? 'open' : win ? 'explorer' : 'xdg-open');
   return new Promise(ok => {
     const c = spawn(cmd, [dir], { detached: true, stdio: 'ignore' });
@@ -461,6 +465,8 @@ function project(n) {
       name: n,
       kind: 'footage',
       ...L.settings(n),
+      title: L.title(n),
+      file: L.fileName(n),
       version: version(n),
       look: '',
       path: L.dir(n),
@@ -495,6 +501,8 @@ function project(n) {
   return {
     name: n,
     ...L.settings(n),
+    title: L.title(n),
+    file: L.fileName(n),
     version: version(n),
     look: look(n),
     path: L.dir(n),
@@ -663,6 +671,7 @@ async function api(req, res, url, me) {
         session: undefined,
         spent: r.project ? Spend.spentOn(r.project) : 0,
         exists: !!r.project && L.exists(r.project),
+        ...(r.project && L.exists(r.project) ? { name: L.title(r.project) } : {}),
       })),
       days: R.DAYS,
       repos: L.repos(),
@@ -742,13 +751,13 @@ async function api(req, res, url, me) {
     }
     if (POST) {
       const { name, repo, footage, format, options = {}, folder } = await q();
-      L.create(name, repo || options.repo || undefined, {
+      const n = L.create(name, repo || options.repo || undefined, {
         footage: !!footage,
         format: format || options.format || 'wide',
         options,
       });
-      if (folder) await Lib.move(name, folder);
-      return send(res, 200, { name });
+      if (folder) await Lib.move(n, folder);
+      return send(res, 200, { name: n });
     }
   }
   if (p[0] === 'projects' && L.exists(p[1])) {
@@ -1133,6 +1142,7 @@ async function account(req, res, p) {
       panel: U.PANEL,
       setup: U.PANEL && !U.isSetUp(),
       docker: inDocker,
+      opens: C.asUser(a?.id || '', () => canOpen(req)),
       ...(a
         ? C.asUser(a.id, () => ({ user: a, look: { design: C.get('look.design'), mode: C.get('look.mode') } }))
         : {}),

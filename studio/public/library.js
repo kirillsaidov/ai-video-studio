@@ -89,7 +89,9 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
     };
     return b;
   };
-  const several = (l, t) => (l.length === 1 ? `"${l[0]}"` : `${l.length} videos${t ? ' ' + t : ''}`),
+  // Names by id, also of videos that have just gone
+  const names = new Map(),
+    several = (l, t) => (l.length === 1 ? `"${names.get(l[0]) || l[0]}"` : `${l.length} videos${t ? ' ' + t : ''}`),
     each = async (l, f) => {
       let bad = '',
         n = 0;
@@ -222,6 +224,7 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
     selection();
   };
   function card(p) {
+    names.set(p.name, p.title);
     const li = el('li'),
       a = el('a');
     a.href = '#/' + p.name;
@@ -253,7 +256,7 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
       c.loading = 'lazy';
     } else {
       c = el('span', 'cover blank');
-      c.append(icon(p.kind ? 'video' : 'text'), el('span', '', p.title || (p.kind ? 'Footage' : 'Script')));
+      c.append(icon(p.kind ? 'video' : 'text'), el('span', '', p.youtube || (p.kind ? 'Footage' : 'Script')));
     }
     const made =
       p.error ||
@@ -267,19 +270,23 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
               : `${p.recorded} of ${p.lines} sentences recorded`));
     a.append(
       c,
-      el('b', '', p.name),
+      Object.assign(el('b', '', p.title), { title: p.title }),
       el('span', 'dim len', p.error ? '' : mmss(p.duration)),
-      el('span', p.error ? 'bad about' : 'dim about', (p.title ? p.title + '. ' : '') + made),
+      el(
+        'span',
+        p.error ? 'bad about' : 'dim about',
+        (p.youtube && p.youtube !== p.title ? p.youtube + '. ' : '') + made,
+      ),
       el('span', 'dim where', ($('find').value.trim() && p.folder) || p.repo || ''),
     );
     const t = el('input', 'tick');
     t.type = 'checkbox';
-    t.setAttribute('aria-label', 'Select ' + p.name);
+    t.setAttribute('aria-label', 'Select ' + p.title);
     t.onclick = e => toggle(p.name, e.shiftKey);
     li.append(
       t,
       a,
-      iconButton('more', `More for ${p.name}`, e => more(e.currentTarget, p)),
+      iconButton('more', `More for ${p.title}`, e => more(e.currentTarget, p)),
     );
     return li;
   }
@@ -382,17 +389,17 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
     for (const t of l) {
       const li = el('li'),
         d = el('div', 'row grow');
-      d.append(el('b', '', t.name), el('span', 'dim', `deleted ${later(t.at)}, ${big(t.bytes)}`), el('span', 'grow'));
+      d.append(el('b', '', t.title), el('span', 'dim', `deleted ${later(t.at)}, ${big(t.bytes)}`), el('span', 'grow'));
       const r = el('button', '', 'Restore'),
         x = el('button', 'danger', 'Delete for good');
       r.onclick = safe(async () => {
-        const { project } = await act('trash.restore', { id: t.id });
-        toast(`"${project}" is back.`);
+        const { title } = await act('trash.restore', { id: t.id });
+        toast(`"${title}" is back.`);
         load();
       });
       x.onclick = safe(async () => {
         if (
-          await ask(`"${t.name}" and all its files are deleted. This cannot be undone.`, {
+          await ask(`"${t.title}" and all its files are deleted. This cannot be undone.`, {
             title: 'Delete for good?',
             yes: 'Delete for good',
             danger: true,
@@ -430,11 +437,12 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
     rename: safe(async () => {
       const n = await ask('', {
         title: 'Rename video',
-        input: 'Name, with lowercase letters, digits and dashes',
-        value: p.name,
+        input: 'Name',
+        value: p.title,
+        most: 100,
         yes: 'Rename',
       });
-      if (n && n !== p.name) {
+      if (n && n !== p.title) {
         const r = await act('projects.rename', { project: p.name, name: n });
         done(r.project);
       }
@@ -443,12 +451,13 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
       const n = await ask('Everything is copied except finished videos.', {
         title: 'Duplicate video',
         input: 'Name of the copy',
-        value: p.name + '-copy',
+        value: `${[...p.title].slice(0, 90).join('')} (copy)`,
+        most: 100,
         yes: 'Duplicate',
       });
       if (n) {
         const r = await act('projects.duplicate', { project: p.name, name: n });
-        toast(`"${r.project}" was made.`);
+        toast(`"${r.title}" was made.`);
         done(p.name);
       }
     }),
@@ -460,7 +469,7 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
     }),
     archive: safe(async () => {
       await act('projects.archive', { project: p.name, archived: !p.archived });
-      toast(p.archived ? `"${p.name}" is back in the list.` : `"${p.name}" is archived.`);
+      toast(p.archived ? `"${p.title}" is back in the list.` : `"${p.title}" is archived.`);
       done(p.name);
     }),
     download: safe(async () => {
@@ -487,14 +496,14 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
     trash: safe(async () => {
       if (
         !(await ask('It goes to the trash, where you can restore it.', {
-          title: `Delete "${p.name}"?`,
+          title: `Delete "${p.title}"?`,
           yes: 'Move to trash',
           danger: true,
         }))
       )
         return;
       await act('projects.trash', { project: p.name });
-      toast(`"${p.name}" is in the trash.`);
+      toast(`"${p.title}" is in the trash.`);
       done(null);
     }),
   });
@@ -578,7 +587,7 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
       toast('Importing. Large projects take a moment.');
       const r = await api('import', { method: 'POST', body: f });
       toast(
-        `"${r.name}" was imported.${r.skipped?.length ? ` ${r.skipped.length} files that do not belong to a project were left out.` : ''}`,
+        `"${r.title}" was imported.${r.skipped?.length ? ` ${r.skipped.length} files that do not belong to a project were left out.` : ''}`,
       );
       load();
     });

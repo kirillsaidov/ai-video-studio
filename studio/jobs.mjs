@@ -55,6 +55,7 @@ export const view = j =>
   j && {
     id: j.id,
     project: j.project,
+    ...(j.project ? { name: C.asUser(j.user, () => (L.exists(j.project) ? L.title(j.project) : j.project)) } : {}),
     cmd: j.cmd,
     state: j.state,
     p: j.p,

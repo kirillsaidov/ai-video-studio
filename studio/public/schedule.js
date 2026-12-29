@@ -60,6 +60,7 @@ export function schedulePage({ $, api, post }) {
       h = el('div', 'row');
     h.append(el('h3', '', r.title), el('span', 'state', STATE[r.state]), el('span', 'grow'));
     if (r.exists) {
+      if (r.name !== r.title) h.children[1].before(el('span', 'dim', r.name));
       const a = el('a', 'button', r.state === 'done' ? 'Open and publish' : 'Open');
       a.href = '#/' + r.project;
       h.append(a);
