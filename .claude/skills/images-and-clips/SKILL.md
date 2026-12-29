@@ -6,15 +6,15 @@ description: Generate pictures or short video clips with OpenRouter, for scenes,
 
 They cost money and the description is sent to OpenRouter. Draw diagrams, code, charts and text with scene parts instead: that is free, exact and sharp.
 
-- `node video.mjs image <video> "<description>" [--ratio 16:9] [--from assets/x.png] [--name lake]`
-- `node video.mjs clip <video> "<description>" [--seconds 5] [--from assets/first.png]`
+- `node video.mjs image <video> "<description>" [--ratio 16:9] [--size 2K] [--from assets/x.png] [--name lake]`
+- `node video.mjs clip <video> "<description>" [--seconds 5] [--ratio 16:9] [--size 1080p] [--from assets/first.png] [--sound]`
   Both print the price first. Tell the user, and add `--yes` after they agree. In a scheduled video the limit decides.
 - The file lands in `assets/`; in a footage project also in the library. Look at it before you use it, and make it again only for a reason you can name.
 - `clip <video> resume` collects a clip that was paid for while the studio stopped.
 - **Model:** if none is set in Settings, you choose. `settings models images` and `settings models video` list them with prices, cheapest first.
   Take the cheapest that can do what you need (a picture to start from, the size, the length), and `--model <id>`. If the result is not good enough, go one step up and say so.
   Stay with one model for all pictures of a video. Without `--model` the studio takes the one used before, or the cheapest that fits.
-- In the styles Realistic and Anime the look of the project (`do look.set`) is added to every request; `--plain` leaves it out.
+- In styles made of generated pictures (Realistic, Anime, and the user's own copies of them) the look of the project (`do look.set`) is added to every request; `--plain` leaves it out.
 
 ## Description
 Subject, place, light, viewpoint, style, in one or two plain sentences. For clips add one movement of the subject or the camera. No text in the picture: add it as a title.

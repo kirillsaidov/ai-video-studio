@@ -22,7 +22,7 @@ const styleOf = n => {
 // How much it may do, told to the assistant as well, so that it does not try in vain or do more than it was asked for
 const SCOPE = {
   plan: () =>
-    ` You may only read and propose now: nothing can be changed. Write the whole plan into your answer, because the user sees no other place. Do not save it in a file. "${V()} review" and "${V()} repo" work; give each command alone.`,
+    ` You may only read and propose now: nothing can be changed. Write the whole plan into your answer, because the user sees no other place. Do not save it in a file. These commands work, each given alone and exactly so: "${V()} list", then "review", "project", "times", "timeline" or "media" with only the video after it, "repo <video> files|search|read", and "do styles.read" or "do script.changes" with their values.`,
   free: () =>
     ` All programs and commands work; the studio's own are "${V()} <command>". Do only what the user asked for, and change nothing outside this project unless they asked for that.`,
 };
@@ -140,6 +140,8 @@ const openPlan = n => [
   rule('edit', '*', 'deny'),
   rule('shell', '*', 'deny'),
   ...LOOK(n).map(c => rule('shell', c, 'allow')),
+  // The last fitting rule counts: nothing may write into a file, or run something else beside it
+  ...['>', ';', '&', '`', '$('].map(x => rule('shell', `*${x}*`, 'deny')),
 ];
 const openFull = () => [
   rule('*', '*', 'allow'),
@@ -151,7 +153,10 @@ const openFull = () => [
 // Commands that only look, for "Plan only"
 const LOOK = n => [
   `${V()} list`,
-  `${V()} review ${n}`,
+  // Exactly these: with more behind them, some of them change something
+  ...['review', 'project', 'times', 'timeline', 'media'].map(x => `${V()} ${x} ${n}`),
+  // Actions that only read
+  ...['styles.read', 'script.changes'].map(x => `${V()} do ${x} *`),
   ...['files', 'search', 'read'].map(x => `${V()} repo ${n} ${x} *`),
 ];
 // What stays closed in every mode: keys and the private data of the studio
@@ -229,13 +234,13 @@ export const ASSISTANTS = {
         '--strict-mcp-config',
         ...[skillsFor(n), ...studioParts().filter(d => !d.endsWith('/.claude'))].flatMap(d => ['--add-dir', d]),
         ...(session ? ['--resume', session] : []),
+        // From this answer on, without what came after it
+        ...(session && point ? ['--resume-session-at', point] : []),
         ...(usd !== null ? ['--max-budget-usd', String(Math.max(0.01, usd))] : []),
         '--append-system-prompt',
         context(n, mode, undefined, may) + '\n\n' + fs.readFileSync(C.ROOT + '/CLAUDE.md', 'utf8'),
         '--allowedTools',
         ...(may === 'plan'
-        // From this answer on, without what came after it
-        ...(session && point ? ['--resume-session-at', point] : []),
           ? LOOK(n).map(c => `Bash(${c})`)
           : [`Bash(${V()} *)`, `Edit(/${L.dir(n)}/**)`, `Write(/${L.dir(n)}/**)`]),
         ...[L.dir(n), ...studioParts()].map(d => `Read(/${d}/**)`),
@@ -260,12 +265,12 @@ export const ASSISTANTS = {
         r.cost = Object.values(r.use).reduce((a, b) => a + b, 0);
         r.guess = true;
       }
+      if (x.type === 'assistant' && x.uuid && !x.parent_tool_use_id) r.point = x.uuid;
       if (x.type === 'assistant')
         for (const c of x.message?.content || []) {
           if (c.type === 'text') r.say(c.text);
           if (c.type === 'tool_use') r.say(null, c.name, c.input);
         }
-      if (x.type === 'assistant' && x.uuid && !x.parent_tool_use_id) r.point = x.uuid;
       if (x.type === 'user')
         for (const c of Array.isArray(x.message?.content) ? x.message.content : [])
           if (
@@ -477,12 +482,12 @@ export function work(
   {
     prompt,
     session,
+    point, // where in the session to go on, when it is not the end
     usd = null,
     web = false,
     chat = false,
     env: more = {},
     onEvent = () => {},
-    point, // where in the session to go on, when it is not the end
     onCost = () => false,
     signal,
     minutes = 60,
@@ -572,12 +577,12 @@ export function work(
         killed: !over && (!!sig || k > 128),
         ...(!over && r.error ? { pause: passing(r.error, r.reset) } : {}),
         session: r.session,
+        point: r.error ? undefined : r.point,
         text: r.text,
         cost: r.cost ?? 0,
         billed: r.billed,
         ...(r.guess ? { guess: true } : {}),
         error: C.hide(r.error),
-        point: r.error ? undefined : r.point,
         limit: /spending limit|budget/i.test(over || r.error),
       });
     });

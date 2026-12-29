@@ -29,6 +29,9 @@ For a trip: where and with whom, setting off, what happened, the high point, the
 - Voice-over only where the pictures do not say it themselves; the user records it or generates it in the studio.
 - Music: see voice-and-music. It gets quieter under speech and other sound.
 
+## 4. Check
+`timeline <video>` lists problems. Look at `frames <video> 1,4,9` for every clip and title, then fix framing, order and rhythm. Tell the user what to watch for, above all in the sound.
+
 ## Titles, pictures and sounds over a script video
 The same `edit` works there for everything placed over the clips; the scenes themselves follow SCRIPT.md. See `edit <video>` without operations.
 
@@ -42,10 +45,7 @@ The same `edit` works there for everything placed over the clips; the scenes the
   `captions` writes what is said into the picture. One at a time is usually enough.
 - Fade in and out (`enter`, `leave`) quietly and the same way in the whole video.
 - After placing something, look at it: `frames <video> <second>` for footage, `stills <video> <scene>:<second>` for a script. It must not cover what the scene shows.
-- Before a large change, `do versions.save '{"project":"...","name":"before the new ending"}'`; `versions.list` and `versions.restore` go back.
-
-## 4. Check
-`timeline <video>` lists problems. Look at `frames <video> 1,4,9` for every clip and title, then fix framing, order and rhythm. Tell the user what to watch for, above all in the sound.
+- The studio keeps the state before each request in the chat. Within a long task, before a large change: `do versions.save '{"project":"...","name":"before the new ending"}'`; `versions.list` and `versions.restore` go back.
 
 ## People
 - Never change how real people look, and never invent people, places or events that were not there. Generated pictures do not belong between real memories

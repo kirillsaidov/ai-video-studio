@@ -24,7 +24,7 @@ The button beside it says what the assistant may do by itself in this project, a
 
 | Permissions | In the chat | In its terminal |
 |---|---|---|
-| **Plan only** | reads and proposes, changes nothing | the same |
+| **Plan only** | reads, looks with the studio's commands that change nothing, and proposes | the same |
 | **This video** (usual) | changes this video with the studio's commands; everything else is refused | asks you |
 | **Auto** | may do more; Claude judges each step itself. Not in OpenCode, and not with every model and plan | the same |
 | **Full access** | any command and any file, without asking | the same |

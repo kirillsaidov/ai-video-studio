@@ -70,6 +70,61 @@ test('unattended opencode: skills, key, cost, and what it may not do', { skip },
   assert.match(t, /running inside the video studio/);
   assert.ok(!t.includes('router-secret'));
 });
+test(
+  'Plan only: looks with the commands of the skills, and writes nothing, also not beside them',
+  { skip },
+  async () => {
+    const V = `node ${ROOT}/video.mjs`,
+      D = s.video('vid'),
+      seen = [],
+      sh = command => ({ tool: 'shell', args: { command, description: 'x' } }),
+      was = fs.readFileSync(D + '/project.json', 'utf8');
+    const may = [
+        'project vid',
+        'times vid',
+        'timeline vid',
+        `do styles.read '{"style":"maps"}'`,
+        `do script.changes '{"project":"vid"}'`,
+      ],
+      not = [
+        'project vid style=maps',
+        `do project.set '{"project":"vid","options":{"style":"maps"}}'`,
+        `do styles.read '{"style":"maps"}' > ${D}/evil1`,
+        `do script.changes '{"project":"vid"}' >> ${D}/SCRIPT.md`,
+        `do styles.read '{"style":"maps"}'; touch ${D}/evil2`,
+        `do styles.read '{"style":"maps"}' && touch ${D}/evil3`,
+        `do styles.read "$(touch ${D}/evil4)"`,
+        'do styles.read | tee evil5',
+      ];
+    s.mock.on.steps = [
+      ...[...may, ...not].map(c => sh(`${V} ${c}`)),
+      { tool: 'write', args: { path: D + '/PLAN.md', filePath: D + '/PLAN.md', content: 'x' } },
+      { text: 'The plan.' },
+    ];
+    const text = fs.readFileSync(D + '/SCRIPT.md', 'utf8'),
+      r = await A.work('vid', 'opencode', {
+        prompt: 'plan',
+        may: 'plan',
+        onEvent: e => e.tool && seen.push([e.tool, JSON.stringify(e.input).slice(-90), e.fault || '']),
+      });
+    assert.equal(r.text, 'The plan.', r.error);
+    assert.equal(seen.length, may.length + not.length + 1, JSON.stringify(seen));
+    assert.deepEqual(
+      seen.slice(0, may.length).filter(x => x[2]),
+      [],
+    );
+    assert.deepEqual(
+      seen.slice(may.length).filter(x => !x[2]),
+      [],
+    );
+    assert.deepEqual(
+      fs.readdirSync(D).filter(f => /^evil/.test(f)),
+      [],
+    );
+    assert.equal(fs.readFileSync(D + '/SCRIPT.md', 'utf8'), text);
+    assert.equal(fs.readFileSync(D + '/project.json', 'utf8'), was);
+  },
+);
 test('it stops at the spending limit, and continues a session', { skip }, async () => {
   s.mock.on.steps = Array.from({ length: 20 }, () => ({
     tool: 'read',

@@ -5,6 +5,8 @@ description: Prepare a video for YouTube - title, description, tags and thumbnai
 # Publish a video
 
 - **publish.json** in the video's folder: `{"title": "...", "description": "...", "tags": ["..."]}`. The Publish page shows and edits it.
+  - The title is not the name of the video in the studio: the name is for finding it there (`do projects.rename`), and only suggested while the title is empty.
+    `do publish.set '{"project":"...","title":"..."}'` changes one of the three and keeps the others.
   - Title: at most 100 characters, the subject in the first 50, true to the video.
   - Description: what the viewer gets in the first two lines, then links and install commands. Check that links open.
     Do not add chapters; the studio adds them. Together they may have 5000 characters.

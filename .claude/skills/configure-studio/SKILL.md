@@ -20,6 +20,8 @@ Not here: style, size, frame rate, quality, voice, pace and language belong to o
 
 ## Models
 The assistant and its usual model: `assistant.tool`, `assistant.claude`, `assistant.model`. One project can have another: `node video.mjs do assistant.choose '{"project":"...","with":"claude","model":"sonnet"}'`; without `with` and `model` it follows the settings again.
+Claude Code works with the user's Claude plan, or an Anthropic key. OpenCode needs an OpenRouter key and a model: `settings models chat` lists them with prices.
+`studio.assistants` is how many assistants work at the same time, `studio.jobs` how many videos are made at once; more need more memory.
 What the assistant may do (`assistant.claude.mode`, `assistant.opencode.mode`, `assistant.permit` for one project) can only be changed by a person: send the user to the button beside the model in the chat, or to Settings. `assistant.list` shows what is chosen.
 `images.model` and `video.model` are normally empty: you choose for each video. `settings models images` and `settings models video` list prices, cheapest first. Set one only if the user wants always the same.
 

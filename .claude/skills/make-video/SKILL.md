@@ -20,7 +20,7 @@ The studio leads you through the steps and checks each one itself. Do the step y
 
 ## When the user wants to order one
 `node video.mjs schedule add` explains an order. Agree on: the subject and audience, script or footage, the video style, size, the voice (their recordings, or generated), music
-if they care, and when. Say what they leave open and what you suggest. Write the brief so that someone who was not in this chat could make the video.
+if they care, and when. `title` in the order is the name of the video in the studio. Say what they leave open and what you suggest. The title for YouTube is written later, with the video. Write the brief so that someone who was not in this chat could make the video.
 For a repeating order, turn the user's words into a rule (`when`) and check it with `do schedule.preview '{"when":{...}}'`: it says the rule in words and the next five times. Show both to the user before adding.
 Their own videos and photos: names in the footage folder, or files sent for the order (MCP `upload_file` without a project).
 `do schedule.edit` changes an order, `schedule run|remove|stop` do the rest; use them when the user asks in this chat, it is their schedule.
