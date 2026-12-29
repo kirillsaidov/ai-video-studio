@@ -17,7 +17,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      TZ: ${TZ:-UTC} # for scheduled videos
+      TZ: ${TZ:-UTC} # the days of the spending limit; pages use the time zone of the browser
       ADMIN_PANEL: ${ADMIN_PANEL:-off}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       # Only to show you where files are on your computer

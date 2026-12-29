@@ -149,7 +149,7 @@ test('the preview, the still and the finished video show the same elements', asy
   const [still, done, seen] = await Promise.all([
     act('timeline.pictures', { project: 'el', seconds: [1.5] }).then(r => r.pictures[0]),
     s.cli(['final', 'el']).then(r => {
-      assert.equal(r.code, 0, r.out);
+      assert.equal(r.code, 0, r.out + r.err);
       return s.video('el') + '/output/final.mp4';
     }),
     (async () => {
