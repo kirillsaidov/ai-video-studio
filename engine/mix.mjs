@@ -37,7 +37,9 @@ export async function master({ picture, sound, seconds, music, level = -14, out,
     : `${pre},loudnorm=I=${goal.toFixed(1)}:TP=-1.5:LRA=9:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${goal === -14 ? m.target_offset : 0}:linear=true,aresample=${RATE},aformat=channel_layouts=stereo`;
   const end = ['-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', seconds.toFixed(3), '-movflags', '+faststart', out];
   if (music && fs.existsSync(music)) {
-    const gain = (silent ? -14 : goal + level) + 20;
+    // Under sound the music keeps its usual level. The nearer the sound comes to silence, the more the music takes its place.
+    const under = silent ? 0 : Math.min(1, (+m.input_i + 65) / 15),
+      gain = -14 + level * under + 20;
     await ff([
       '-i',
       picture,

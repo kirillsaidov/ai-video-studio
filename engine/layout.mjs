@@ -34,6 +34,7 @@ export function layout(e) {
           ...o,
           start,
           end: o.whole ? frame(t) : frame(start + (o.dur || 0)),
+          until: o.whole ? frame(t) : Math.min(frame(t), frame(start + (o.dur || 0))),
           z: k < 0 ? 1e3 : T.length - k,
           ...(r?.hidden ? { hidden: true } : {}),
           ...(r?.muted ? { muted: true } : {}),
@@ -77,15 +78,22 @@ export const stripCount = seconds => Math.max(1, Math.min(100, Math.ceil(seconds
 export const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
 export const HEARD = ['voice', 'sound', 'music'];
 // How loud something is `k` seconds after its start: 0 to 1, for what fades in and out
-export const fadeAt = (o, k) =>
-  Math.max(0, Math.min(1, o.fadeIn ? k / o.fadeIn : 1, o.fadeOut ? (o.end - o.start - k) / o.fadeOut : 1));
+// Sounds without their own fades get short ones, so that they do not click. What lasts longer than the video fades out with it.
+export const fadesOf = o => {
+  const soft = o.type === 'sound' || o.type === 'picture';
+  return { a: o.fadeIn ?? (soft ? 0.05 : 0), z: o.fadeOut ?? (soft ? 0.3 : 0) };
+};
+export const fadeAt = (o, k) => {
+  const { a, z } = fadesOf(o);
+  return Math.max(0, Math.min(1, a ? k / a : 1, z ? ((o.until ?? o.end) - o.start - k) / z : 1));
+};
 // What is drawn, the lowest track first
 export const stacked = over =>
   [...over].filter(o => !o.hidden && !HEARD.includes(o.type)).sort((a, b) => a.z - b.z || a.start - b.start);
 // How something comes and goes, `k` seconds after its start: the same numbers are used in the page and by ffmpeg
 export const MOVES = ['none', 'fade', 'left', 'right', 'up', 'down'];
 export function moves(o) {
-  const d = o.end - o.start,
+  const d = Math.max(0.01, (o.until ?? o.end) - o.start),
     dflt = o.type === 'picture' || o.type === 'captions' || o.type === 'blur' ? 'none' : 'fade',
     one = (how, time) => ({
       how: MOVES.includes(how) ? how : dflt,
@@ -123,7 +131,15 @@ export function titleHtml(o, size) {
     pos = o.pos || 'center',
     m = Math.round(w * 0.07),
     shade = o.shade === false ? '' : 'text-shadow:0 2px 6px rgba(0,0,0,.55),0 0 44px rgba(0,0,0,.6);';
-  if (o.x !== undefined || o.y !== undefined || o.box || o.font || o.rotate || o.opacity !== undefined)
+  if (
+    o.x !== undefined ||
+    o.y !== undefined ||
+    o.box ||
+    o.font ||
+    o.rotate ||
+    o.width !== undefined ||
+    o.opacity !== undefined
+  )
     return free(
       o,
       size,

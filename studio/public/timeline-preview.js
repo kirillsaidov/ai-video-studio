@@ -152,8 +152,9 @@ export function preview(tl) {
     if (v.playbackRate !== rate) v.playbackRate = Math.max(0.25, Math.min(8, rate));
     if (run) {
       if (v.seeking) return;
-      if (Math.abs(v.currentTime - want) > 0.25 && !v.ended) v.currentTime = want;
-      if (v.paused && !v.ended) v.play().catch(() => {});
+      const over = v.ended && want >= v.currentTime - 0.25; // it has nothing more to play
+      if (Math.abs(v.currentTime - want) > 0.25 && !over) v.currentTime = want;
+      if (v.paused && !over) v.play().catch(() => {});
     } else {
       if (!v.paused) v.pause();
       if (Math.abs(v.currentTime - want) > 0.02) v.currentTime = want;
@@ -246,7 +247,7 @@ export function preview(tl) {
           n.e,
           s,
           1,
-          loud(o, k) + (o.type === 'music' ? (A.P.music?.level ?? -14) - 4 : 0),
+          loud(o, k) + (o.type === 'music' ? (A.P?.music?.level ?? -14) - 4 : 0),
           tl.playing,
           o.muted || quiet(o.track),
         );
@@ -273,17 +274,16 @@ export function preview(tl) {
       const m = media(o.src),
         b = inset(o, m, S);
       const near = closer(o, b);
-      put(
-        n.v,
-        b.cover
+      const all = b.cover
           ? box({ zoom: o.zoom, x: o.cropX, y: o.cropY }, m, S)
           : { left: b.left - near.x, top: b.top - near.y, w: near.w, h: near.h },
-      );
-      const open = !b.cover && o.zoom > 1;
-      n.v.style.clipPath = open
-        ? `inset(${near.y}px ${near.w - b.w - near.x}px ${near.h - b.h - near.y}px ${near.x}px)`
-        : '';
-      n.v.style.transformOrigin = open ? `${near.x + b.w / 2}px ${near.y + b.h / 2}px` : '';
+        cx = b.left - all.left,
+        cy = b.top - all.top;
+      put(n.v, all);
+      // Only the part inside its frame is seen, and it turns around the middle of that
+      n.v.style.clipPath =
+        b.cover || o.zoom > 1 ? `inset(${cy}px ${all.w - b.w - cx}px ${all.h - b.h - cy}px ${cx}px)` : '';
+      n.v.style.transformOrigin = `${cx + b.w / 2}px ${cy + b.h / 2}px`;
       n.v.style.transform = o.rotate ? `rotate(${o.rotate}deg)` : '';
       n.v.style.opacity = o.opacity ?? 1;
       if (m.kind !== 'image')

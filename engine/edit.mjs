@@ -361,7 +361,7 @@ Placed over the clips. Each needs "time", or "clip" and "offset" (it then follow
   {"op":"split","id":"o3","time":6}                 for everything placed too
   {"op":"split","time":6,"all":true}                everything at this time, on all tracks that are not locked
   {"op":"remove","id":"o3","close":true}            and close the gap: what comes later on this track moves up
-  {"op":"mark","time":12,"name":".."}               a marker, only for editing; {"op":"mark-remove","id":"m1"}
+  {"op":"mark","time":12,"name":".."}               a marker, only for editing. {"op":"mark-set","id":"m1","time":14,"name":".."} changes it, {"op":"mark-remove","id":"m1"} removes it
 Tracks: the first one lies on top and covers those below. "visual" tracks hold videos, photos, text and shapes, "sound" tracks what is heard. Make as many as you need.
 The main row (scenes, or the joined clips) is the track "main": tracks below it lie behind it, and are seen where it is smaller, transparent or hidden.
   {"op":"track-add","kind":"visual","name":"Notes"}            "index" 0 is the top
@@ -561,7 +561,7 @@ function change(e, M, q, scripted) {
   if (
     scripted &&
     (['add', 'cut', 'move', 'format'].includes(q.op) ||
-      (q.op === 'split' && q.id === undefined) ||
+      (q.op === 'split' && q.id === undefined && !q.all) ||
       (isClip && !q.op.startsWith('track-')))
   )
     throw Error(SCENES);
@@ -607,6 +607,7 @@ function change(e, M, q, scripted) {
       )
         continue;
       if (!rules[k]) throw Error(`"${k}" cannot be used here. Possible: ${Object.keys(rules).join(', ')}.`);
+      if (v === null && k === 'text') throw Error('The text is empty. Use "remove" to take it away.');
       if (v === null) delete o[k];
       else o[k] = rules[k](v);
     }
@@ -695,7 +696,8 @@ function change(e, M, q, scripted) {
   if (
     e.base?.video?.locked &&
     (['add', 'cut', 'move'].includes(q.op) ||
-      (['set', 'split', 'trim', 'remove'].includes(q.op) && (isClip || q.id === undefined)))
+      (['set', 'split', 'trim', 'remove', 'duplicate'].includes(q.op) && (isClip || (q.id === undefined && !q.all))) ||
+      (q.op === 'paste' && q.item && !q.item.type))
   )
     throw Error('The video track is locked. Unlock it first.');
   const drop = id => {
@@ -761,6 +763,7 @@ function change(e, M, q, scripted) {
       const o = item(q.id);
       const said = o.text;
       props(o, OVER[o.type]);
+      if ('text' in q && !o.text) throw Error('The text is empty. Use "remove" to take it away.');
       if ('time' in q || 'dur' in q) explicit(o, placeOf(o));
       if ('time' in q || 'clip' in q || 'offset' in q) anchor(o);
       if ('dur' in q && o.type !== 'voice') o.dur = num(q.dur, 0.1, 36000, 'dur');
@@ -938,7 +941,7 @@ function change(e, M, q, scripted) {
           o.leave = 'none';
           b.enter = 'none';
         }
-        if (o.fadeOut !== undefined || HEARD.includes(o.type)) {
+        if (o.fadeOut !== undefined || o.volume !== undefined || HEARD.includes(o.type)) {
           o.fadeOut = 0;
           b.fadeIn = 0;
         }
@@ -1097,7 +1100,7 @@ function change(e, M, q, scripted) {
           throw Error(q.op === 'sound' ? 'This media has no sound.' : 'This media has no picture.');
         o.src = q.src;
         const rest = m.kind === 'image' ? 4 : Math.max(0.1, m.duration - (+q.in || 0));
-        o.dur = num(q.dur ?? (q.op === 'picture' ? Math.min(4, rest) : rest), 0.1, 3600, 'dur');
+        o.dur = num(q.dur ?? (q.op === 'picture' ? Math.min(4, rest) : rest), 0.1, 36000, 'dur');
         if (m.kind !== 'image') o.dur = r3(Math.min(o.dur, rest / (+q.speed || 1)));
         if (q.op === 'picture' && m.audio && q.volume === undefined) o.volume = 0;
       }
@@ -1150,6 +1153,23 @@ export const changeMedia = (n, f) =>
     C.saveJson(list(n), m);
     return r;
   });
+// The first change after an update writes the music of project.json onto its track, also in the steps for Undo
+function settle(n, now, e, h, back = false) {
+  const m = L.settings(n).music;
+  if (!m?.file || !now.clips.length) return e;
+  const t = now.over.find(o => o.type === 'music'),
+    old = plain(n),
+    add = s => {
+      if (!t || !Array.isArray(s?.over) || s.over.some(o => o.type === 'music')) return s;
+      const c = withMusic(n, { ...old, ...tidy(s, film(n)), clips: old.clips });
+      return { ...s, tracks: c.tracks, over: [...s.over, c.over.at(-1)], base: c.base };
+    };
+  if (!old.over.some(o => o.type === 'music')) for (const k of ['undo', 'redo']) h[k] = h[k].map(add);
+  if (back && !e.over.some(o => o.type === 'music')) e = withMusic(n, e);
+  const { file: _, about, ...rest } = m;
+  L.setSettings(n, { music: rest });
+  return e;
+}
 // ops: one or many. version: the timeline the change was based on; if it is older than the current one, the change is refused.
 export const apply = (n, ops, /** @type {{version?: number}} */ { version } = {}) =>
   locked(n, () => {
@@ -1190,21 +1210,7 @@ export const apply = (n, ops, /** @type {{version?: number}} */ { version } = {}
       h.redo = [];
     }
     e.version = now.version + 1;
-    // The first change after an update writes the music of project.json onto its track, also in the steps for Undo
-    const m = L.settings(n).music;
-    if (m?.file && now.clips.length) {
-      const t = now.over.find(o => o.type === 'music'),
-        old = plain(n),
-        add = s => {
-          if (!t || !Array.isArray(s?.over) || s.over.some(o => o.type === 'music')) return s;
-          const c = withMusic(n, { ...old, ...tidy(s, film(n)), clips: old.clips });
-          return { ...s, tracks: c.tracks, over: [...s.over, c.over.at(-1)], base: c.base };
-        };
-      if (!old.over.some(o => o.type === 'music')) for (const k of ['undo', 'redo']) h[k] = h[k].map(add);
-      if (['undo', 'redo'].includes(ops[0].op) && !e.over.some(o => o.type === 'music')) e = withMusic(n, e);
-      const { file: _, about, ...rest } = m;
-      L.setSettings(n, { music: rest });
-    }
+    e = settle(n, now, e, h, ['undo', 'redo'].includes(ops[0].op));
     C.saveJson(past(n), h);
     C.saveJson(file(n), store(n, e));
     return { ids, edit: { ...e, fps: now.fps } };
@@ -1227,6 +1233,7 @@ export const setVoice = (n, id, pcm, kind) =>
     delete o.in;
     o.dur = Math.round((pcm.length / L.RATE) * 1000) / 1000;
     e.version++;
+    settle(n, e, e, h);
     C.saveJson(past(n), h);
     C.saveJson(file(n), store(n, e));
     return e;

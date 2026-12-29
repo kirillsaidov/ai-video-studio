@@ -38,6 +38,7 @@ export const run = (cmd, args, { onLine, cwd, out } = {}) =>
 export const home = (n, id) => `${L.dir(n)}/build/media/${id}`;
 // footage:<path> = in FOOTAGE_DIR; anything else = inside the video's folder
 export function source(n, m) {
+  if (!m) throw Error('This file was deleted from the project. Take it off the timeline, or add it again.');
   const [base, rel] = m.file.startsWith('footage:') ? [L.footage(), m.file.slice(8)] : [L.dir(n), m.file];
   if (!base) throw Error('FOOTAGE_DIR is not set, so this footage cannot be found.');
   const f = path.resolve(base, rel);

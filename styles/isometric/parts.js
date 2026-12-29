@@ -217,6 +217,8 @@ Object.assign(
           [bx, by] = points[0],
           f = faces(c, bx - size / 2, by - size / 2, 0.1, size, size, size);
         g.innerHTML = `<polygon points="${flat(f.left)}" fill="${shade(color, 0.86)}"/><polygon points="${flat(f.right)}" fill="${shade(color, 0.66)}"/><polygon points="${flat(f.top)}" fill="${shade(color, 1.22)}"/>`;
+        // It lies above everything, so nothing drawn later is put in before it
+        c._iso.list.splice(c._iso.list.indexOf(g), 1);
         c._iso.g.append(g);
         c.on(n => {
           const e = every ? (n - t) % every : n - t,

@@ -130,7 +130,10 @@ if (cmd === 'do')
     if (!name) {
       for (const a of X.list())
         console.log(
-          `${a.name}${a.in.length ? ' {' + a.in.map(f => f.name + (f.required ? '' : '?')).join(', ') + '}' : ''}\n    ${a.about.split('\n')[0]}${a.paid ? ' Costs money.' : ''}`,
+          `${a.name}${a.in.length ? ' {' + a.in.map(f => f.name + (f.required ? '' : '?')).join(', ') + '}' : ''}\n    ${a.about.split('\n')[0]}${a.paid ? ' Costs money.' : ''}${a.in
+            .filter(f => f.about)
+            .map(f => `\n      ${f.name}: ${f.about.split('\n')[0].slice(0, 300)}`)
+            .join('')}`,
         );
       process.exit();
     }
@@ -178,7 +181,9 @@ if (cmd === 'schedule' || cmd === 'work' || cmd === 'ask')
     const R = await import('./engine/runner.mjs'),
       { moment } = await import('./engine/dates.mjs'),
       zone = (await import('./engine/zone.mjs')).home(),
-      when = t => (t ? moment(t, zone) : '');
+      when = t => (t ? moment(t, zone) : ''),
+      // The same checks and rights as on the page
+      act = async (a, x) => (await import('./engine/actions.mjs')).run(a, x, { via: 'command' });
     if (cmd === 'work') await R.make(name);
     else if (cmd === 'ask') {
       const id = process.env.STUDIO_RUN_ID;
@@ -193,21 +198,21 @@ if (cmd === 'schedule' || cmd === 'work' || cmd === 'ask')
       } catch (e) {
         die('This is not valid JSON: ' + e.message);
       }
-      const i = await R.add(x);
+      const i = await act('schedule.add', { order: x });
       console.log(
         `Planned: ${i.id}, ${i.next <= Date.now() ? 'as soon as the studio is free' : when(i.next)}.${C.get('schedule.on') ? '' : ' Scheduled videos are still turned off in Settings (schedule.on).'}`,
       );
     } else if (name === 'remove') {
-      await R.remove(rest[0]);
+      await act('schedule.remove', { id: rest[0] });
       console.log('Removed.');
     } else if (name === 'run') {
-      await R.runNow(rest[0]);
+      await act('schedule.run', { id: rest[0] });
       console.log('It starts as soon as the studio is free.');
     } else if (name === 'answer') {
-      await R.answer(rest[0], rest.slice(1).join(' '));
+      await act('schedule.answer', { id: rest[0], text: rest.slice(1).join(' ') });
       console.log('It continues.');
     } else if (name === 'continue') {
-      await R.resume(rest[0]);
+      await act('schedule.continue', { id: rest[0] });
       console.log('It continues.');
     } else if (name === 'stop') {
       const r = R.load(rest[0]);
@@ -822,6 +827,11 @@ if (cmd === 'times') {
   console.log(out);
 } else if (cmd === 'guide' || cmd === 'clean') console.log(await picture(cmd));
 else if (cmd === 'final') {
+  try {
+    (await import('./engine/film.mjs')).whole(name);
+  } catch (e) {
+    die(e.message);
+  }
   const gaps = T.flatMap((s, i) =>
     L.recordedIn(name, i + 1, s).map((r, k) => (r ? null : `scene ${i + 1}, sentence ${k + 1}`)),
   ).filter(Boolean);
@@ -1048,9 +1058,10 @@ else if (cmd === 'final') {
   let file, tune;
   try {
     if (cmd === 'music') {
-      const x = { style: rest[0] };
+      const named = rest[0] && !rest[0].startsWith('--'),
+        x = named ? { style: rest[0] } : {};
       let always = false;
-      for (let i = 1; i < rest.length; i++) {
+      for (let i = named ? 1 : 0; i < rest.length; i++) {
         const k = rest[i].replace(/^--/, '');
         if (k === rest[i]) x.seed = k;
         else if (k === 'use') always = true;

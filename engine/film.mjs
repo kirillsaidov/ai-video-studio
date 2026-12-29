@@ -22,6 +22,7 @@ import {
   blurBox,
   windowOf,
   closer,
+  fadesOf,
 } from './layout.mjs';
 import * as Out from './output.mjs';
 const RATE = L.RATE;
@@ -436,6 +437,7 @@ async function picture(n, e, size, progress, o) {
 // Titles and pictures over a finished picture; also used for videos with a script
 // Pictures of drawn scenes, with what lies over them on the tracks. Below 1080 lines there may be the narration, which stays.
 export async function cover(n, shots) {
+  whole(n);
   const e = E.load(n);
   const l = layout(e);
   if (!shots.length || !covered(e, l)) return;
@@ -656,7 +658,7 @@ async function sound(n, e, FPS) {
       media[o.src].audio &&
       (o.volume ?? 0) > -60
     )
-      lay(cam, await heardOf(n, o, media[o.src], len), o.start, len, o.fadeIn ?? 0.05, o.fadeOut ?? 0.3);
+      lay(cam, await heardOf(n, o, media[o.src], len), o.start, len, fadesOf(o).a, fadesOf(o).z);
   }
   const a = dir + '/camera.wav',
     v = dir + '/voice.wav',
@@ -801,7 +803,7 @@ export async function withSounds(n, l, wav, seconds, dir) {
   for (const o of S) {
     const len = Math.round((Math.min(o.end, l.duration) - o.start) * RATE);
     if (len > 0 && (o.volume ?? 0) > -60)
-      lay(bus, await heardOf(n, o, media[o.src], len), o.start, len, o.fadeIn ?? 0.05, o.fadeOut ?? 0.3);
+      lay(bus, await heardOf(n, o, media[o.src], len), o.start, len, fadesOf(o).a, fadesOf(o).z);
   }
   const a = dir + '/sounds.wav',
     out = dir + '/sound.wav';
@@ -824,7 +826,7 @@ export async function withSounds(n, l, wav, seconds, dir) {
 export async function render(n, progress = () => {}, want = {}) {
   const o = Out.spec(n, want),
     e = { ...E.load(n), fps: o.fps },
-    bad = problems(n).filter(p => /no voice yet|empty|missing|outside|FOOTAGE/.test(p));
+    bad = problems(n).filter(p => /no voice yet|empty|missing|deleted|outside|FOOTAGE/.test(p));
   if (bad.length) throw Error(bad.slice(0, 5).join('\n'));
   const V = L.dir(n),
     l = layout(e),
@@ -870,7 +872,15 @@ export async function render(n, progress = () => {}, want = {}) {
   return main;
 }
 // Single pictures of the timeline, exactly as they will be in the video
+// Undo can bring back what lay on the timeline, but not a file that was deleted
+export function whole(n) {
+  const m = E.media(n),
+    e = E.load(n);
+  for (const x of new Set([...e.clips, ...e.over].map(x => x.src).filter(x => x && x !== 'scene')))
+    if (!m[x]) throw Error(`${x}: This file was deleted from the project. Take it off the timeline, or add it again.`);
+}
 export async function stills(n, times, size) {
+  whole(n);
   const e = E.load(n),
     l = layout(e),
     media = E.media(n),

@@ -63,8 +63,11 @@ export function menus(tl) {
   const paste = (time = tl.t, track) => {
     if (!tl.clip.length) return;
     const c = at(tl.L, time)?.clip;
+    // Clips are put in right after the one at the cursor, so the last one goes first
+    const clips = tl.clip.filter(x => x.clip);
+    if (c) clips.reverse();
     return go(
-      tl.clip.map(x =>
+      [...clips, ...tl.clip.filter(x => !x.clip)].map(x =>
         x.clip
           ? { op: 'paste', item: x.item, ...(c ? { after: c.id } : {}) }
           : {
@@ -372,10 +375,12 @@ export function menus(tl) {
     'pointerdown',
     e => {
       letGo();
+      tl.held = false;
       if (e.pointerType !== 'touch' || !e.isPrimary) return;
       const { target, clientX, clientY } = e;
       finger = { x: clientX, y: clientY };
       finger.timer = setTimeout(() => {
+        tl.held = true;
         target.closest('.block')?.classList.add('held');
         target.dispatchEvent(
           new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX, clientY, buttons: 1 }),
