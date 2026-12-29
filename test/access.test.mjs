@@ -87,6 +87,20 @@ test('a user has own videos and no others', async () => {
   assert.equal((await call('/videos/hers/SCRIPT.md', { cookie: anna })).status, 200);
   assert.equal((await call('/videos/hers/SCRIPT.md')).status, 401);
 });
+test('nobody copies files from the videos of another user', async () => {
+  fs.mkdirSync(s.dir + '/videos/mine/assets', { recursive: true });
+  fs.writeFileSync(s.dir + '/videos/mine/assets/secret.txt', 'secret');
+  fs.mkdirSync(s.dir + '/videos/@anna/hers/assets', { recursive: true });
+  for (const from of ['mine', '../mine', '@anna/../mine'])
+    assert.notEqual(
+      (await doit(anna, 'files.copy', { project: 'hers', from, file: 'assets/secret.txt' })).status,
+      200,
+      from,
+    );
+  assert.notEqual((await doit(admin, 'files.copy', { project: 'mine', from: 'hers', file: 'SCRIPT.md' })).status, 200);
+  assert.deepEqual(fs.readdirSync(s.dir + '/videos/@anna/hers/assets'), []);
+  fs.rmSync(s.dir + '/videos/mine/assets/secret.txt');
+});
 test('every action refuses who may not use it', async () => {
   const { actions } = (await call('/api/actions', { cookie: admin })).x;
   assert.ok(actions.length > 70);

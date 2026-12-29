@@ -1,6 +1,8 @@
 // Every file of a project that a person may want to see, use, download or delete.
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
+import { pipeline } from 'stream/promises';
 import * as C from './config.mjs';
 import * as L from './lib.mjs';
 import * as E from './edit.mjs';
@@ -181,17 +183,82 @@ const safe = v => {
   return v;
 };
 // Where an uploaded file goes
-export function place(n, name) {
+export function place(n, name, folder = '') {
   name = safe(name);
   const kind = kindOf(name);
   if (!kind) throw Error('This kind of file cannot be used.');
-  const d = kind === 'document' ? 'notes' : L.kind(n) === 'footage' ? 'footage' : 'assets',
+  const d = folder || (kind === 'document' ? 'notes' : L.kind(n) === 'footage' ? 'footage' : 'assets'),
     ext = path.extname(name);
   fs.mkdirSync(`${L.dir(n)}/${d}`, { recursive: true });
   let f = name,
     k = 2;
   while (fs.existsSync(`${L.dir(n)}/${d}/${f}`)) f = `${path.basename(name, ext)}-${k++}${ext}`;
   return { file: `${d}/${f}`, kind };
+}
+const sum = async f => {
+  const h = crypto.createHash('sha1');
+  await pipeline(fs.createReadStream(f), h);
+  return h.digest('hex');
+};
+// Take a file from another video. It is a real copy, so what happens to the other video later does not matter.
+// The answer has `add` when the file still has to be prepared for the timeline.
+export async function copy(n, from, f, name) {
+  if (n === from) throw Error('This is the same video. Choose another one to copy from.');
+  const x = list(from).find(x => x.file === f || x.id === f),
+    film = L.kind(n) === 'footage';
+  if (x?.origin === 'project' || (!x && /^(code\/|[\w-]+\.(md|js|json)$)/.test(f)))
+    throw Error(
+      'Scripts and scenes belong to their video. Read them with text.read and write what fits into this one.',
+    );
+  if (!x) throw Error(`There is no file "${f}" in that video.`);
+  if (x.missing) throw Error('The original is not in the footage folder any more.');
+  // It stays where it is; both videos point at it
+  if (x.external) return { file: x.file, kind: x.kind, add: x.file.slice(8), original: true };
+  const src = M.source(from, { file: x.file }),
+    music = /^audio\/music-/.test(x.file),
+    ext = path.extname(x.file);
+  let to = name ? safe(name) : x.name;
+  if (name && path.extname(to).toLowerCase() !== ext.toLowerCase()) to += ext;
+  // "final.mp4" or "3.wav" would say nothing in another video
+  if (!name && ['result', 'recording'].includes(x.origin)) to = safe(`${from}-${x.file.split('/').slice(1).join('-')}`);
+  if (music && !/^music-/.test(to)) to = 'music-' + to;
+  const same = list(n).filter(y => !y.external && y.kind === x.kind && y.bytes === x.bytes && y.origin !== 'project');
+  if (same.length) {
+    const s = await sum(src);
+    for (const y of same)
+      if ((await sum(M.source(n, { file: y.file }))) === s)
+        return {
+          file: y.file,
+          kind: y.kind,
+          same: true,
+          ...(film && !y.id && y.kind !== 'document' ? { add: y.file } : {}),
+        };
+  }
+  const made = G.made(from).find(g => g.file === x.file),
+    p = place(n, to, music ? 'audio' : made ? 'assets' : ''),
+    t = `${L.dir(n)}/${p.file}`,
+    part = `${t}.${crypto.randomUUID().slice(0, 8)}.part`;
+  try {
+    await fs.promises.copyFile(src, part, fs.constants.COPYFILE_FICLONE);
+    // Fails when another one took the name in the meantime
+    await fs.promises.link(part, t).catch(e => {
+      if (e.code === 'EEXIST') throw Error(`"${path.basename(t)}" already exists.`);
+      return fs.promises.copyFile(part, t, fs.constants.COPYFILE_EXCL);
+    });
+  } finally {
+    fs.rmSync(part, { force: true });
+  }
+  if (made) G.note(n, { ...made, file: p.file });
+  else if (x.origin === 'generated' || (x.origin === 'result' && G.used(from).length))
+    G.note(n, {
+      file: p.file,
+      kind: x.kind,
+      prompt: 'From another video, with generated pictures',
+      at: new Date().toISOString(),
+    });
+  const r = music && Tunes.recordOf(from, x.file);
+  if (r) Tunes.record(n, { ...r, file: p.file });
+  return { ...p, ...(film && p.kind !== 'document' && !music && !/\.svg$/i.test(t) ? { add: p.file } : {}) };
 }
 // A sound file of the project as the voice of a sentence, a scene, the whole video, or a voice-over over footage. Longer files are split at the pauses.
 export async function asVoice(

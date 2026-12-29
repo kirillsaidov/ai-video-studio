@@ -11,6 +11,7 @@ by you and by the user. Originals are never changed.
 - `media <video> add <folder>` if nothing is there yet, then `media <video>` for the list.
 - For each video: `media <video> <name>` (shots, shake, sharpness, loudness, words) and `media <video> <name> pictures`; open every picture it prints.
   The times on the pictures are seconds in that file. Look closer with `pictures 12-20`.
+- Something from another video of the user, such as an intro or music: `do files.copy '{"project":"...","from":"...","file":"..."}'`. It is a copy; the other video stays as it is.
 - Speech: if recognition is set up, `transcribe <video>`. If not, say what it would add and let the user decide.
 - You cannot hear. Loudness and words tell you where something is said or happens; ask the user about sound that matters.
 

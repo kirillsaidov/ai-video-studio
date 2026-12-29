@@ -41,8 +41,8 @@ export function mediaPage(A) {
       ['audio', 'Audio'],
       ['document', 'Documents'],
     ];
-  const url = (f, dl) =>
-      `/api/projects/${A.P.name}/files/get?file=${encodeURIComponent(f.file)}${dl ? '&download=1' : ''}&v=${Math.round(f.at)}`,
+  const url = (f, dl, n = A.P.name) =>
+      `/api/projects/${n}/files/get?file=${encodeURIComponent(f.file)}${dl ? '&download=1' : ''}&v=${Math.round(f.at)}`,
     big = b =>
       b >= 1e9
         ? (b / 1e9).toFixed(1) + ' GB'
@@ -106,14 +106,8 @@ export function mediaPage(A) {
       b.setAttribute('aria-pressed', k === kind);
     }
   }
-  function card(f) {
-    const c = el('figure'),
-      s = el('button', 'shot'),
-      cap = el('figcaption'),
-      t = el('div');
-    s.type = 'button';
-    s.setAttribute('aria-label', 'Look at ' + (f.label || f.name));
-    s.onclick = () => look(f);
+  // What a file looks like, also one of another video
+  function picture(s, f, n) {
     if (f.missing) s.textContent = 'Missing';
     else if (f.kind === 'image' || (f.kind === 'video' && f.id && f.ready)) {
       const i = el('img');
@@ -122,22 +116,32 @@ export function mediaPage(A) {
       i.src =
         f.kind === 'image'
           ? f.id && f.ready
-            ? `/videos/${A.P.name}/build/media/${f.id}/proxy.jpg`
-            : url(f)
-          : `/videos/${A.P.name}/build/media/${f.id}/thumb.jpg`;
+            ? `/videos/${n}/build/media/${f.id}/proxy.jpg`
+            : url(f, false, n)
+          : `/videos/${n}/build/media/${f.id}/thumb.jpg`;
       s.append(i);
     } else if (f.kind === 'video') {
       const v = el('video');
       v.preload = 'metadata';
       v.muted = true;
-      v.src = url(f) + '#t=0.5';
+      v.src = url(f, false, n) + '#t=0.5';
       v.style.cssText = 'width:100%;height:100%';
       s.append(v);
     } else if (f.kind === 'audio') {
       const cv = el('canvas');
       s.append(cv);
-      seen(cv, async () => wave(cv, await peaks(A.P.name, 'file:' + f.file), css('--accent-ink')));
+      seen(cv, async () => wave(cv, await peaks(n, 'file:' + f.file), css('--accent-ink')));
     } else s.textContent = f.name.split('.').pop().toUpperCase();
+  }
+  function card(f) {
+    const c = el('figure'),
+      s = el('button', 'shot'),
+      cap = el('figcaption'),
+      t = el('div');
+    s.type = 'button';
+    s.setAttribute('aria-label', 'Look at ' + (f.label || f.name));
+    s.onclick = () => look(f);
+    picture(s, f, A.P.name);
     t.append(
       el('b', '', f.label || f.name),
       el('small', '', [from(f), len(f.duration), f.used ? 'used' : '', big(f.bytes)].filter(Boolean).join(', ')),
@@ -229,7 +233,8 @@ export function mediaPage(A) {
           }),
         },
     ]);
-  async function look(f) {
+  async function look(f, n = A.P.name) {
+    const mine = n === A.P.name;
     const d = $('mediabox'),
       s = $('mshow');
     $('mtitle').textContent = f.label || f.name;
@@ -237,7 +242,7 @@ export function mediaPage(A) {
     if (f.missing) s.append(el('p', 'bad', 'The original is not in the footage folder any more.'));
     else if (f.kind === 'image') {
       const i = el('img');
-      i.src = url(f);
+      i.src = url(f, false, n);
       i.alt = f.prompt || f.name;
       s.append(i);
     } else if (f.kind === 'video' || f.kind === 'audio') {
@@ -245,8 +250,8 @@ export function mediaPage(A) {
       v.controls = true;
       v.src =
         f.id && f.ready && f.external
-          ? `/videos/${A.P.name}/build/media/${f.id}/proxy.${f.kind === 'video' ? 'mp4' : 'm4a'}`
-          : url(f);
+          ? `/videos/${n}/build/media/${f.id}/proxy.${f.kind === 'video' ? 'mp4' : 'm4a'}`
+          : url(f, false, n);
       s.append(v);
     } else
       s.append(
@@ -255,7 +260,7 @@ export function mediaPage(A) {
           '',
           /\.(pdf|docx?|xlsx?|pptx?)$/i.test(f.file)
             ? 'Download this file to read it.'
-            : (await (await fetch(url(f))).text()).slice(0, 200000),
+            : (await (await fetch(url(f, false, n))).text()).slice(0, 200000),
         ),
       );
     $('mabout').textContent = [
@@ -276,7 +281,8 @@ export function mediaPage(A) {
       };
     m.replaceChildren(
       ...[
-        usable(f) &&
+        mine &&
+          usable(f) &&
           b(
             'Put on the timeline',
             safe(async () => {
@@ -286,7 +292,7 @@ export function mediaPage(A) {
           ),
         !f.missing &&
           b('Download', () => {
-            location.href = url(f, true);
+            location.href = url(f, true, n);
           }),
         b('Close', () => d.close(), 'primary'),
       ].filter(Boolean),
@@ -309,6 +315,136 @@ export function mediaPage(A) {
     A.job();
     load();
   }
+  // Files of another video, to copy into this one
+  async function borrow() {
+    const to = A.P.name,
+      { projects } = await act('projects.list', { state: 'all' }),
+      l = projects.filter(p => p.name !== to);
+    if (!l.length) return toast('There is no other video yet.');
+    const d = el('dialog', 'borrow'),
+      pick = el('select'),
+      find = el('input'),
+      bar = el('div', 'mediabar'),
+      box = el('div', 'assets'),
+      none = el('p', 'dim'),
+      err = el('p', 'bad'),
+      m = el('menu'),
+      no = el('button', '', 'Close'),
+      yes = el('button', 'primary', 'Copy'),
+      on = new Set();
+    let files = [],
+      from = '',
+      copying = false;
+    d.setAttribute('aria-label', 'Copy from another video');
+    pick.setAttribute('aria-label', 'Video');
+    pick.append(new Option('Choose a video', ''), ...l.map(p => new Option(p.title || p.name, p.name)));
+    find.type = 'search';
+    find.placeholder = 'Search files';
+    find.setAttribute('aria-label', 'Search files of that video');
+    err.setAttribute('role', 'alert');
+    const count = () => {
+      yes.disabled = !on.size || copying;
+      yes.textContent = on.size > 1 ? `Copy ${on.size} files` : 'Copy';
+    };
+    const show = () => {
+      const q = find.value.toLowerCase(),
+        l = files.filter(f => `${f.name} ${f.label || ''} ${f.prompt || ''}`.toLowerCase().includes(q));
+      none.textContent = l.length
+        ? ''
+        : !from
+          ? 'Choose a video to see its files.'
+          : files.length
+            ? 'Nothing matches.'
+            : 'This video has no files to copy.';
+      none.hidden = !!l.length;
+      box.replaceChildren(
+        ...l.map(f => {
+          const c = el('figure'),
+            s = el('button', 'shot'),
+            cap = el('label', 'figcaption'),
+            t = el('div'),
+            k = el('input');
+          s.type = 'button';
+          s.setAttribute('aria-label', 'Look at ' + (f.label || f.name));
+          s.onclick = safe(() => look(f, from));
+          picture(s, f, from);
+          k.type = 'checkbox';
+          k.checked = on.has(f.file);
+          k.setAttribute('aria-label', 'Copy ' + (f.label || f.name));
+          k.onchange = () => {
+            k.checked ? on.add(f.file) : on.delete(f.file);
+            c.classList.toggle('on', k.checked);
+            count();
+          };
+          c.classList.toggle('on', k.checked);
+          t.append(
+            el('b', '', f.label || f.name),
+            el('small', '', [len(f.duration), big(f.bytes)].filter(Boolean).join(', ')),
+          );
+          t.firstChild.title = f.name;
+          cap.append(k, t);
+          c.append(s, cap);
+          return c;
+        }),
+      );
+    };
+    pick.onchange = safe(async () => {
+      const p = (from = pick.value);
+      on.clear();
+      files = [];
+      err.textContent = '';
+      count();
+      show();
+      if (!p) return;
+      const r = await act('files.list', { project: p });
+      if (from !== p) return;
+      files = r.files.filter(f => f.origin !== 'project' && !f.missing);
+      show();
+    });
+    find.oninput = show;
+    no.onclick = () => d.close();
+    d.oncancel = e => copying && e.preventDefault();
+    yes.onclick = async () => {
+      const all = [...on],
+        bad = [];
+      let here = 0;
+      copying = true;
+      no.disabled = pick.disabled = true;
+      count();
+      err.textContent = '';
+      for (const [i, file] of all.entries()) {
+        yes.textContent = `Copying ${i + 1} of ${all.length}`;
+        try {
+          if ((await act('files.copy', { project: to, from, file })).same) here++;
+          on.delete(file);
+        } catch (e) {
+          bad.push(e.message);
+        }
+      }
+      copying = no.disabled = pick.disabled = false;
+      count();
+      show();
+      if (A.P?.name === to) {
+        A.job();
+        load().catch(() => {});
+      }
+      if (bad.length) return void (err.textContent = [...new Set(bad)].join(' '));
+      d.close();
+      toast(
+        here === all.length
+          ? 'This video already has it.'
+          : `${all.length - here === 1 ? 'One file is' : `${all.length - here} files are`} copied.`,
+      );
+    };
+    d.onclose = () => d.remove();
+    m.append(no, yes);
+    bar.append(pick, find);
+    d.append(el('h2', '', 'From another video'), bar, none, box, err, m);
+    count();
+    show();
+    document.body.append(d);
+    d.showModal();
+  }
   let status;
   function open() {
     name = A.P.name;
@@ -319,6 +455,7 @@ export function mediaPage(A) {
       o = el('select'),
       u = el('select'),
       ub = el('button', '', 'Upload'),
+      other = el('button', '', 'From another video'),
       gen = el('button', 'primary', 'Generate');
     s.type = 'search';
     s.placeholder = 'Search files';
@@ -359,7 +496,8 @@ export function mediaPage(A) {
       panel.hidden = !making;
       if (making) generator();
     };
-    bar.append(s, o, u, ub, up, gen);
+    other.onclick = safe(borrow);
+    bar.append(s, o, u, ub, other, up, gen);
     const tabs = el('div', 'chips');
     tabs.setAttribute('role', 'group');
     tabs.setAttribute('aria-label', 'Kind');

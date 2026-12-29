@@ -16,6 +16,8 @@ the basic helpers in `engine/engine.js`.
 - Light up a piece: write `[[name:text]]` in output, terminal or compare text, then `c.mark(part,'name',from,to)`.
 - Something should change every few seconds, when the narration mentions it. Show one idea at a time. Text at least 26 px.
 - Make a part yourself with `c.add`, `c.show`, `c.on` if none fits. Drawing must depend only on the time given, never on clocks or randomness.
+- Another video of the user can be reused: read its `scenes.js` (`do text.read '{"project":"...","file":"scenes.js"}'`), and take pictures, clips and music with
+  `do files.copy '{"project":"...","from":"...","file":"assets/x.png"}'`; `do files.list` with the other project shows what it has. Adapt a scene to this script and style, say what you reused, and never change the other video.
 - Something small on top of a finished scene (a note, an arrow, a blurred area) can go on a track instead: see edit-footage, "Tracks and elements".
 - Colours: `window.THEME={red:'#...'}` at the top of `scenes.js`; coloured type names: `window.TYPES`.
 

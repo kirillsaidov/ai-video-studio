@@ -16,6 +16,8 @@ const book = n => L.dir(n) + '/audio/music.json',
       : [];
   };
 export const record = (n, x) => C.saveJson(book(n), [...records(n).filter(r => r.file !== x.file), x]);
+// How a piece was made, to take along with it
+export const recordOf = (n, file) => records(n).find(r => r.file === file);
 const lengths = new Map();
 // How long a sound file is, measured once
 export function secondsOf(f) {

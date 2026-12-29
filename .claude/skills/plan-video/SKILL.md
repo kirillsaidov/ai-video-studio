@@ -7,6 +7,7 @@ description: Plan a narrated video and write its script (PLAN.md and SCRIPT.md).
 0. **Style.** `node video.mjs project <video>` shows the chosen video style; its rules say what kind of story it needs. If it does not suit the subject, suggest another before writing.
    A video that does not exist yet: `node video.mjs new "<name>"`. Any name of up to 100 characters works; `do projects.rename` changes it later. The title on YouTube is a text of its own, see publish-video.
 1. **Know the subject.** For a library, read the library's README, docs, examples and the source behind anything you will claim. Run the examples.
+   Part of a series, or like an earlier video? `node video.mjs list` names the user's videos. Read the script and PLAN.md of those that fit, and keep what should stay the same: tone, characters, opening, recurring words. Do not repeat what was already explained.
 2. **Agree on the plan.** Ask who it is for and what they should be able to do afterwards, if that is unclear. Then propose, briefly:
    the one idea, the thread that carries it (usually one small real program that grows), the scenes, and the length. Wait for agreement.
 3. **PLAN.md**: audience, the idea, scenes, and every fact with where it was checked, including limits and what must not be claimed.

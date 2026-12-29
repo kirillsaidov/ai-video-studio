@@ -12,6 +12,8 @@ const list = n => L.dir(n) + '/generated.json',
   jobs = n => L.dir(n) + '/generating.json';
 export const made = n => C.readJson(list(n), []).filter(x => fs.existsSync(`${L.dir(n)}/${x.file}`));
 export const open = n => C.readJson(jobs(n), []);
+// A generated file from another video stays marked as generated
+export const note = (n, x) => C.saveJson(list(n), [...C.readJson(list(n), []).filter(y => y.file !== x.file), x]);
 const wait = ms => new Promise(r => setTimeout(r, ms)),
   POLL = () => +process.env.STUDIO_POLL || 5000;
 const ratioOf = n => {

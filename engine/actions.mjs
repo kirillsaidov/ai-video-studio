@@ -413,6 +413,21 @@ export const ACTIONS = {
     in: { project: P, file: 'text* The file as files.list gives it', name: 'text* The new name' },
     run: async x => ({ file: await Files.rename(exists(x.project), x.file, x.name) }),
   },
+  'files.copy': {
+    about:
+      'Take a picture, clip, sound, piece of music, document, recording or finished video from another video of the user, for example to keep the look of a series. files.list with the other project shows what it has. It is a copy: the other video is not changed, and nothing here is replaced. A file of the footage folder is not copied but used from there. Scripts and scenes: read them with text.read and write what fits.',
+    in: {
+      project: P,
+      from: "text* The other project's id or name",
+      file: 'text* The file as files.list gives it for the other project',
+      name: 'text Another name for it here',
+    },
+    async run(x, c) {
+      const from = L.find(x.from) ?? x.from,
+        { add, ...r } = await Files.copy(exists(x.project), exists(from), x.file, x.name);
+      return { ...r, ...(add ? { job: await c.job(x.project, 'media', ['add', add]) } : {}) };
+    },
+  },
   'files.delete': {
     about: 'Delete a file from a project. Originals in the footage folder stay.',
     in: { project: P, file: 'text* The file as files.list gives it' },
@@ -1527,9 +1542,9 @@ export async function run(name, input = {}, ctx = {}) {
   }
   return (await a.run(x, ctx)) ?? { ok: true };
 }
-// What a scheduled video may do without a person: look around, and work on its own project. Not other projects, settings, users, or another assistant.
+// What a scheduled video may do without a person: look around, and work on its own project. It may copy a file from another project, but not change one, nor settings, users, or another assistant.
 const ALONE =
-    /^(project\.set|text\.write|media\.|timeline\.|voice\.|image\.|clip\.|music\.|look\.|video\.|thumbnail\.|publish\.|repo\.|versions\.save|files\.rename)/,
+    /^(project\.set|text\.write|media\.|timeline\.|voice\.|image\.|clip\.|music\.|look\.|video\.|thumbnail\.|publish\.|repo\.|versions\.save|files\.rename|files\.copy)/,
   LOOK = /^(projects|options|versions|files|styles|models|spending)\./;
 export function alone(name, x, project) {
   const a = ACTIONS[name];

@@ -316,6 +316,62 @@ test('an earlier message being changed, and the buttons below the chat in one li
     fs.rmSync(file);
   }
 });
+test('messages that wait, and files of another video', async () => {
+  for (const n of ['line', 'donor']) await act('projects.create', { name: n });
+  fs.mkdirSync(s.video('donor') + '/assets', { recursive: true });
+  for (const n of ['a', 'b']) fs.writeFileSync(`${s.video('donor')}/assets/${n}.txt`, n);
+  const at = Date.now(),
+    file = s.dir + '/data/chats/line.json';
+  fs.mkdirSync(s.dir + '/data/chats', { recursive: true });
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      messages: [
+        { id: 'aq', role: 'user', text: 'Write a story about tea', at },
+        { id: 'a', role: 'assistant', tool: 'claude', text: '', steps: [], state: 'stopped', at, ended: at },
+      ],
+      queue: [
+        { id: 'b', text: 'Then draw the first scene', files: ['assets/tea.png'], at },
+        { id: 'c', text: 'Then check it', at },
+      ],
+      sessions: {},
+    }),
+  );
+  const { p, close } = await browser(s.url + '/#/line', { side: true });
+  try {
+    await p.locator('.queue li').nth(1).waitFor();
+    await each(
+      p,
+      [
+        ['how many', '.queue [role=status]'],
+        ['Continue queue', '.queue > .row button'],
+        ['the place', '.queue .nr'],
+        ['a message', '.queue .text p'],
+        ['its file', '.queue .chip'],
+        ['a sign', '.queue .tools button:not(:disabled)'],
+      ],
+      'd-queue',
+    );
+    await p.click('[data-view=media]');
+    await p.getByRole('button', { name: 'From another video' }).click();
+    await p.locator('.borrow select').selectOption('donor');
+    await p.getByLabel('Copy a.txt').check();
+    await each(
+      p,
+      [
+        ['a file', '.borrow figure.on b'],
+        ['its size', '.borrow figure.on small'],
+        ['a file without a picture', '.borrow .shot'],
+        ['Close', '.borrow menu button:not(.primary)'],
+        ['Copy', '.borrow menu .primary'],
+      ],
+      'd-borrow',
+    );
+  } finally {
+    await close();
+    fs.rmSync(file);
+  }
+});
 test('an order for a video: chosen days, dates and rules, and lists to choose from', async () => {
   const { p, close } = await browser(s.url + '/#schedule');
   try {

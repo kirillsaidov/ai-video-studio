@@ -12,6 +12,7 @@ import * as U from './users.mjs';
 import { run } from './media.mjs';
 const ABOUT = `This is a video studio. It makes narrated videos with drawn scenes, videos from footage, and videos from generated pictures.
 The usual way: create_project (choose the style, size and so on), add material with upload_file if there is any, then give the work to the studio's own assistant with ask_assistant and follow it with task_status. It writes the script, builds the scenes and checks them. When its state is "asked", show its question to the user and send the answer with ask_assistant. Several tasks can be given one after another: ask_assistant with "queue": true.
+For a series, copy_file takes pictures, clips and music from another project.
 The user normally records the narration themselves in the studio's page. Generate a voice only when they want that.
 Before large changes, keep the project with save_version; restore_version brings it back.
 To plan videos, turn the user's words into a rule, show what preview_schedule answers, then use schedule_video.
@@ -31,6 +32,7 @@ const TOOLS = {
   continue_assistant: 'assistant.continue',
   list_work: 'work.list',
   list_files: 'files.list',
+  copy_file: 'files.copy',
   message_queue: 'queue.list',
   read_text: 'text.read',
   write_text: 'text.write',
