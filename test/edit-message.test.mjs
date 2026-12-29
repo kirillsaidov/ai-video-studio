@@ -245,8 +245,9 @@ for (const [name, start, on, how] of [
           assert.ok(b.top - m.f > 5 && b.top - m.f < 12, what + JSON.stringify(m));
         }
         const gaps = m.b.slice(1).map((b, i) => b.left - m.b[i].right);
+        // One wide gap, between the choices and the buttons at the edge
         assert.ok(
-          gaps.slice(0, -1).every(g => near(g, gaps[0], 1)) && gaps.at(-1) >= gaps[0] - 1,
+          gaps.filter(g => !near(g, gaps[0], 1)).length <= 1 && Math.min(...gaps) >= gaps[0] - 1,
           what + JSON.stringify(gaps),
         );
         assert.ok(near(m.b.at(-1).right, m.right, 1), what + ' ends at the edge ' + JSON.stringify(m));

@@ -676,6 +676,12 @@ input[type='range']:disabled {
   max-width: min(560px, 92vw);
   overflow-wrap: anywhere;
 }
+/* Below, it would cover the message field */
+@media (max-width: 760px) {
+  #toast {
+    inset: 62px auto auto 50%;
+  }
+}
 #toast.bad {
   color: var(--bad);
 }
@@ -3583,6 +3589,8 @@ dialog.versions {
 }
 #say {
   gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
 }
 #say textarea {
   resize: none;
@@ -3608,7 +3616,7 @@ dialog.versions {
   min-width: 0;
   padding: 0;
 }
-#say .row > :is(.who, .perm) {
+#say .row > button:is(.who, .perm):not([hidden]) {
   flex: 0 1 auto;
   padding: 0 11px;
 }
@@ -3634,6 +3642,15 @@ dialog.versions {
 }
 #say :is(.who, .perm) .icon {
   flex: none;
+}
+/* With Stop and Send beside each other a narrow panel has no room for all the words */
+@container (max-width: 410px) {
+  #say .row:has(.stop:not([hidden])) > .perm span {
+    display: none;
+  }
+  #say .row:has(.stop:not([hidden])) > .grow {
+    display: none;
+  }
 }
 #say .risky {
   color: var(--bad);
@@ -4210,7 +4227,8 @@ dialog.versions {
     white-space: nowrap;
   }
 }
-#say :is(.send, .stop) {
+#say .stop:not([hidden]),
+#say .stop[hidden] + .send {
   margin-left: auto;
 }
 #how button[aria-pressed='true'],
@@ -4494,4 +4512,98 @@ dialog.versions {
 }
 .editing .bad {
   font-weight: 600;
+}
+
+/* Messages that wait for their turn */
+#chat .queue {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 74px;
+  max-height: 45%;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 14px;
+}
+#chat .queue[hidden] {
+  display: none;
+}
+.queue > .row {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: 0;
+  min-height: 32px;
+  color: var(--mute);
+}
+.queue > .row button {
+  color: var(--ink);
+  padding: 4px 12px;
+}
+.queue ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  min-height: 0;
+}
+.queue li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 0;
+}
+.queue li + li {
+  border-top: 1px solid var(--line);
+}
+.queue .nr {
+  flex: none;
+  min-width: 14px;
+  line-height: 28px;
+}
+.queue .text {
+  flex: 1;
+  min-width: 0;
+}
+.queue .text p {
+  margin: 3px 0;
+  line-height: 22px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.queue .tools {
+  display: flex;
+  flex: none;
+}
+.queue .tools .iconbtn {
+  width: 28px;
+  height: 28px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+.queue .tools .icon {
+  width: 16px;
+  height: 16px;
+}
+.queue .editing {
+  flex: 1;
+  min-width: 0;
+  padding: 3px;
+}
+@media (hover: none) {
+  .queue .tools .iconbtn {
+    width: 38px;
+    height: 38px;
+  }
+  .queue .nr {
+    line-height: 38px;
+  }
+  .queue .text p {
+    margin: 8px 0;
+  }
 }

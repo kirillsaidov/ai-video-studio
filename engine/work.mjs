@@ -79,6 +79,11 @@ const time = ms => {
 // What comes first, on the page and within a project
 const rank = x => ({ needs: 0, ended: 1, working: x.type === 'job' ? 3 : 2, waiting: 4 })[x.group];
 const status = x =>
+  (x.queue && x.group === 'ended' && !x.unread
+    ? { asked: 'Waits for your answer', failed: 'Stopped by a problem' }[x.state] || 'Stopped'
+    : doing(x)) +
+  (x.queue ? `. ${x.queue} ${x.group === 'ended' ? `message${x.queue === 1 ? '' : 's'}` : 'more'} waiting` : '');
+const doing = x =>
   x.group === 'needs'
     ? 'Needs your answer'
     : x.group === 'working'
@@ -102,9 +107,11 @@ const stops = x =>
 const goesOn = x =>
   x.type === 'assistant' && ['paused', 'failed', 'stopped'].includes(x.state)
     ? { do: 'assistant.continue', with: { project: x.project } }
-    : x.type === 'schedule' && ['failed', 'stopped'].includes(x.state)
-      ? { do: 'schedule.continue', with: { id: x.id } }
-      : null;
+    : x.queue && x.state === 'asked'
+      ? { do: 'queue.next', with: { project: x.project } }
+      : x.type === 'schedule' && ['failed', 'stopped'].includes(x.state)
+        ? { do: 'schedule.continue', with: { id: x.id } }
+        : null;
 // One card for each project: the most important that is unread, and what is going on
 function cards(l) {
   const by = new Map();
@@ -149,21 +156,24 @@ function cards(l) {
 }
 function gather({ brief, jobs }) {
   const l = [];
-  for (const { project, text, m } of Chat.latest()) {
-    const s = m.steps?.at(-1);
+  for (const { project, text, m, queue } of Chat.latest()) {
+    const s = m.steps?.at(-1),
+      // The next one is about to start
+      more = queue && m.state === 'done';
     l.push({
       id: m.id,
       type: 'assistant',
       project,
       title: text,
-      group: GROUP[m.state],
-      state: m.state,
+      group: more ? 'waiting' : GROUP[m.state],
+      state: more ? 'waiting' : m.state,
+      ...(queue ? { queue } : {}),
       label: A.ASSISTANTS[m.tool]?.label,
       at: m.at,
       // Only the time it worked, not the time it waited
       worked:
         (m.worked || 0) + (m.state === 'working' && m.from ? Date.now() - m.from : 0) || (m.ended ? m.ended - m.at : 0),
-      ended: m.ended,
+      ended: more ? undefined : m.ended,
       ...(m.until ? { until: m.until } : {}),
       say: Chat.why(m) || (m.state === 'working' && s ? { tool: s.tool, about: s.about } : ''),
       ...(m.error ? { error: m.error } : {}),
@@ -234,7 +244,7 @@ export function list(/** @type {{brief?: boolean, jobs?: any[]}} */ { brief, job
   }
   const live = l.filter(x => x.group !== 'ended').sort((a, b) => a.at - b.at),
     ended = l.filter(x => x.group === 'ended' && x.ended > Date.now() - DAYS).sort(by),
-    show = cards([...live.filter(x => x.group !== 'needs' || x.unread), ...ended.filter(x => x.unread)]);
+    show = cards([...live.filter(x => x.group !== 'needs' || x.unread), ...ended.filter(x => x.unread || x.queue)]);
   return {
     cards: show,
     items: [...live, ...ended.slice(0, 30)],

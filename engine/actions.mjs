@@ -940,13 +940,50 @@ export const ACTIONS = {
       model:
         'text Another model, only for this task: fable, opus, sonnet, haiku or default for Claude Code, the id of an OpenRouter model for OpenCode',
       files: 'list Files of the project it should look at',
+      queue:
+        'yes If the assistant is still working on this project, put the message behind the others that wait. It starts by itself when its turn comes',
     },
     run: x =>
       Chat.ask(exists(x.project), x.text, {
         with: x.with,
         model: x.model,
         files: some(x.project, x.files),
+        queue: !!x.queue,
       }),
+  },
+  'queue.list': {
+    about:
+      'Messages to the assistant that wait for their turn, in order. They start one after another by themselves. "held" (asked, failed or stopped) means that they wait until the assistant gets its answer, or until queue.next or assistant.continue.',
+    read: true,
+    in: { project: P },
+    run: x => Chat.queue(exists(x.project)),
+  },
+  'queue.change': {
+    about: 'Change a message that waits, or its place. The others keep their order.',
+    in: {
+      project: P,
+      id: 'text* Its id from queue.list',
+      text: 'text What it should say',
+      files: 'list Files of the project it should look at, in place of those it had. An empty list for none',
+      place: 'number Its new place, from 1',
+    },
+    run: x =>
+      Chat.requeue(exists(x.project), x.id, {
+        text: x.text,
+        files: x.files === undefined ? undefined : some(x.project, x.files),
+        place: x.place,
+      }),
+  },
+  'queue.remove': {
+    about: 'Take a message out of the queue. The others stay, in their order.',
+    in: { project: P, id: 'text* Its id from queue.list' },
+    run: x => Chat.unqueue(exists(x.project), x.id),
+  },
+  'queue.next': {
+    about:
+      'Start the next message that waits, although the assistant asked something, failed or was stopped. The others follow by themselves.',
+    in: { project: P },
+    run: x => Chat.goOn(exists(x.project)),
   },
   'assistant.edit': {
     about:
@@ -1041,10 +1078,10 @@ export const ACTIONS = {
       'The conversation about a project. "edit" marks the messages that assistant.edit can change; "changed" says that the video is not as it was before that message.',
     read: true,
     in: { project: P },
-    run: x => ({ messages: Chat.history(exists(x.project)) }),
+    run: x => ({ messages: Chat.history(exists(x.project)), ...Chat.queue(x.project) }),
   },
   'assistant.clear': {
-    about: 'Start a new conversation. The project stays as it is.',
+    about: 'Start a new conversation. Messages that wait in the queue go too. The project stays as it is.',
     in: { project: P },
     run: x => Chat.clear(exists(x.project)),
   },

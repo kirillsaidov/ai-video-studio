@@ -48,20 +48,27 @@ export function latest() {
     if (!s || !L.exists(n)) continue;
     let k = kept.get(`${d}/${f}`);
     if (k?.sig !== `${s.mtimeMs} ${s.size} ${s.ino}`) {
-      const ms = C.readJson(`${d}/${f}`, EMPTY).messages || [];
+      const all = C.readJson(`${d}/${f}`, EMPTY),
+        ms = all.messages || [];
       k = {
         sig: `${s.mtimeMs} ${s.size} ${s.ino}`,
         m: ms.at(-1)?.role === 'assistant' ? ms.at(-1) : null,
         text: ms.at(-2)?.text || '',
+        queue: all.queue?.length || 0,
       };
       kept.set(`${d}/${f}`, k);
     }
-    if (k.m) l.push({ project: n, text: k.text, m: now(k.m) });
+    if (k.m) l.push({ project: n, text: k.text, m: now(k.m), queue: k.queue });
   }
   return l;
 }
 export const busy = n => load(n).messages.at(-1)?.state === 'working';
-export const open = n => OPEN.includes(load(n).messages.at(-1)?.state);
+// Messages that wait in the queue start one after another, as long as each ends well. After a question, a problem or Stop they hold.
+const due = x => !!x.queue?.length && x.messages.at(-1)?.state === 'done';
+export const open = n => {
+  const x = load(n);
+  return OPEN.includes(x.messages.at(-1)?.state) || due(x);
+};
 // Why a request is not working at the moment, in words
 export function why(m) {
   if (m.state === 'waiting')
@@ -141,7 +148,7 @@ function allowed(n, text, want, model) {
   return [w, text];
 }
 const idle = (n, x) => {
-  if (OPEN.includes(x.messages.at(-1)?.state) && open(n))
+  if (OPEN.includes(x.messages.at(-1)?.state) && OPEN.includes(load(n).messages.at(-1)?.state))
     throw Error('The assistant is still working on this project. Wait, or stop it first.');
 };
 // How the video is before a request, to go back to. Without room for it the request is still worked on.
@@ -172,17 +179,40 @@ function push(x, id, w, { text, task, check, files, before, left }) {
 export async function ask(
   n,
   text,
-  /** @type {{with?: string, model?: string, files?: string[], task?: string, check?: boolean}} */ {
+  /** @type {{with?: string, model?: string, files?: string[], task?: string, check?: boolean, queue?: boolean}} */ {
     with: want,
     model,
     files = [],
     task,
     check,
+    queue,
   } = {},
 ) {
   const [w, said] = allowed(n, text, want, model),
-    id = crypto.randomUUID().slice(0, 8),
-    before = await keep(n, said);
+    id = crypto.randomUUID().slice(0, 8);
+  if (queue) {
+    // One that could give itself new work would never stop
+    if (process.env.STUDIO_AI)
+      throw Error('Only the user can add to the queue. Do what they asked for in this message.');
+    const place = await change(n, x => {
+      if (!OPEN.includes(load(n).messages.at(-1)?.state) && !due(x)) return 0;
+      const l = (x.queue ??= []);
+      if (l.length >= 50) throw Error('There are already 50 messages waiting.');
+      return l.push({
+        id,
+        text: said,
+        ...(files.length ? { files } : {}),
+        ...(want ? { with: want } : {}),
+        ...(model !== undefined ? { model } : {}),
+        at: Date.now(),
+      });
+    });
+    if (place) {
+      await beat();
+      return { id, queued: place };
+    }
+  }
+  const before = await keep(n, said);
   await change(n, x => {
     idle(n, x);
     push(x, id, w, { text: said, task, check, files, before });
@@ -242,6 +272,72 @@ export async function edit(
   });
   await beat();
   return { id: next, removed, state: load(n).messages.find(m => m.id === next)?.state };
+}
+// ---- messages that wait for their turn
+const waits = (x, id) => {
+  const i = (x.queue || []).findIndex(q => q.id === id);
+  if (i < 0) throw Error('This message is not waiting any more.');
+  return i;
+};
+const listed = (n, x = load(n)) => {
+  const l = x.queue || [];
+  return {
+    queue: l.map((q, i) => ({ ...q, place: i + 1 })),
+    // It starts only when the user answers or continues
+    ...(l.length && ends.includes(x.messages.at(-1)?.state) && !due(x) ? { held: x.messages.at(-1).state } : {}),
+  };
+};
+export { listed as queue };
+export async function requeue(
+  n,
+  id,
+  /** @type {{text?: string, files?: string[], place?: number}} */ { text, files, place } = {},
+) {
+  if (text !== undefined) [, text] = allowed(n, text);
+  await change(n, x => {
+    const i = waits(x, id),
+      q = x.queue[i];
+    if (text !== undefined) q.text = text;
+    if (files?.length) q.files = files;
+    else if (files) delete q.files;
+    if (place === undefined) return;
+    if (!Number.isInteger(place) || place < 1) throw Error('The place is a number from 1.');
+    x.queue.splice(i, 1);
+    x.queue.splice(Math.min(place - 1, x.queue.length), 0, q);
+  });
+  return listed(n);
+}
+export async function unqueue(n, id) {
+  await change(n, x => void x.queue?.splice(waits(x, id), 1));
+  return listed(n);
+}
+// The first one that waits becomes a request. now = also after a question, a problem or Stop.
+async function next(n, now = false) {
+  const first = load(n).queue?.[0];
+  if (!first) return null;
+  const w = which(n, first.with, first.model),
+    before = await keep(n, first.text);
+  return change(n, x => {
+    const q = x.queue?.[0];
+    if (!q || q.id !== first.id || OPEN.includes(x.messages.at(-1)?.state) || !(now || due(x))) return null;
+    x.queue.shift();
+    push(x, q.id, w, {
+      text: q.text,
+      // A file can be deleted while the message waits
+      files: q.files?.filter(f => !f.includes('/') || f.startsWith('footage:') || fs.existsSync(`${L.dir(n)}/${f}`)),
+      before,
+    });
+    return q.id;
+  });
+}
+export async function goOn(n) {
+  if (Spend.unattended()) throw Error('This is not possible while a scheduled video is being made.');
+  if (!load(n).queue?.length) throw Error('No message is waiting in this project.');
+  idle(n, load(n));
+  const id = await next(n, true);
+  await beat();
+  if (!id) throw Error('The queue has just changed. Look at it again.');
+  return { id, ...listed(n) };
 }
 const editable = m => m.role === 'user' && !m.task && !m.check;
 // The conversation as it is shown. edit: this message can be changed and sent again; changed: the video is not as it was before it
@@ -348,10 +444,24 @@ export const beat = (all = false) =>
     for (const u of users())
       await C.asUser(u, async () => {
         on.set(u, making());
-        for (const { project: n, m } of latest()) {
+        for (const { project: n, m, queue } of latest()) {
           if (m.state === 'working' && !gone(m)) on.set(u, on.get(u) + 1);
           if (!['waiting', 'paused'].includes(m.state)) {
             if (m.halt) await put(n, m.id, q => gone(q) && settle(q, { state: 'stopped' }));
+            if (queue && m.state === 'done' && (all || u === me)) {
+              // Without this it would try again and again, and nobody would know why nothing happens
+              const id = await next(n).catch(e =>
+                change(n, x => {
+                  if (!due(x)) return null;
+                  const q = x.queue.shift(),
+                    { tool: id, model } = x.messages.at(-1);
+                  push(x, q.id, { id, model }, q);
+                  settle(x.messages.at(-1), { state: 'failed', error: e.message });
+                  return null;
+                }),
+              );
+              if (id) line.push({ u, n, id, at: Date.now() });
+            }
             continue;
           }
           if (!all && u !== me) continue;
@@ -441,6 +551,7 @@ export const clear = n => {
     x.messages = [];
     x.sessions = {};
     delete x.points;
+    delete x.queue;
   });
 };
 const HOURS = 12;
@@ -499,7 +610,10 @@ export async function turn(n, id) {
     (u.left
       ? '\n\n(An earlier attempt at this was taken out of the conversation, but what it changed in the video is still there. Look at what is there first, then keep, change or replace it as this request needs.)'
       : '') +
-    (u.files?.length ? `\n\nThe user added these files to the project folder for this: ${u.files.join(', ')}` : '');
+    (u.files?.length ? `\n\nThe user added these files to the project folder for this: ${u.files.join(', ')}` : '') +
+    (x.queue?.length
+      ? `\n\n(${x.queue.length === 1 ? 'One more message of the user waits' : `${x.queue.length} more messages of the user wait`} for you after this one, and they may be away. Do only this one now. Decide small things yourself and say how you decided. End with a question only if you cannot go on without the answer, because it holds up the others. Before anything that costs money you still have to ask.)`
+      : '');
   // After an error that passes by itself. A step forward since the last one starts the count again.
   const pause = p => {
     const m = load(n).messages.find(m => m.id === id) || {},

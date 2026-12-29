@@ -101,7 +101,31 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
     missing = null, // the assistant of this project, when it cannot work yet
     saving = Promise.resolve();
   const drafts = new Map();
-  let half; // a message that was being changed when another project was opened
+  let half, // a message that was being changed when another project was opened
+    queue = [],
+    held = '', // why the queue does not go on by itself
+    lined = '';
+  const waiting = el('section', 'queue'),
+    count = el('span', 'grow'),
+    onward = el('button', '', 'Continue queue'),
+    ul = el('ol'),
+    top = el('div', 'row');
+  waiting.hidden = true;
+  waiting.setAttribute('aria-label', 'Waiting messages');
+  count.setAttribute('role', 'status');
+  top.append(count, onward);
+  waiting.append(top, ul);
+  onward.onclick = async () => {
+    onward.disabled = true;
+    try {
+      await act('queue.next', { project: get().name });
+      await poll();
+      down();
+    } catch (e) {
+      toast(e.message, true);
+    }
+    onward.disabled = false;
+  };
   talk.id = 'talk';
   talk.setAttribute('aria-live', 'polite');
   form.id = 'say';
@@ -143,7 +167,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
   const lack = el('div', 'news');
   lack.hidden = true;
   lack.setAttribute('role', 'status');
-  box.append(talk, news, lack, form);
+  box.append(talk, waiting, news, lack, form);
   const now = () => get()?.assistants?.find(a => a.current),
     ready = () => !!now()?.ready;
   let dot = false; // a reply was not read yet
@@ -182,8 +206,14 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
     down = () => (talk.scrollTop = talk.scrollHeight);
   t.addEventListener('input', () => {
     grow();
-    go.disabled = open() || !!missing || !t.value.trim();
+    sendable();
   });
+  // While it works, the message goes into the queue
+  const sendable = () => {
+    go.disabled = !!missing || !t.value.trim();
+    go.title = open() ? 'Send when its turn comes' : 'Send';
+    t.placeholder = open() ? 'Write the next message' : 'What should the assistant do?';
+  };
   const busy = () => last.at(-1)?.state === 'working',
     // Also in line or paused: it goes on by itself, so nothing else can be sent
     open = () => ['working', 'waiting', 'paused'].includes(last.at(-1)?.state),
@@ -301,47 +331,28 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
     }
     return d;
   }
-  // An earlier message becomes a field. Sending it removes everything below it.
-  function change(m, was = {}) {
-    if (editing) {
-      if (editing.id === m.id) return editing.t.focus();
-      close();
-    }
-    const n = nodes.get(m.id);
-    if (!n) return;
+  // A message as a field: its text, its files, and what else belongs to it
+  function writer({ label, text, files, yes: word, says, more = [], off = () => false, sends, closes }) {
     const f = el('form', 'editing'),
       t = el('textarea'),
       own = el('div', 'attached'),
-      back = el('label', 'takeback'),
-      box = el('input'),
       row = el('div', 'row'),
       no = el('button', '', 'Cancel'),
-      yes = el('button', 'primary', 'Send'),
-      note = el('p', 'dim', 'Everything below this message is removed.'),
-      e = { id: m.id, t, box, files: [...(was.files || m.files || [])], sending: false };
-    const size = () => {
+      yes = el('button', 'primary', word),
+      note = el('p', 'dim', says),
+      e = { f, t, files: [...files], sending: false };
+    e.size = () => {
       t.style.height = 'auto';
       t.style.height = Math.min(320, t.scrollHeight + 2) + 'px';
-      yes.disabled = e.sending || open() || !!missing || !t.value.trim();
+      yes.disabled = e.sending || off() || !t.value.trim();
     };
     const show = () => own.replaceChildren(...chipsOf(e.files, show));
-    // The video can change while this is open
-    e.look = x => {
-      back.hidden = !x?.changed;
-      if (back.hidden) box.checked = false;
-      size();
-    };
-    t.value = was.text ?? m.text;
+    t.value = text;
     t.rows = 1;
-    t.setAttribute('aria-label', 'Change the message');
-    t.oninput = size;
-    box.type = 'checkbox';
-    box.checked = !!was.restore;
-    const text = el('span', '', 'Also take back the changes to the video since then');
-    text.append(el('small', 'dim', 'Your own changes since then too. What is there now is kept as a version.'));
-    back.append(box, text);
+    t.setAttribute('aria-label', label);
+    t.oninput = e.size;
     no.type = 'button';
-    no.onclick = () => close(true);
+    no.onclick = () => closes();
     t.onkeydown = k => {
       if (k.key === 'Enter' && !k.shiftKey && !k.isComposing) {
         k.preventDefault();
@@ -352,52 +363,213 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
       if (k.key !== 'Escape' || k.isComposing) return;
       k.preventDefault();
       k.stopPropagation();
-      if (!e.sending) close(true);
+      if (!e.sending) closes();
     };
     f.onsubmit = async k => {
       k.preventDefault();
       if (yes.disabled) return;
       e.sending = yes.disabled = no.disabled = t.readOnly = true;
-      const P = get().name,
-        sent = project =>
-          act('assistant.edit', {
-            project,
-            id: m.id,
-            text: t.value,
-            files: e.files,
-            ...(box.checked ? { restore: true } : {}),
-          });
       try {
+        await sends(e);
+      } catch (x) {
+        e.sending = no.disabled = t.readOnly = false;
+        e.size();
+        note.hidden = false;
+        note.className = 'bad';
+        note.textContent = x.message;
+      }
+    };
+    note.hidden = !says;
+    row.append(no, yes);
+    f.append(t, own, ...more, note, row);
+    show();
+    return e;
+  }
+  // Only one message is changed at a time
+  function free(id) {
+    if (editing?.id === id) editing.t.focus();
+    else if (editing) close();
+    return editing?.id !== id;
+  }
+  // An earlier message becomes a field. Sending it removes everything below it.
+  function change(m, was = {}) {
+    if (!free(m.id)) return;
+    const n = nodes.get(m.id);
+    if (!n) return;
+    const back = el('label', 'takeback'),
+      box = el('input'),
+      text = el('span', '', 'Also take back the changes to the video since then');
+    box.type = 'checkbox';
+    box.checked = !!was.restore;
+    text.append(el('small', 'dim', 'Your own changes since then too. What is there now is kept as a version.'));
+    back.append(box, text);
+    const e = writer({
+      label: 'Change the message',
+      text: was.text ?? m.text,
+      files: was.files || m.files || [],
+      yes: 'Send',
+      says: 'Everything below this message is removed.',
+      more: [back],
+      off: () => open() || !!missing,
+      closes: () => close(true),
+      async sends(e) {
+        const P = get().name,
+          sent = project =>
+            act('assistant.edit', {
+              project,
+              id: m.id,
+              text: e.t.value,
+              files: e.files,
+              ...(box.checked ? { restore: true } : {}),
+            });
         await saving;
         await (box.checked ? goBack(sent) : sent(P));
         if (editing === e) editing = null;
         if (get()?.name !== P) return;
         await poll();
         down();
-      } catch (x) {
-        e.sending = no.disabled = t.readOnly = false;
-        size();
-        note.className = 'bad';
-        note.textContent = x.message;
-      }
+      },
+    });
+    Object.assign(e, { id: m.id, box });
+    // The video can change while this is open
+    e.look = x => {
+      back.hidden = !x?.changed;
+      if (back.hidden) box.checked = false;
+      e.size();
     };
-    row.append(no, yes);
-    f.append(t, own, back, note, row);
-    show();
     n.d.classList.add('changing');
-    n.d.querySelector('.body').replaceChildren(f);
+    n.d.querySelector('.body').replaceChildren(e.f);
     n.d.querySelector('.edit')?.remove();
     n.sig = '';
     editing = e;
     e.look(m);
-    t.focus();
-    f.scrollIntoView({ block: 'nearest' });
+    e.t.focus();
+    e.f.scrollIntoView({ block: 'nearest' });
   }
   function close(focus) {
-    const { id } = editing;
+    const { id, queued } = editing;
     editing = null;
+    if (queued) return line(focus && [id, 'Edit']);
     draw(last);
     if (focus) nodes.get(id)?.d.querySelector('.edit')?.focus();
+  }
+  // ---- messages that wait above the field, in order
+  function takes(r) {
+    queue = r.queue || [];
+    held = r.held || '';
+    line();
+  }
+  // focus: [id, name of the button] that was used, because the rows are made anew
+  function line(focus) {
+    const e = editing?.queued && editing;
+    if (e && !e.sending && !queue.some(q => q.id === e.id)) {
+      // It has started, or was deleted elsewhere. What was typed is not lost.
+      editing = null;
+      if (e.t.value.trim() && e.t.value !== e.was) {
+        t.value = [t.value.trim(), e.t.value].filter(Boolean).join('\n');
+        files = [...new Set([...files, ...e.files])];
+        attached();
+        grow();
+        toast('This message is not waiting any more. Your text is in the message field.');
+      }
+      t.focus();
+    }
+    waiting.hidden = !queue.length;
+    const sig = JSON.stringify([queue, held, editing?.queued && editing.id]);
+    if (sig === lined && !focus) return;
+    lined = sig;
+    const at = editing?.queued && editing.f.contains(document.activeElement) && document.activeElement;
+    count.textContent =
+      `${queue.length} message${queue.length === 1 ? '' : 's'} waiting` +
+      ({ asked: ', until you answer', failed: ', because of the problem', stopped: ', because you stopped' }[held] ||
+        '');
+    onward.hidden = !held;
+    ul.replaceChildren(
+      ...queue.map((q, i) => {
+        const l = el('li'),
+          p = el('p', '', q.text),
+          text = el('div', 'text'),
+          tools = el('div', 'tools');
+        l.dataset.id = q.id;
+        if (editing?.queued && editing.id === q.id) {
+          l.append(editing.f);
+          return l;
+        }
+        p.title = q.text;
+        text.append(p);
+        if (q.files?.length) {
+          const f = el('div', 'attached');
+          f.append(...chipsOf(q.files));
+          text.append(f);
+        }
+        const does = (name, f) => async () => {
+          try {
+            takes(await f());
+            line([q.id, name]);
+          } catch (x) {
+            toast(x.message, true);
+            poll();
+          }
+        };
+        const P = get().name;
+        tools.append(
+          iconButton('pen', 'Edit', () => rewrite(q)),
+          iconButton(
+            'up',
+            'Move up',
+            does('Move up', () => act('queue.change', { project: P, id: q.id, place: i })),
+          ),
+          iconButton(
+            'close',
+            'Delete',
+            does('Delete', () => act('queue.remove', { project: P, id: q.id })),
+          ),
+        );
+        tools.children[1].disabled = !i;
+        l.append(el('span', 'dim nr', String(i + 1)), text, tools);
+        return l;
+      }),
+    );
+    if (at) at.focus();
+    else if (focus) {
+      const l = [...ul.children].find(l => l.dataset.id === focus[0]) || ul.firstChild,
+        b = l && [...l.querySelectorAll('button')].find(b => b.title === focus[1] && !b.disabled);
+      (b || l?.querySelector('button') || t).focus();
+    }
+  }
+  function rewrite(q, was = {}) {
+    if (!free(q.id)) return;
+    const P = get().name,
+      e = writer({
+        label: 'Change the waiting message',
+        text: was.text ?? q.text,
+        files: was.files || q.files || [],
+        yes: 'Save',
+        says: '',
+        closes: () => close(true),
+        async sends(e) {
+          let r;
+          try {
+            r = await act('queue.change', { project: P, id: q.id, text: e.t.value, files: e.files });
+          } catch (x) {
+            // It may have started a moment ago
+            e.sending = false;
+            await poll();
+            if (editing !== e) return;
+            throw x;
+          }
+          if (editing === e) editing = null;
+          if (get()?.name !== P) return;
+          takes(r);
+          line([q.id, 'Edit']);
+        },
+      });
+    Object.assign(e, { id: q.id, queued: true, was: q.text });
+    editing = e;
+    line();
+    e.size();
+    e.t.focus();
+    e.f.scrollIntoView({ block: 'nearest' });
   }
   const chipsOf = (l, changed) =>
     l.map((f, i) => {
@@ -445,7 +617,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
         t.value = x;
         grow();
         t.focus();
-        go.disabled = open() || !!missing || !t.value.trim();
+        sendable();
       };
       l.append(b);
     }
@@ -461,7 +633,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
         n.d.remove();
         nodes.delete(id);
       }
-    if (editing && !ids.has(editing.id) && !editing.sending) editing = null;
+    if (editing && !editing.queued && !ids.has(editing.id) && !editing.sending) editing = null;
     if (!ms.length) {
       if (!talk.querySelector('.hello')) talk.replaceChildren(empty());
     } else talk.querySelector('.hello')?.remove();
@@ -478,8 +650,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
     });
     const b = open();
     stop.hidden = !b;
-    go.hidden = b;
-    go.disabled = b || !!missing || !t.value.trim();
+    sendable();
     say.textContent = '';
     changed();
     if (end) down();
@@ -525,7 +696,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
       );
     }
     t.disabled = clip.disabled = !!missing;
-    go.disabled = open() || !!missing || !t.value.trim();
+    sendable();
     changed();
   }
   // What it may do by itself
@@ -672,11 +843,20 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
         drafts.set(name, [
           t.value,
           files,
-          e && !e.sending && { id: e.id, text: e.t.value, files: e.files, restore: e.box.checked },
+          e &&
+            !e.sending && {
+              id: e.id,
+              queued: e.queued,
+              was: e.was,
+              text: e.t.value,
+              files: e.files,
+              restore: e.box?.checked,
+            },
         ]);
       [t.value, files, half] = drafts.get(n) || (name ? ['', []] : [t.value, files]);
       name = n;
       last = [];
+      takes({});
       nodes.clear();
       talk.replaceChildren();
       grow();
@@ -684,9 +864,21 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
       choices();
     }
     try {
-      const { messages } = await act('assistant.history', { project: n });
+      const r = await act('assistant.history', { project: n }),
+        { messages } = r;
       if (get()?.name !== n) return;
       draw(messages);
+      takes(r);
+      const w = half?.queued && queue.find(q => q.id === half.id);
+      if (w) rewrite(w, half);
+      else if (half?.queued && half.text !== half.was) {
+        // It started while another project was open
+        t.value = [t.value.trim(), half.text].filter(Boolean).join('\n');
+        files = [...new Set([...files, ...half.files])];
+        attached();
+        grow();
+        sendable();
+      }
       const m = half && messages.find(m => m.id === half.id && m.edit);
       if (m) change(m, half);
       half = null;
@@ -698,18 +890,20 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
   }
   async function send(text, f) {
     text = text.trim();
-    if (!text || open() || missing) return false;
+    if (!text || missing) return false;
     go.disabled = true;
     say.textContent = '';
     try {
       await saving;
-      await act('assistant.ask', {
+      const r = await act('assistant.ask', {
         project: get().name,
         text,
+        queue: true,
         ...(f?.length ? { files: f } : {}),
       });
       await poll();
-      down();
+      if (r.queued) ul.scrollTop = ul.scrollHeight;
+      else down();
       return true;
     } catch (x) {
       say.textContent = x.message;
@@ -722,7 +916,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
     const f = files,
       v = t.value,
       n = get().name;
-    if (!v.trim() || open() || go.disabled) return;
+    if (!v.trim() || go.disabled) return;
     t.value = '';
     files = [];
     attached();
@@ -783,10 +977,16 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
     },
     async clear() {
       if (
-        await ask('The assistant forgets this conversation. The video stays as it is.', {
-          title: 'Start a new conversation?',
-          yes: 'Start new',
-        })
+        await ask(
+          'The assistant forgets this conversation. The video stays as it is.' +
+            (queue.length
+              ? ` ${queue.length === 1 ? 'The message' : `The ${queue.length} messages`} waiting in the queue will be deleted too.`
+              : ''),
+          {
+            title: 'Start a new conversation?',
+            yes: 'Start new',
+          },
+        )
       )
         try {
           await act('assistant.clear', { project: get().name });

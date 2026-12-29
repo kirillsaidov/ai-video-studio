@@ -18,6 +18,8 @@ Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go 
 
 **AI** opens the assistant: a chat, the assistant in its own terminal, and a plain terminal. Files can be attached to a message. It can do everything the page can.
 To change what you asked, press **Stop** if it is still working, then the pencil at your message, and send it again. That message and everything below it are replaced, and the AI forgets them. It works for every earlier message. What the AI changed in the video stays, unless you tick **Also take back the changes to the video since then**: that also takes back your own changes since then, and what was there is kept as a version.
+While the AI works you can go on writing: each message you send then waits above the field, and they are done one after another, also with the page closed. **Edit**, **Move up** and **Delete** change one of them and leave the others as they are. A message uses the assistant, model and permissions chosen when it starts.
+When the AI asks you something, has a problem, or you press **Stop**, the others wait. Your answer, or any other message, goes first and then they go on; **Continue queue** starts the next one without an answer. Up to 50 messages can wait in a project.
 The button below the message shows the assistant and its model, for example "Claude Code · Sonnet". Press it to choose another one for this project, from the next message on; the conversation goes on, and another assistant is told what was said before. Without a choice, a project uses what is set in **Settings**. An open terminal keeps its model until you press **Start again**.
 
 The button beside it says what the assistant may do by itself in this project, also from the next message on:
@@ -141,7 +143,7 @@ ElevenLabs does not report costs in dollars, so enter your own price per 1,000 c
 - The number at **Work** is the number of rows on its page. It is quiet while work is only going on, with a turning ring while something is being done, and gets the accent color when something is new. Inside a project it is on top and counts the other projects. **Notify me** turns on notifications of the browser, while the studio is open in a tab. Browsers allow them only on `localhost` or over HTTPS.
 - Programs in a terminal tab also run on when the page is closed, but end when the studio is restarted.
 
-For an AI or a script: `node video.mjs do work.list`, `work.seen`, `assistant.continue`, `assistant.stop`, `assistant.edit`.
+For an AI or a script: `node video.mjs do work.list`, `work.seen`, `assistant.continue`, `assistant.stop`, `assistant.edit`, `queue.list`, `queue.next`.
 
 ## Scheduled videos
 
