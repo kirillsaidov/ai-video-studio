@@ -176,7 +176,9 @@ if (cmd === 'turn') {
 if (cmd === 'schedule' || cmd === 'work' || cmd === 'ask')
   try {
     const R = await import('./engine/runner.mjs'),
-      when = t => (t ? new Date(t).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+      { moment } = await import('./engine/dates.mjs'),
+      zone = (await import('./engine/zone.mjs')).home(),
+      when = t => (t ? moment(t, zone) : '');
     if (cmd === 'work') await R.make(name);
     else if (cmd === 'ask') {
       const id = process.env.STUDIO_RUN_ID;

@@ -46,10 +46,8 @@ const publish = async (p, title) => {
   await d.saveAs(f);
   assert.ok(fs.readFileSync(f).includes(title), 'the title is in the download');
 };
-const leave = async (p, answer) => {
+const leave = async p => {
   await p.click('#back');
-  if (await p.waitForSelector('dialog.question[open]', { timeout: 1500 }).catch(() => null))
-    await p.click(`dialog.question button:text-is("${answer}")`);
   await p.waitForSelector('#home:not([hidden])');
 };
 for (const b of ['chromium', 'firefox'])
@@ -120,7 +118,7 @@ for (const b of ['chromium', 'firefox'])
         await make(p);
         assert.ok(probe(s.video(v) + '/output/final.mp4').streams.length >= 2);
         await publish(p, 'Talk in ' + b);
-        await leave(p, 'Keep changes');
+        await leave(p);
         // the same from footage
         await p.click('#new');
         await p.fill('#nname', w);
@@ -140,7 +138,7 @@ for (const b of ['chromium', 'firefox'])
         await p.waitForFunction(() => document.querySelectorAll('.block.clip').length === 2);
         await make(p);
         await publish(p, 'Trip in ' + b);
-        await leave(p, 'Keep changes');
+        await leave(p);
         // both lie in the folder, and a reload changes nothing
         await p.reload();
         await p.goto(s.url + '/#/');

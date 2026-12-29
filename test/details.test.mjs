@@ -75,7 +75,6 @@ test('forms, focus and drawers with the keyboard', async () => {
     await p.waitForFunction(() => !document.querySelector('#work').classList.contains('scenesopen'));
     await p.setViewportSize({ width: 1600, height: 900 });
     await p.goto(s.url + '/#settings');
-    await p.click('dialog.question button:text-is("Keep changes")');
     await p.waitForSelector('#set-assistant\\.tool', { state: 'attached' });
     const b = p.locator('.pick', { has: p.locator('#set-assistant\\.tool') }).locator('button');
     await b.focus();

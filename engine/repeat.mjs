@@ -1,5 +1,7 @@
 // @ts-check
-// When a planned video is made: rules a person can choose in the page or say to an AI, and cron lines. Times are in the time zone of the studio.
+// When a planned video is made: rules a person can choose in the page or say to an AI, and cron lines. Times are in the zone kept with the rule;
+// rules from before that have none and follow the clock of the studio.
+import * as D from './dates.mjs';
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
   MONTHS = [
     'January',
@@ -23,6 +25,7 @@ export const HELP = `{"type":"now"}, {"type":"once","at":"2027-01-05T09:00"}, or
     {"type":"repeat","times":["09:00"],"days":[1,15,"last"],"months":[1,6]} on chosen days of the month, in chosen months or in all
     {"type":"hours","every":6,"from":"06:00"} every 1, 2, 3, 4, 6, 8 or 12 hours
     {"type":"cron","cron":"0 9 * * 1-5"} minute, hour, day of the month, month, day of the week; with both kinds of days given, either one is enough
+    Times are in the time zone of the person's browser; "zone":"Europe/Berlin" chooses another one
     A repeating rule can end: "until":"2027-03-31" (that day included) and "count":10 (videos)`;
 const EVERY = [1, 2, 3, 4, 6, 8, 12],
   TIME = /^([01]\d|2[0-3]):([0-5]\d)$/,
@@ -67,14 +70,14 @@ function field(text, min, max, names, what) {
   }
   return sorted(out);
 }
-const week = (y, m, k) => Math.floor((Date.UTC(y, m, k) / 864e5 + 3) / 7),
+const week = d => Math.floor((d.getTime() / 864e5 + 3) / 7),
+  // A day of the calendar, as the beginning of that day in UTC
   dayOf = t => {
     const m = DATE.exec(t || ''),
-      d = m && new Date(+m[1], +m[2] - 1, +m[3]);
-    if (!d || d.getDate() !== +m[3]) throw Error('Give the day like 2027-03-31.');
+      d = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    if (!d || d.getUTCDate() !== +m[3]) throw Error('Give the day like 2027-03-31.');
     return d;
   },
-  iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
   NTH = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', last: 'last' };
 const free = f => /^[*?]/.test(f),
   short = l => l.map(x => x.slice(0, 3).toLowerCase());
@@ -116,8 +119,9 @@ function plan(w) {
     either: !free(f[2]) && !free(f[4]),
   };
 }
-// Check a rule and keep only what belongs to it
-export function clean(w) {
+// Check a rule and keep only what belongs to it. `zone` is for one that does not name its own.
+/** @param {any} w @param {string} [zone] */
+export function clean(w, zone) {
   if (!w || typeof w !== 'object' || !TYPES.includes(w.type))
     throw Error(`when.type must be one of: ${TYPES.join(', ')}.`);
   const o = { type: w.type },
@@ -125,10 +129,14 @@ export function clean(w) {
       [...new Set([v ?? []].flat().map(f))].sort((a, b) => (a === 'last' ? 1 : b === 'last' ? -1 : a - b));
   if (w.type === 'now') return o;
   if (w.type === 'once') {
-    if (!Number.isFinite(Date.parse(w.at))) throw Error('Give the date and time, like 2027-01-05T09:00.');
-    o.at = w.at;
+    if (w.zone && !D.isZone(w.zone)) throw Error('Give the time zone like Europe/Berlin.');
+    const t = D.read(w.at, w.zone || zone);
+    if (!Number.isFinite(t)) throw Error('Give the date and time, like 2027-01-05T09:00.');
+    o.at = new Date(t).toISOString();
     return o;
   }
+  if (w.zone && !D.isZone(w.zone)) throw Error('Give the time zone like Europe/Berlin.');
+  if (w.zone || zone) o.zone = w.zone || zone;
   if (['daily', 'weekly'].includes(w.type)) {
     minutes(w.time);
     o.time = w.time;
@@ -165,7 +173,7 @@ export function clean(w) {
     if (weeks > 1) {
       o.weekdays = wd;
       o.weeks = weeks;
-      o.start = w.start ? iso(dayOf(w.start)) : iso(new Date(nextTime({ ...o, weeks: undefined })));
+      o.start = w.start ? (dayOf(w.start), w.start) : D.isoDay(nextTime({ ...o, weeks: undefined }), o.zone);
     }
   }
   if (w.type === 'cron') {
@@ -181,9 +189,7 @@ export function clean(w) {
   if (t.some((x, i) => (i ? x - t[i - 1] < 60 : t.length > 1 && x + 1440 - t.at(-1) < 60)))
     throw Error('Leave at least an hour between two videos.');
   if (w.until) {
-    const m = DATE.exec(w.until),
-      d = m && new Date(+m[1], +m[2] - 1, +m[3]);
-    if (!d || d.getDate() !== +m[3]) throw Error('Give the last day like 2027-03-31.');
+    dayOf(w.until);
     o.until = w.until;
   }
   if (w.count !== undefined && w.count !== null && w.count !== '' && w.count !== 0)
@@ -193,41 +199,29 @@ export function clean(w) {
 // The next time after `from`, or null when the rule has ended. A time that a clock change leaves out comes an hour later.
 export function nextTime(w, from = Date.now(), made = 0) {
   if (w.type === 'now') return from;
-  if (w.type === 'once') return Date.parse(w.at);
+  if (w.type === 'once') return D.read(w.at, w.zone);
   if (w.count && made >= w.count) return null;
   const p = plan(w),
-    a = new Date(from),
-    u = w.until && DATE.exec(w.until),
-    end = u ? new Date(+u[1], +u[2] - 1, +u[3] + 1).getTime() : Infinity;
+    a = D.parts(from, w.zone),
+    end = w.until ? dayOf(w.until).getTime() : Infinity;
   for (let i = 0; i < 3000; i++) {
-    const d = new Date(a.getFullYear(), a.getMonth(), a.getDate() + i),
-      y = d.getFullYear(),
-      m = d.getMonth(),
-      k = d.getDate();
-    if (d.getTime() >= end) return null;
+    const d = new Date(Date.UTC(a.y, a.m - 1, a.d + i)),
+      y = d.getUTCFullYear(),
+      m = d.getUTCMonth(),
+      k = d.getUTCDate(),
+      last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    if (d.getTime() > end) return null;
     if (p.mo && !p.mo.includes(m + 1)) continue;
-    const wd = !p.wd || p.wd.includes(d.getDay()),
-      md = !p.md || p.md.includes(k) || (p.md.includes('last') && k === new Date(y, m + 1, 0).getDate());
+    const wd = !p.wd || p.wd.includes(d.getUTCDay()),
+      md = !p.md || p.md.includes(k) || (p.md.includes('last') && k === last);
     if (p.weeks > 1) {
-      const s = dayOf(p.start);
-      if (
-        (week(y, m, k) - week(s.getFullYear(), s.getMonth(), s.getDate())) % p.weeks ||
-        (d < s && week(y, m, k) < week(s.getFullYear(), s.getMonth(), s.getDate()))
-      )
-        continue;
+      const n = week(d) - week(dayOf(p.start));
+      if (n < 0 || n % p.weeks) continue;
     }
-    if (
-      p.which &&
-      !p.which.includes(Math.ceil(k / 7)) &&
-      !(p.which.includes('last') && k + 7 > new Date(y, m + 1, 0).getDate())
-    )
-      continue;
-    if (p.either ? !(p.wd.includes(d.getDay()) || md) : !(wd && md)) continue;
-    const t = p.times.map(t => new Date(y, m, k, (t / 60) | 0, t % 60).getTime()).filter(t => t > from);
-    if (t.length) {
-      const x = Math.min(...t);
-      return x < end ? x : null;
-    }
+    if (p.which && !p.which.includes(Math.ceil(k / 7)) && !(p.which.includes('last') && k + 7 > last)) continue;
+    if (p.either ? !(p.wd.includes(d.getUTCDay()) || md) : !(wd && md)) continue;
+    const t = p.times.map(t => D.instant(y, m + 1, k, (t / 60) | 0, t % 60, w.zone)).filter(t => t > from);
+    if (t.length) return Math.min(...t);
   }
   return null;
 }
@@ -273,28 +267,20 @@ export function words(w) {
     ? `on ${month} of ${mo || 'every month'}${week ? (p.either ? ` and also ${week}` : `, if it is ${week.replace('every ', '')}`) : ''} ${at}`
     : `${w.type === 'hours' ? '' : (week || 'every day') + ' '}${at}${mo ? `, in ${mo}` : ''}`;
   s = s[0].toUpperCase() + s.slice(1);
-  if (w.until) s += `, until ${+DATE.exec(w.until)[3]} ${MONTHS[+DATE.exec(w.until)[2] - 1]} ${DATE.exec(w.until)[1]}`;
+  if (w.until) s += `, until ${w.until.split('-').reverse().join('/')}`;
   if (w.count) s += `, ${w.count} video${w.count === 1 ? '' : 's'} in all`;
   return s + (n.some(d => d > 28) && !p.mo ? `. Months without day ${Math.max(...n)} are left out` : '');
 }
-export const preview = w => {
-  w = clean(w);
+/** @param {any} w @param {string} [zone] */
+export const preview = (w, zone) => {
+  w = clean(w, zone);
   const next = following(w);
   if (!next.length) throw Error('This time never comes. Check the days and the end.');
   return {
     when: w,
     words: words(w),
-    times: next.map(t =>
-      new Date(t).toLocaleString('en-GB', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    ),
+    times: next.map(t => D.long(t, w.zone || zone)),
     next: next.map(t => new Date(t).toISOString()),
-    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    zone: w.zone || zone || D.here(),
   };
 };

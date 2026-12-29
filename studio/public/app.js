@@ -1,3 +1,4 @@
+import { here } from '/engine/dates.mjs';
 import { panels } from '/studio/panels.js';
 import { settingsPage } from '/studio/settings.js';
 import { timeline } from '/studio/timeline.js';
@@ -29,6 +30,7 @@ const app = {
   job: null,
   writing: 0,
   unwritten: '',
+  failed: [], // changes the studio did not take, to try again
   keeping: Promise.resolve(),
   waved: '',
   unsaved: null,
@@ -42,6 +44,8 @@ const app = {
 const CHANGES =
   /^projects\/[^/]+\/(edit|settings|publish|scenes\/|takes|over\/|files\/upload|media\/|transcripts\/|text)|^do\/(timeline\.edit|voice\.(edit|remove|undo|upload)|text\.write|project\.set|music\.use|files\.(rename|delete)|media\.)/;
 
+// The studio keeps times in UTC. It learns the zone of this browser for what it calculates or writes itself.
+const ZONE = here();
 async function api(url, opt = {}) {
   const w = opt.method && opt.method !== 'GET' && CHANGES.test(url);
   if (w) {
@@ -49,16 +53,23 @@ async function api(url, opt = {}) {
     savedNow();
   }
   try {
-    const r = await fetch('/api/' + url, opt).catch(() => {
+    const r = await fetch('/api/' + url, { ...opt, headers: { ...opt.headers, 'x-zone': ZONE } }).catch(() => {
       throw Error('The studio does not answer. Is it still running?');
     });
     const x = await r.json().catch(() => ({ error: 'The studio did not answer.' }));
     if (r.status === 401 && me?.user) location.reload();
-    if (!r.ok) throw Error(x.error);
-    if (w) app.unwritten = '';
+    // A change that was refused is not on the page either. One that could not be saved is.
+    if (!r.ok) throw Object.assign(Error(x.error), { refused: r.status < 500 });
+    if (w) {
+      app.unwritten = '';
+      app.failed = [];
+    }
     return x;
   } catch (e) {
-    if (w) app.unwritten = e.message;
+    if (w && !e.refused) {
+      app.unwritten = e.message;
+      if (!/\/takes\b/.test(url)) app.failed.push([url, opt]); // recordings are tried again by themselves
+    }
     throw e;
   } finally {
     if (w) {
@@ -128,43 +139,54 @@ app.S = S;
 app.lineAt = lineAt;
 
 // ---------- pages
-// Leaving a project with changes since the last version: keep them, take them back, or stay
+// Leaving a project is silent, because everything is saved: what changed becomes a version in passing.
+// A question comes only while a recording runs, or if something could not be saved.
 async function mayLeave() {
   const old = app.P,
-    to = location.hash;
+    to = location.hash,
+    here = () => app.P?.name === old.name,
+    stay = () => (history.replaceState(null, '', '#/' + old.name), false);
   if (!old || decodeURIComponent(to.replace(/^#\/?/, '')) === old.name) return true;
-  if (app.mode !== 'idle') stop(true);
-  await Promise.allSettled([app.keeping, ui.flush()]);
-  if (app.P?.name !== old.name) return true;
-  let v;
-  try {
-    v = (await api(`projects/${old.name}/version`)).saved;
-  } catch {
-    return true;
-  }
-  if (!v.changed) return true;
-  history.replaceState(null, '', '#/' + old.name);
-  const a = await choose(
-    'Everything is saved, so you can simply keep it. Discard goes back to the last version' +
-      (v.at ? ' from ' + new Date(v.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '') +
-      '; what you did stays in the list of versions.',
-    {
-      title: `Keep the changes to ${old.name}?`,
+  if (app.mode === 'record') {
+    stay();
+    const go = await choose('What you said so far is kept if you leave.', {
+      title: 'You are recording',
       answers: [
-        ['keep', 'Keep changes', 'primary'],
-        ['discard', 'Discard changes', 'danger'],
-        ['stay', 'Stay here'],
+        ['go', 'Stop and leave', 'primary'],
+        ['stay', 'Stay'],
       ],
-    },
-  );
-  if (a === 'stay') return false;
-  try {
-    if (a === 'keep') await act('versions.save', { project: old.name });
-    else await act('versions.restore', { project: old.name });
-  } catch (e) {
-    toast(e.message, true);
-    return false;
+    });
+    if (go === 'stay') return false;
   }
+  if (app.mode !== 'idle' && app.mode !== 'save') stop(true);
+  for (;;) {
+    await Promise.allSettled([app.keeping, ui.flush()]);
+    if (!here()) return true;
+    if (!app.unsaved && !app.failed.length) break;
+    stay();
+    const a = await choose(
+      app.unsaved
+        ? `Your last recording could not be saved. ${app.unsaved.why || ''}`
+        : `Your last ${app.failed.length === 1 ? 'change was' : app.failed.length + ' changes were'} not saved. ${app.unwritten}`,
+      {
+        title: 'Not everything is saved',
+        answers: [
+          ['again', 'Try again', 'primary'],
+          ['go', 'Leave without saving', 'danger'],
+          ['stay', 'Stay'],
+        ],
+      },
+    );
+    if (a === 'stay') return false;
+    if (a === 'go') {
+      app.unsaved = null;
+      app.failed = [];
+      break;
+    }
+    if (app.unsaved) await keepTake(app.unsaved);
+    for (const [url, opt] of app.failed.splice(0)) await api(url, opt).catch(() => {});
+  }
+  if (old.saved?.changed) await act('versions.save', { project: old.name, auto: true }).catch(() => {});
   app.P = null;
   history.replaceState(null, '', to || '#/');
   return true;
@@ -233,6 +255,7 @@ async function route() {
   document.title = name ? name + ' · Video studio' : 'Video studio';
   if (!name) return lib.open().catch(e => toast(e.message, true));
   app.unwritten = '';
+  app.failed = [];
   savedNow();
   $('work').classList.toggle('footage', isFilm());
   document.querySelector('[data-view=record]').textContent = isFilm() ? 'Edit' : 'Record';
@@ -522,7 +545,7 @@ $('bar').onpointerdown = e => {
   $('bar').onpointermove = to;
   $('bar').onpointerup = $('bar').onpointercancel = () => ($('bar').onpointermove = null);
 };
-const { audio, closeMic, finish, micList, openMic, play, record, stop } = share(recording(app));
+const { audio, closeMic, finish, keepTake, micList, openMic, play, record, stop } = share(recording(app));
 
 // Space on a button that has the focus presses it; on the sentences and the timeline it plays
 const presses = e =>

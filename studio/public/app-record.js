@@ -326,7 +326,7 @@ export function recording(app) {
       app.pages();
     } catch (e) {
       app.mode = 'idle';
-      app.unsaved = u;
+      app.unsaved = Object.assign(u, { why: e.message });
       app.line = r.first;
       show();
       hint(e.message + ' ', true);
@@ -394,5 +394,5 @@ export function recording(app) {
   };
   $('save').onclick = () => app.keepVersion();
   $('versionsbtn').append(iconButton('clock', 'Versions', () => app.versions().catch(e => toast(e.message, true))));
-  return { audio, closeMic, finish, micList, openMic, play, record, stop };
+  return { audio, closeMic, finish, keepTake, micList, openMic, play, record, stop };
 }

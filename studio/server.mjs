@@ -17,6 +17,8 @@ import * as Spend from '../engine/spend.mjs';
 import * as S from '../engine/services.mjs';
 import * as E from '../engine/edit.mjs';
 import * as Tunes from '../engine/tunes.mjs';
+import * as Zone from '../engine/zone.mjs';
+import * as Dates from '../engine/dates.mjs';
 import * as Chat from '../engine/chat.mjs';
 import * as M from '../engine/media.mjs';
 import * as F from '../engine/film.mjs';
@@ -620,6 +622,7 @@ const partsOf = (T, scene) =>
 
 const SPACE = req => new URL(req.url, 'http://x').searchParams;
 async function api(req, res, url, me) {
+  Zone.saw(req.headers['x-zone']);
   const p = url.slice(5).split('/').map(decodeURIComponent),
     q = async () => JSON.parse((await body(req, 1e5)).toString() || '{}'),
     GET = req.method === 'GET',
@@ -680,6 +683,7 @@ async function api(req, res, url, me) {
     const view = () => ({
       on: C.get('schedule.on'),
       docker: inDocker,
+      zone: Dates.here(), // for orders from before zones were kept
       may: !!me.rights.schedule,
       items: R.items()
         .filter(i => i.next)
@@ -1225,9 +1229,18 @@ const server = http.createServer(async (req, res) => {
     return me ? C.asUser(me.id, () => file(req, res, url, me)) : file(req, res, url, null);
   } catch (e) {
     if (!res.headersSent)
-      send(res, e.status >= 400 && e.status < 500 && e.status !== 404 ? e.status : e.right ? 403 : 400, {
-        error: C.hide(e.message),
-      });
+      // 507: nothing was wrong with the request, but it could not be saved
+      send(
+        res,
+        e.status >= 400 && e.status < 500 && e.status !== 404
+          ? e.status
+          : e.right
+            ? 403
+            : /^(ENOSPC|EDQUOT|EROFS|EACCES|EPERM|EIO|EMFILE)$/.test(e.code)
+              ? 507
+              : 400,
+        { error: C.hide(e.message) },
+      );
     else res.destroy();
   }
 });

@@ -37,7 +37,7 @@ npm start
 | `FOOTAGE_DIR` | `./footage` | Your videos, photos and sounds, only read. In the container: `/footage` |
 | `REPOS_MODE` | `ro` | Docker: `rw` lets the assistant change the repositories |
 | `PUID`, `PGID` | `1000` | Docker: owner of the files; build again after a change |
-| `TZ` | `UTC` | Docker: time zone for scheduled videos |
+| `TZ` | `UTC` | Docker: the clock of the studio, for the days of the spending limit. Pages and new orders use the time zone of the browser |
 | `RENDER_JOBS` | `4` | Scenes drawn at the same time; lower it if memory runs out |
 | `DATA_DIR` | `./data` | Without Docker: settings, keys, spending, schedule, downloads |
 | `ADMIN_PANEL` | `off` | Several users with passwords |

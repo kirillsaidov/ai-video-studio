@@ -1,4 +1,5 @@
 // The media page of a video: every file that can be used in it, with upload, preview, generating and dragging onto the tracks.
+import { moment } from '/engine/dates.mjs';
 import { el, ask, menu, iconButton, toast, css } from '/studio/ui.js';
 export const wave = (cv, b, color) => {
   const d = devicePixelRatio || 1,
@@ -31,15 +32,8 @@ export function mediaPage(A) {
     only = '',
     making = false,
     name = '';
-  const ORIGIN = {
-      footage: 'Footage',
-      upload: 'Uploaded',
-      generated: 'Generated',
-      recording: 'Recording',
-      music: 'Music',
-      result: 'Result',
-      project: 'Project text',
-    },
+  let groups = [];
+  const from = f => groups.find(g => g.origin === f.origin)?.name,
     TABS = [
       ['', 'All'],
       ['video', 'Video'],
@@ -70,9 +64,24 @@ export function mediaPage(A) {
       r = await act('files.list', { project: n });
     if (A.P?.name !== n || box.hidden) return;
     list = r.files;
+    groups = r.groups;
+    sources();
     grid();
   }
-  let g, count;
+  let g, count, told;
+  // "Where is it from?" offers only what this project has
+  function sources() {
+    const o = $('morigin');
+    if (!o) return;
+    if (!groups.some(x => x.origin === origin)) origin = '';
+    o.replaceChildren(
+      new Option('Where is it from?', ''),
+      ...groups.map(x => new Option(`${x.name} (${x.count})`, x.origin)),
+    );
+    o.value = origin;
+    told.textContent = groups.find(x => x.origin === origin)?.about || '';
+    told.hidden = !origin;
+  }
   function grid() {
     if (!g) return;
     const s = q.toLowerCase(),
@@ -91,7 +100,9 @@ export function mediaPage(A) {
         : 'No files yet. Upload some, drop them here, or generate a picture.';
     for (const b of box.querySelectorAll('[data-kind]')) {
       const k = b.dataset.kind;
-      b.querySelector('small').textContent = list.filter(f => !k || f.kind === k).length;
+      b.querySelector('small').textContent = list.filter(
+        f => (!k || f.kind === k) && (!origin || f.origin === origin),
+      ).length;
       b.setAttribute('aria-pressed', k === kind);
     }
   }
@@ -129,11 +140,7 @@ export function mediaPage(A) {
     } else s.textContent = f.name.split('.').pop().toUpperCase();
     t.append(
       el('b', '', f.label || f.name),
-      el(
-        'small',
-        '',
-        [ORIGIN[f.origin], len(f.duration), f.used ? 'used' : '', big(f.bytes)].filter(Boolean).join(', '),
-      ),
+      el('small', '', [from(f), len(f.duration), f.used ? 'used' : '', big(f.bytes)].filter(Boolean).join(', ')),
     );
     t.firstChild.title = f.name;
     cap.append(
@@ -203,7 +210,7 @@ export function mediaPage(A) {
           }),
         },
       f.origin !== 'recording' &&
-        (f.origin !== 'project' || f.file.startsWith('notes/')) && {
+        f.origin !== 'project' && {
           text: f.external ? 'Take out of the project' : 'Delete',
           danger: true,
           run: safe(async () => {
@@ -257,7 +264,7 @@ export function mediaPage(A) {
       f.width && `${f.width} × ${f.height}`,
       len(f.duration),
       big(f.bytes),
-      new Date(f.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+      moment(f.at),
     ]
       .filter(Boolean)
       .join('  ·  ');
@@ -322,12 +329,11 @@ export function mediaPage(A) {
       q = s.value;
       grid();
     };
-    o.setAttribute('aria-label', 'Where it comes from');
+    o.setAttribute('aria-label', 'Where is it from?');
     o.id = 'morigin';
-    o.append(new Option('From anywhere', ''), ...Object.entries(ORIGIN).map(([k, t]) => new Option(t, k)));
-    o.value = origin;
     o.onchange = () => {
       origin = o.value;
+      sources();
       grid();
     };
     u.setAttribute('aria-label', 'Used in the video');
@@ -372,8 +378,11 @@ export function mediaPage(A) {
     panel.id = 'generate';
     panel.hidden = !making;
     count = el('p', 'dim');
+    told = el('p', 'dim');
+    told.id = 'mabouts';
     g = el('div', 'assets');
-    box.append(bar, panel, status, tabs, count, g);
+    box.append(bar, panel, status, tabs, told, count, g);
+    sources();
     if (making) generator();
     load().catch(e => (count.textContent = e.message));
   }

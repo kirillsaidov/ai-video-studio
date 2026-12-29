@@ -27,6 +27,21 @@ test('media: search, kinds, upload, rename, delete', async () => {
     );
     await p.setInputFiles('#mup', s.dir + '/blue.png');
     await p.waitForSelector('figure >> text=blue.png');
+    // Where is it from? Only what there is, with numbers, and a word about what belongs to it
+    const sources = await p.$$eval('#morigin option', l => l.map(o => [o.value, o.textContent]));
+    assert.equal(sources[0][1], 'Where is it from?');
+    assert.ok(!sources.some(o => o[0] === 'footage'), 'nothing from the footage folder here');
+    for (const [v, t] of sources.slice(1)) {
+      await p.click('[data-kind=""]');
+      await p.selectOption('#morigin', v, { force: true });
+      assert.equal(await count(), +/\((\d+)\)$/.exec(t)[1], t);
+      assert.equal(+(await p.textContent('[data-kind=""] small')), await count());
+      assert.ok(await p.isVisible('#mabouts'));
+    }
+    await p.selectOption('#morigin', 'upload', { force: true });
+    assert.ok(await p.isVisible('figure >> text=blue.png'), 'what I uploaded is "Uploaded by you"');
+    await p.shot('media-from');
+    await p.selectOption('#morigin', '', { force: true });
     await p.click('[aria-label="More for blue.png"]');
     await p.click('[role=menuitem]:text("Rename")');
     await p.fill('dialog.question input', 'sky');

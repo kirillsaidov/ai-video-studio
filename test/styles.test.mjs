@@ -72,7 +72,6 @@ test('the look can be written on the Project page', async () => {
     assert.equal((await s.api('do/look.get', { project: 'anime' })).characters[1].name, 'Ben');
     await p.shot('look');
     await p.goto(s.url + '/#/maps');
-    await p.click('dialog.question button:text-is("Keep changes")');
     await sleep(800);
     await p.click('[data-view=project]');
     await p.waitForSelector('text=Organize');

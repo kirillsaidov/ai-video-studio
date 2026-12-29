@@ -4,6 +4,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import { studio, browser, firefox, hasFirefox, sleep } from './helpers.mjs';
+import * as Dates from '../engine/dates.mjs';
 import { nextTime, following, clean, words, preview } from '../engine/repeat.mjs';
 const at = (...x) => new Date(...x).getTime(),
   show = t => new Date(t).toLocaleString('sv').slice(0, 16),
@@ -100,7 +101,7 @@ test('in words, and wrong rules', () => {
   );
   assert.match(
     w({ type: 'repeat', times: ['09:00'], days: [31], until: '2027-12-31' }),
-    /until 31 December 2027\. Months without day 31 are left out/,
+    /until 31\/12\/2027\. Months without day 31 are left out/,
   );
   assert.match(w({ type: 'cron', cron: '0 9 13 * 5' }), /On day 13 of every month and also every Friday at 09:00/);
   for (const x of [
@@ -119,6 +120,28 @@ test('in words, and wrong rules', () => {
     { type: 'repeat', times: ['09:00'], count: -1 },
   ])
     assert.throws(() => clean(x), undefined, JSON.stringify(x));
+});
+test('a rule in a zone of its own, whatever the clock of the studio', () => {
+  const w = zone => clean({ type: 'repeat', times: ['09:00'], weekdays: [1], zone }),
+    z = (zone, from, n = 3) => following(w(zone), n, from).map(t => new Date(t).toISOString().slice(0, 16));
+  assert.deepEqual(z('Asia/Almaty', J, 2), ['2027-01-11T04:00', '2027-01-18T04:00']);
+  // nine o'clock stays nine o'clock when the clocks change
+  assert.deepEqual(z('America/New_York', Date.UTC(2027, 2, 1, 20), 2), ['2027-03-08T14:00', '2027-03-15T13:00']);
+  assert.deepEqual(
+    z('Europe/Berlin', J),
+    following(w(), 3, J).map(t => new Date(t).toISOString().slice(0, 16)),
+  );
+  // Sunday evening here is Monday morning there
+  assert.deepEqual(z('Pacific/Auckland', Date.UTC(2027, 0, 9, 12), 1), ['2027-01-10T20:00']);
+  assert.equal(clean({ type: 'once', at: '2027-01-05T09:00' }, 'Asia/Almaty').at, '2027-01-05T04:00:00.000Z');
+  assert.equal(clean({ type: 'once', at: '2027-01-05T09:00Z' }, 'Asia/Almaty').at, '2027-01-05T09:00:00.000Z');
+  assert.throws(() => clean({ type: 'daily', time: '09:00', zone: 'Mars/Base' }), /time zone/);
+  assert.equal(preview({ type: 'daily', time: '09:00' }, 'Asia/Almaty').times[0].slice(-5), '09:00');
+  const t = Date.UTC(2026, 11, 29, 9, 5);
+  assert.deepEqual(
+    [Dates.day(t, 'Asia/Almaty'), Dates.moment(t, 'Asia/Almaty'), Dates.time(Date.UTC(2026, 0, 1), 'UTC')],
+    ['29/12/2026', '29/12/2026 14:05', '00:00'],
+  );
 });
 const s = await studio({ env: { STUDIO_TICK: '100000' } });
 after(() => s.close());
@@ -260,3 +283,54 @@ for (const [name, open] of [
       await close();
     }
   });
+test('dates and time zones on the page: 24 hours, dd/mm/yyyy, and the zone of the browser', async () => {
+  // The studio runs in Berlin, the person sits in Almaty with an American browser
+  const { p, errors, close } = await browser(s.url + '/#schedule', { zone: 'Asia/Almaty' }),
+    file = s.dir + '/data/schedule.json',
+    all = () => JSON.parse(fs.readFileSync(file));
+  try {
+    await p.click('text=New order');
+    await p.fill('.order input', 'Zone');
+    await p.fill('.order textarea', 'Short tips.');
+    await p.selectOption('#when', 'again', { force: true });
+    await p.waitForSelector('.says >> text=Time zone: Asia/Almaty');
+    assert.match(await p.textContent('.nexts li'), /^\w{3} \d\d\/\d\d\/\d{4} 09:00$/);
+    await p.click('.order >> text="Add"');
+    await p.waitForSelector('.run:has-text("Zone")');
+    const o = all().find(i => i.title === 'Zone');
+    assert.equal(o.when.zone, 'Asia/Almaty');
+    assert.equal(new Date(o.next).toISOString().slice(11, 16), '04:00');
+    assert.match(await p.textContent('.run:has-text("Zone")'), /\d\d\/\d\d\/\d{4} 09:00/);
+    // An assistant or a command that names no zone means the clock of the person
+    const x = await s.api('do/schedule.add', {
+      order: { title: 'Said', brief: 'A test.', when: { type: 'daily', time: '09:00' } },
+    });
+    assert.equal(x.when.zone, 'Asia/Almaty');
+    // An order from before: it follows the studio until the person changes that
+    fs.writeFileSync(
+      file,
+      JSON.stringify(
+        all().map(i => (i.id === o.id ? { ...i, when: { type: 'repeat', times: ['09:00'] }, title: 'Older' } : i)),
+      ),
+    );
+    await p.reload();
+    await p.click('.run:has-text("Older") >> text="Edit"');
+    await p.waitForSelector('.says >> text=This rule follows the time zone Europe/Berlin');
+    assert.match(await p.textContent('.nexts li'), / 1[23]:00$/);
+    await p.click('text=Use my time zone');
+    await p.waitForSelector('.says >> text=Time zone: Asia/Almaty');
+    assert.match(await p.textContent('.nexts li'), / 09:00$/);
+    await p.selectOption('#when', 'once', { force: true });
+    await p.click('.order input[type=datetime-local] ~ .pickbtn');
+    await p.waitForSelector('.moment');
+    await p.shot('calendar');
+    await p.locator('.moment .days button:not([disabled])').last().click();
+    assert.match(
+      await p.locator('.order input[type=datetime-local] ~ .pickbtn').first().textContent(),
+      /^\d\d\/\d\d\/\d{4} \d\d:\d\d$/,
+    );
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});

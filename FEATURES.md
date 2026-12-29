@@ -29,7 +29,7 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 | Publishing | Thumbnail, title, description, tags, captions and chapters in one download |
 | Projects | Search, folders, grid or list, archive, trash, copy, export and import |
 | Media | All files of a project: search, preview, upload, rename, drag onto tracks |
-| Saving | Autosave, versions to go back to, keep or discard when leaving |
+| Saving | Autosave, versions to go back to, a question only if something is not saved |
 | AI assistants | Claude Code and OpenCode: chat with files, own tabs, terminal |
 | Scheduled videos | Once or repeated, checked by the studio at each stage; asks when it needs you |
 | MCP server | Other AI apps use every action of the studio with a personal token |

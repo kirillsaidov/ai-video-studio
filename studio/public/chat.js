@@ -1,4 +1,5 @@
 // The assistant without a terminal: write what should happen, see what it does, answer its questions.
+import { recent } from '/engine/dates.mjs';
 import { el, ask, icon, iconButton, toast } from '/studio/ui.js';
 import { markdown } from '/studio/markdown.js';
 const TOOLS = {
@@ -118,10 +119,7 @@ export function chat({ $, act, api, get }) {
       head = el('div', 'who');
     if (mine) face.textContent = 'You';
     else face.append(icon('ai'));
-    head.append(
-      el('b', '', mine ? 'You' : label(m.tool)),
-      el('time', '', new Date(m.at).toLocaleTimeString([], { timeStyle: 'short' })),
-    );
+    head.append(el('b', '', mine ? 'You' : label(m.tool)), el('time', '', recent(m.at)));
     b.append(head);
     d.append(face, b);
     const body = el('div', 'body');

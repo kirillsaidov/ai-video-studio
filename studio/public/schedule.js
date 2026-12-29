@@ -1,4 +1,5 @@
 // Scheduled videos: what is planned, what is being made, and what waits for an answer.
+import { isoTime, moment, recent } from '/engine/dates.mjs';
 import { el, ask, iconButton } from '/studio/ui.js';
 import { optionForm } from '/studio/options.js';
 import { repeatForm } from '/studio/repeat.js';
@@ -9,7 +10,7 @@ export function schedulePage({ $, api, post }) {
     timer = 0,
     shown = '',
     form = null;
-  const when = t => new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+  const when = t => moment(t),
     STATE = {
       queued: 'Next in line',
       running: 'Working',
@@ -114,8 +115,7 @@ export function schedulePage({ $, api, post }) {
       ),
     );
     const l = el('ol', 'log');
-    for (const x of r.log.slice().reverse())
-      l.append(el('li', '', `${new Date(x.at).toLocaleTimeString([], { timeStyle: 'short' })}  ${x.text}`));
+    for (const x of r.log.slice().reverse()) l.append(el('li', '', `${recent(x.at)}  ${x.text}`));
     d.append(l);
     d.open = opened.has(r.id);
     d.ontoggle = () => (d.open ? opened.add(r.id) : opened.delete(r.id));
@@ -256,16 +256,15 @@ export function schedulePage({ $, api, post }) {
         ),
       ),
       at = el('input'),
-      rule = repeatForm({ act: run1, when: ['now', 'once'].includes(w0.type) ? null : w0 });
+      rule = repeatForm({
+        act: run1,
+        when: ['now', 'once'].includes(w0.type) ? null : { ...w0, zone: w0.zone || X.zone }, // an old order follows the studio's clock
+      });
     at.setAttribute('aria-label', 'Date and time');
     type.id = 'when';
     if (i) type.querySelector('[value=now]').remove();
-    const local = t => {
-      const d = new Date(t);
-      return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-    };
     at.type = 'datetime-local';
-    if (w0.at) at.value = local(w0.at);
+    if (w0.at) at.value = isoTime(w0.at);
     const w = row(at);
     f.append(w, rule.node);
     const fit = () => {

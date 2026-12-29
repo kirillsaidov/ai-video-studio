@@ -1,8 +1,9 @@
 // Choose when videos are made again and again. The studio says what the rule means and when it comes next.
+import { here, long } from '/engine/dates.mjs';
 import { el, icon, iconButton } from '/studio/ui.js';
 const DAYS = [1, 2, 3, 4, 5, 6, 0],
-  day = (d, w = 'short') => new Date(2024, 0, d || 7).toLocaleDateString('en', { weekday: w }),
-  month = (m, w = 'short') => new Date(2024, m - 1, 1).toLocaleDateString('en', { month: w });
+  day = (d, w = 'short') => new Date(2024, 0, d || 7).toLocaleDateString('en-GB', { weekday: w }),
+  month = (m, w = 'short') => new Date(2024, m - 1, 1).toLocaleDateString('en-GB', { month: w });
 const KINDS = [
   ['daily', 'Every day'],
   ['week', 'Days of the week'],
@@ -39,6 +40,7 @@ export function repeatForm({ act, when }) {
     every: w.every || 6,
     from: w.from || '09:00',
     cron: w.cron || '0 9 * * 1-5',
+    zone: w.zone || here(),
     end: w.until ? 'until' : w.count ? 'count' : 'never',
     until: w.until || '',
     count: w.count || 10,
@@ -250,7 +252,8 @@ export function repeatForm({ act, when }) {
     fit();
   }
   const sort = s => [...s].sort((a, b) => (a === 'last' ? 1 : b === 'last' ? -1 : a - b));
-  function value() {
+  const value = () => ({ ...rule(), zone: S.zone });
+  function rule() {
     const e = S.end === 'until' ? { until: S.until } : S.end === 'count' ? { count: S.count } : {},
       m = S.months.size ? { months: sort(S.months) } : {};
     if (S.end === 'until' && !S.until) throw Error('Choose the last day.');
@@ -290,35 +293,28 @@ export function repeatForm({ act, when }) {
         const x = await act('schedule.preview', { when: value() });
         if (t !== turn) return;
         const l = el('ol', 'nexts');
-        for (const d of x.next)
-          l.append(
-            el(
-              'li',
-              '',
-              new Date(d).toLocaleString([], {
-                weekday: 'short',
-                day: 'numeric',
-                month: 'short',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              }),
-            ),
+        for (const d of x.next) l.append(el('li', '', long(d)));
+        const mine = here(),
+          b = el('button', '', 'Use my time zone');
+        b.type = 'button';
+        b.onclick = () => {
+          S.zone = mine;
+          look();
+        };
+        const other = x.zone !== mine && long(x.next[0], x.zone) !== long(x.next[0]),
+          p = el(
+            'p',
+            other ? 'note' : 'dim',
+            other
+              ? `This rule follows the time zone ${x.zone}. The list shows your time, ${mine}. `
+              : `Time zone: ${mine}. When the clocks change, the video still starts at the same time of day.`,
           );
-        const mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (other) p.append(b);
         says.replaceChildren(
           el('b', '', x.words),
           el('p', 'dim', x.next.length > 1 ? 'The next times' : 'Only once'),
           l,
-          ...(new Date().getTimezoneOffset() !== off(x.zone)
-            ? [
-                el(
-                  'p',
-                  'note',
-                  `The studio runs in the time zone ${x.zone}, this browser in ${mine}. The rule follows the studio, the list above shows your time. Set TZ in .env to change it.`,
-                ),
-              ]
-            : []),
+          p,
         );
         says.className = 'says';
       } catch (e) {
@@ -328,15 +324,6 @@ export function repeatForm({ act, when }) {
       }
     }, 250);
   }
-  const off = z => {
-    const d = new Date();
-    d.setMilliseconds(0);
-    try {
-      return Math.round((d - new Date(d.toLocaleString('en-US', { timeZone: z }))) / 6e4) + d.getTimezoneOffset();
-    } catch {
-      return d.getTimezoneOffset();
-    }
-  };
   for (const [k, t] of KINDS) {
     const b = el('button', '', t);
     b.type = 'button';

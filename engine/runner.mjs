@@ -1,6 +1,8 @@
 // Videos made without a person. The assistant does the creative work; after every stage the studio itself checks the result.
 // schedule.json: what to make and when. runs/<id>.json: one video being made, so it continues where it stopped.
 import * as When from './repeat.mjs';
+import * as D from './dates.mjs';
+import { home } from './zone.mjs';
 import * as Inbox from './inbox.mjs';
 import * as U from './users.mjs';
 import fs from 'fs';
@@ -45,7 +47,8 @@ const change = (id, f) =>
     return r;
   });
 export { DAYS } from './repeat.mjs';
-export { nextTime, words, preview } from './repeat.mjs';
+export { nextTime, words } from './repeat.mjs';
+export const preview = w => When.preview(w, home());
 export const HELP = `{"title":"D ranges in five minutes","brief":"What it should be about, for whom, how long, what to include","kind":"script"}
   kind: script (drawn scenes and narration) or footage; format: wide, tall, both (footage)
   repo: a repository it is about; footage: ["folder or file in the footage folder"], or files sent for this order, as "upload:..."
@@ -74,7 +77,7 @@ const KNOWN = [
   'extra',
   'made',
 ];
-function clean(x) {
+function clean(x, zone) {
   // what describes the video may stand beside the rest; anything unknown is an error instead of being lost
   const own = OPTIONS.map(o => o.name),
     odd = Object.keys(x).filter(k => !KNOWN.includes(k) && !own.includes(k));
@@ -134,7 +137,7 @@ function clean(x) {
       if (r !== base && !r.startsWith(base + path.sep)) throw Error(`"${f}" is outside the footage folder.`);
     }
   }
-  o.when = When.clean(x.when || { type: 'now' });
+  o.when = When.clean(x.when || { type: 'now' }, zone);
   const tool = o.assistant || C.get('assistant.tool');
   if (C.user() && tool === 'claude' && !C.key('anthropic')) throw Error(A.blocked(tool));
   if (o.voice === 'elevenlabs' && C.get('limits.elevenlabs') === null)
@@ -146,7 +149,7 @@ function clean(x) {
 const starts = (w, made) => {
   if (w.type === 'once' && Date.parse(w.at) < Date.now() - 3e5)
     throw Error(
-      `This time has passed: ${w.at}. It is now ${new Date().toLocaleString('sv').slice(0, 16).replace(' ', 'T')}. Use {"type":"now"} to start at once.`,
+      `This time has passed: ${D.isoTime(w.at, home())}. It is now ${D.isoTime(Date.now(), home())}. Use {"type":"now"} to start at once.`,
     );
   const t = When.nextTime(w, Date.now(), made);
   if (t === null)
@@ -158,7 +161,7 @@ const starts = (w, made) => {
   return t;
 };
 export const add = x => {
-  const o = clean(x);
+  const o = clean(x, home());
   return locked(() => {
     const all = items();
     Inbox.tidy([...all, ...runs()].flatMap(i => i.footage || []).concat(o.footage || []));
@@ -180,7 +183,7 @@ export const edit = (id, x) => {
   }
   if (y.voice !== old.voice) for (const k of ['voice.model', 'voice.voice']) if (!x.options?.[k]) delete more[k];
   y.options = Object.fromEntries(Object.entries(more).filter(([, v]) => v !== '' && v !== null));
-  const o = clean(y);
+  const o = clean(y, x.when && home());
   return locked(() => {
     const all = items(),
       i = all.findIndex(i => i.id === id);
@@ -527,8 +530,7 @@ const nameFor = r => {
     )
       .slice(0, 40)
       .replace(/-$/, ''),
-    d = new Date(),
-    stem = r.repeats ? `${b}-${d.getFullYear()}-${L.pad(d.getMonth() + 1)}-${L.pad(d.getDate())}` : b;
+    stem = r.repeats ? `${b}-${D.isoDay(Date.now(), home())}` : b;
   let n = stem,
     k = 2;
   while (fs.existsSync(L.dir(n))) n = `${stem}-${k++}`;

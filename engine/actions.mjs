@@ -302,8 +302,12 @@ export const ACTIONS = {
   'versions.save': {
     about:
       'Keep the project as it is now as a version to go back to. Changes are saved without this too. It holds the script, scenes, timeline, choices, and which recording belongs to which sentence; finished videos are not part of it. Good before large changes.',
-    in: { project: P, name: 'text What this version is, for example before the new ending' },
-    run: x => Ver.save(exists(x.project), { name: x.name }),
+    in: {
+      project: P,
+      name: 'text What this version is, for example before the new ending',
+      auto: 'yes Made in passing: goes first when there are many',
+    },
+    run: x => Ver.save(exists(x.project), { name: x.name, auto: x.auto }),
   },
   'versions.list': {
     about: 'Versions of a project, the newest first, and whether something changed since the current one.',
@@ -341,7 +345,12 @@ export const ACTIONS = {
     run: async () => ({ deleted: await Lib.empty() }),
   },
   'files.list': {
-    about: 'All media files of a project: footage, uploaded, generated, recordings, music, results, documents.',
+    about:
+      'All files of a project, and the groups they are in: ' +
+      Object.entries(Files.ORIGINS)
+        .map(([k, [t]]) => `${k} = ${t}`)
+        .join(', ') +
+      '.',
     read: true,
     in: {
       project: P,
@@ -350,7 +359,7 @@ export const ACTIONS = {
       used: 'yes',
       search: 'text',
     },
-    run: x => ({ files: Files.list(exists(x.project), x) }),
+    run: x => ({ files: Files.list(exists(x.project), x), groups: Files.groups(Files.list(x.project)) }),
   },
   'files.rename': {
     about: 'Rename a file. Scenes that use it are updated.',

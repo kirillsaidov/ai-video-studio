@@ -297,3 +297,21 @@ test('the finished video matches the timeline', async () => {
   await run('final', n);
   assert.ok(Date.now() - t1 < t1 - t0, 'prepared clips are reused');
 });
+
+test('where files are from: the footage folder, or uploaded, whatever their kind', async () => {
+  await run('new', 'from', '--footage');
+  await run('media', 'from', 'add', 'Trail 01.mp4');
+  for (const d of ['footage', 'assets', 'notes']) fs.mkdirSync(`${s.video('from')}/${d}`, { recursive: true });
+  fs.copyFileSync(F + 'Trail 01.mp4', s.video('from') + '/footage/mine.mp4');
+  fs.writeFileSync(s.video('from') + '/notes/facts.pdf', 'x');
+  const x = JSON.parse(await run('do', 'files.list', '{"project":"from"}')),
+    of = f => x.files.find(y => y.name === f).origin;
+  assert.deepEqual([of('Trail 01.mp4'), of('mine.mp4'), of('facts.pdf')], ['footage', 'upload', 'upload']);
+  assert.deepEqual(
+    x.groups.filter(g => ['upload', 'footage'].includes(g.origin)).map(g => [g.name, g.count]),
+    [
+      ['Uploaded by you', 2],
+      ['From the footage folder', 1],
+    ],
+  );
+});

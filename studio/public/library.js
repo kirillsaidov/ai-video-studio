@@ -1,4 +1,5 @@
 // The first page: all videos, folders, archive, trash, import and export, and the New video form.
+import { day } from '/engine/dates.mjs';
 import { el, ask, menu, icon, iconButton, toast, point, whenUp } from '/studio/ui.js';
 import { optionForm } from '/studio/options.js';
 export function library({ $, api, post, act, mmss, openPath, sheets }) {
@@ -44,7 +45,7 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
           toast(e.message, true);
         }
       },
-    later = p => new Date(p).toLocaleDateString([], { dateStyle: 'medium' }),
+    later = p => day(p),
     big = b => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB');
   async function load() {
     const mine = ++seq;

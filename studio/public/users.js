@@ -1,7 +1,8 @@
 // Signing in, and the admin panel: users, rights, limits, work in progress and what happened.
+import { moment } from '/engine/dates.mjs';
 import { el, ask, menu, iconButton, toast } from '/studio/ui.js';
 const PERIOD = { day: 'a day', week: 'a week', month: 'a month' },
-  when = t => (t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Never'),
+  when = t => (t ? moment(t) : 'Never'),
   money = x => '$' + (x || 0).toFixed(2),
   big = b => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB');
 export function gate({ $, post }, me) {

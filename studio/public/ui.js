@@ -1,4 +1,5 @@
 // The studio's own controls. Pages create ordinary <select>, <input> and so on; enhance() dresses them, so values, events and labels work as usual.
+import * as Dates from '/engine/dates.mjs';
 export const el = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -396,11 +397,7 @@ function moment(i) {
   i.setAttribute('aria-hidden', 'true');
   const show = () => {
     const v = d.get.call(i);
-    t.textContent = !v
-      ? 'Choose'
-      : full
-        ? at(v).toLocaleString([], day ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' })
-        : v;
+    t.textContent = !v ? 'Choose' : full ? (day ? Dates.day : Dates.moment)(at(v)) : v;
     w.hidden = i.hidden;
     b.setAttribute('aria-label', `${day ? 'Date' : full ? 'Date and time' : 'Time'}: ${t.textContent}`);
   };
@@ -450,17 +447,17 @@ function moment(i) {
         };
       head.append(
         iconButton('left', 'Previous month', step(-1)),
-        el('b', '', f.toLocaleDateString([], { month: 'long', year: 'numeric' })),
+        el('b', '', f.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })),
         iconButton('right', 'Next month', step(1)),
       );
       for (let k = 1; k <= 7; k++)
-        g.append(el('span', 'dim', new Date(2024, 0, k).toLocaleDateString([], { weekday: 'narrow' })));
+        g.append(el('span', 'dim', new Date(2024, 0, k).toLocaleDateString('en-GB', { weekday: 'narrow' })));
       for (let k = 0; k < lead; k++) g.append(el('span'));
       for (let k = 1; k <= n; k++) {
         const c = el('button', '', String(k)),
           x = new Date(Y, M, k);
         c.type = 'button';
-        c.setAttribute('aria-label', x.toLocaleDateString([], { dateStyle: 'full' }));
+        c.setAttribute('aria-label', x.toLocaleDateString('en-GB', { dateStyle: 'full' }));
         c.setAttribute('aria-pressed', x.toDateString() === D.toDateString());
         if (x < new Date(new Date().setHours(0, 0, 0, 0))) c.disabled = true;
         c.onclick = () => {
@@ -681,9 +678,20 @@ function player(m) {
   m.after(bar);
   show();
 }
+// The buttons of a dialog: side by side with the main one at the right, or, where they do not fit, below each other with the main one on top
+const sized = new ResizeObserver(l => {
+  for (const { target: m } of l) {
+    m.classList.remove('stack');
+    const b = [...m.children].filter(b => b.offsetParent);
+    m.classList.toggle('stack', b.length > 1 && b.some(x => x.offsetTop > b[0].offsetTop + b[0].offsetHeight / 2));
+  }
+});
+const tidy = m => sized.observe(m);
 export function enhance(root) {
   const all = r => {
     if (r.nodeType !== 1) return;
+    if (r.matches('dialog menu')) tidy(r);
+    r.querySelectorAll('dialog menu').forEach(tidy);
     if (r.matches('select,input')) dress(r);
     r.querySelectorAll('select,input').forEach(dress);
     if (r.matches('audio[controls],video[controls]')) player(r);

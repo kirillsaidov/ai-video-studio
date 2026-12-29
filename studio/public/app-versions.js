@@ -1,4 +1,5 @@
 // The versions of a project: saving, going back, and the question when leaving
+import { moment } from '/engine/dates.mjs';
 import { ask, el, toast } from '/studio/ui.js';
 export function versionList(app) {
   const { $, api, refresh } = app;
@@ -40,7 +41,7 @@ export function versionList(app) {
     const { versions: l, changed } = await app.act('versions.list', { project: app.P.name }),
       d = el('dialog', 'versions'),
       ul = el('ul', 'versionlist'),
-      when = v => new Date(v.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+      when = v => moment(v.at);
     for (const v of l) {
       const li = el('li'),
         t = el('span', '', v.name || (v.auto ? 'Kept when leaving' : 'Version'));

@@ -84,13 +84,14 @@ test('versions never leave the project, and old ones make room', async () => {
   assert.equal(fs.readFileSync(s.dir + '/outside.d', 'utf8'), 'secret');
   assert.ok(!(await s.cli(['do', 'projects.export', '{"project":"many"}'])).out.includes('.versions'));
 });
-test('the page: saved, Ctrl+S, and the question when leaving', async () => {
+test('the page: saved, Ctrl+S, silent leaving, and a question if something is not saved', async () => {
   await make('page');
   const { p, errors, close } = await browser(s.url + '/#/page');
   const saved = () => p.waitForFunction(() => document.querySelector('#save').disabled),
     changed = () => p.waitForFunction(() => !document.querySelector('#save').disabled),
     add = () => act('timeline.edit', { project: 'page', operations: { op: 'title', text: 'T', time: 0 } }),
-    count = () => JSON.parse(rd('page', 'layers.json')).over.length,
+    count = () =>
+      fs.existsSync(s.video('page') + '/layers.json') ? JSON.parse(rd('page', 'layers.json')).over.length : 0,
     button = t => p.click(`dialog.question button:text-is("${t}")`);
   try {
     await ready(p);
@@ -109,24 +110,16 @@ test('the page: saved, Ctrl+S, and the question when leaving', async () => {
     await p.keyboard.press('Control+s');
     await saved();
     assert.equal(count(), 1);
+    // leaving with changes asks nothing either, and what changed can be found in the versions
     await add();
     await changed();
+    const n = (await act('versions.list', { project: 'page' })).versions.length;
     await p.click('#back');
-    await button('Stay here');
-    assert.match(p.url(), /#\/page$/);
-    assert.equal(count(), 2);
-    await p.click('#back');
-    await button('Discard changes');
     await p.waitForSelector('#home:not([hidden])');
-    assert.equal(count(), 1);
-    await p.goto(s.url + '/#/page');
-    await ready(p);
-    await add();
-    await changed();
-    await p.click('#back');
-    await button('Keep changes');
-    await p.waitForSelector('#home:not([hidden])');
+    assert.equal(await p.$$eval('dialog.question', l => l.length), 0);
     assert.equal(count(), 2);
+    const l = await act('versions.list', { project: 'page' });
+    assert.deepEqual([l.versions.length, l.versions[0].auto, l.changed], [n + 1, true, false]);
     await p.goto(s.url + '/#/page');
     await ready(p);
     await saved();
@@ -143,6 +136,41 @@ test('the page: saved, Ctrl+S, and the question when leaving', async () => {
     await p.click('#film .add');
     await p.click('.menu >> text="Title"');
     await p.waitForFunction(() => document.querySelector('#saved').textContent === 'Not saved');
+    // now there is a reason to ask
+    const buttons = () =>
+      p.$$eval('dialog.question menu button', l =>
+        l.map(b => {
+          const r = b.getBoundingClientRect();
+          return [b.textContent, Math.round(r.x), Math.round(r.y), Math.round(r.width)];
+        }),
+      );
+    await p.click('#back');
+    await p.waitForSelector('dialog.question');
+    await p.waitForTimeout(100);
+    await p.shot('leave');
+    let q = await buttons();
+    assert.deepEqual(
+      q.map(b => b[0]),
+      ['Stay', 'Leave without saving', 'Try again'],
+    );
+    assert.ok(q[0][2] === q[1][2] && q[1][2] === q[2][2] && q[0][1] < q[1][1] && q[1][1] < q[2][1], 'side by side');
+    await p.setViewportSize({ width: 380, height: 800 });
+    await p.waitForTimeout(200);
+    await p.shot('leave-narrow');
+    q = await buttons();
+    assert.ok(q[0][3] === q[1][3] && q[1][3] === q[2][3] && q[2][2] < q[1][2] && q[1][2] < q[0][2], 'below each other');
+    await p.setViewportSize({ width: 1600, height: 900 });
+    await button('Stay');
+    assert.match(p.url(), /#\/page$/);
+    await p.click('#back');
+    await button('Try again');
+    await p.waitForTimeout(300);
+    await p.waitForSelector('dialog.question'); // still not possible
+    const k = count();
+    await p.unroute('**/api/projects/page/edit');
+    await button('Try again');
+    await p.waitForSelector('#home:not([hidden])');
+    assert.equal(count(), k + 1, 'the change arrived after all');
     assert.deepEqual(errors, []);
   } finally {
     await close();

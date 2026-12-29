@@ -20,15 +20,21 @@ const read = f => {
 };
 const HIDE =
   /^(build|code|transcripts)\/|(^|\/)\.|^(edit|layers)(-history)?\.json$|^(media|generated|project|look|studio)\.json$|lines\.json$|\.part$|^audio\/over\/.*\.json$/;
+// Where a file is from, as a person would say it: [name, what belongs to it]
 export const ORIGINS = {
-  footage: 'Footage',
-  upload: 'Uploaded',
-  generated: 'Generated',
-  recording: 'Recording',
-  music: 'Music',
-  result: 'Result',
-  project: 'Project text',
+  upload: ['Uploaded by you', 'Videos, pictures, sounds and documents that were added to this project'],
+  footage: ['From the footage folder', 'Files that stay in your footage folder; the project only points at them'],
+  generated: ['Made with AI', 'Pictures and clips that were generated'],
+  recording: ['Voice recordings', 'Recorded, uploaded or generated voice, also earlier tries'],
+  music: ['Music', 'Pieces from the Music page: made here, composed or uploaded'],
+  result: ['Finished videos', 'What "Make video" made: videos, the thumbnail, captions and chapters'],
+  project: ['Project texts', 'The script, the scenes and other texts the studio works with'],
 };
+// The groups that exist among these files, with how many files each has
+export const groups = l =>
+  Object.entries(ORIGINS)
+    .map(([origin, [name, about]]) => ({ origin, name, about, count: l.filter(f => f.origin === origin).length }))
+    .filter(g => g.count);
 export function list(n, { kind, origin, used, search } = {}) {
   const D = L.dir(n),
     media = E.media(n),
@@ -85,9 +91,9 @@ export function list(n, { kind, origin, used, search } = {}) {
               ? 'result'
               : /^audio\/(\d\d|over)\//.test(file)
                 ? 'recording'
-                : file.startsWith('footage')
+                : file.startsWith('footage:')
                   ? 'footage'
-                  : file.startsWith('assets/')
+                  : /^(footage|assets|notes)\//.test(file)
                     ? 'upload'
                     : 'project';
     const use = !!(
@@ -232,7 +238,7 @@ export async function asVoice(
       : { note: 'There were fewer pauses than sentences, so the places were guessed from the text. Listen to it.' }),
   };
 }
-const FIXED = x => (x.origin === 'project' && !x.file.startsWith('notes/')) || x.origin === 'recording';
+const FIXED = x => x.origin === 'project' || x.origin === 'recording';
 export async function rename(n, f, to) {
   const x = get(n, f);
   if (x.external) throw Error('This file is in your footage folder. The studio never changes it.');

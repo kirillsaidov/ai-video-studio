@@ -1,4 +1,5 @@
 // The Settings page. Its fields come from engine/config.mjs: a field for one service is shown only while that service is chosen.
+import { moment } from '/engine/dates.mjs';
 import { el, ask, toast, getLook, setLook } from '/studio/ui.js';
 const money = x => (x === 0 ? '$0' : x < 0.01 ? 'less than $0.01' : '$' + x.toFixed(2));
 export function settingsPage({ $, api, post, act: run }) {
@@ -408,11 +409,7 @@ export function settingsPage({ $, api, post, act: run }) {
         n = el('p', 'note');
       d.append(
         el('b', '', c.name),
-        el(
-          'p',
-          'dim',
-          `Ends in ${c.ends}. ${c.used ? 'Last used ' + new Date(c.used).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not used yet'}.`,
-        ),
+        el('p', 'dim', `Ends in ${c.ends}. ${c.used ? 'Last used ' + moment(c.used) : 'Not used yet'}.`),
         n,
       );
       const b = button('Remove', async () => {
