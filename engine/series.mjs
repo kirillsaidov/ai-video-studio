@@ -831,6 +831,7 @@ export function view(s, { log = 5, runs = runsOf(s.id) } = {}) {
     questions: (s.phase === 'stopped' ? [] : ask).map(r => ({
       id: r.id,
       video: r.video,
+      project: r.project,
       title: r.title,
       state: r.state,
       text: r.question?.text || r.error || '',

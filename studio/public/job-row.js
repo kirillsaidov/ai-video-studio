@@ -41,6 +41,7 @@ export function jobRow({
   main,
   needs = [],
   more,
+  chat, // links to the video open its chat as well
 }) {
   const root = el('section', 'run job ' + cls),
     head = el('div', 'jobhead'),
@@ -49,6 +50,7 @@ export function jobRow({
     does = el('div', 'do'),
     rest = el('div', 'jobmore');
   root.dataset.id = id;
+  if (chat) root.dataset.chat = '';
   rest.id = 'more-' + id;
   if (href) {
     const a = el('a', '', name);

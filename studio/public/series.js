@@ -188,6 +188,7 @@ export function seriesCards({ btn, row, question, record, info, does, correct, l
         el('span', 'state', how),
         el('span', 'grow'),
       );
+      if (v.stage) li.dataset.chat = '';
       if (v.state === 'to record') h.append(record({ id: v.run }));
       li.append(h);
       if (v.changed && v.state === 'planned') li.append(el('p', 'dim', 'The AI changed the plan: ' + v.changed));
@@ -262,7 +263,7 @@ export function seriesCards({ btn, row, question, record, info, does, correct, l
       const w = el('div', 'asks');
       if (s.questions.length > 1 || q.video) w.append(el('b', '', q.title));
       if (q.state === 'failed') w.append(el('p', 'bad', q.text));
-      else w.append(...question({ id: q.id, question: { text: q.text, need: q.need } }));
+      else w.append(...question({ id: q.id, project: q.project, question: { text: q.text, need: q.need } }));
       if (s.phase !== 'plan')
         w.append(
           row(

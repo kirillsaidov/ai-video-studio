@@ -917,6 +917,7 @@ const sheets = {
         app.wantChat = n;
         location.hash = '#/' + n;
       },
+      chat: n => (app.wantChat = n),
     }),
     users: usersPage({ $, act }),
     tasks: workPage({

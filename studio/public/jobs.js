@@ -6,9 +6,14 @@ import { repeatForm } from '/studio/repeat.js';
 import { seriesCards } from '/studio/series.js';
 import { cover, jobRow, worker } from '/studio/job-row.js';
 import { infoButton, jobInfo, workerFields } from '/studio/job-info.js';
-export function jobsPage({ $, api, post, correct }) {
+export function jobsPage({ $, api, post, correct, chat }) {
   const run1 = (a, x) => post('do/' + a, x);
   const box = $('jobs');
+  // The work on a video stands in its chat, so the way to it opens the chat too
+  box.addEventListener('click', e => {
+    const a = e.target.closest('[data-chat] a[href^="#/"]');
+    if (a) chat(decodeURIComponent(a.getAttribute('href').slice(2)));
+  });
   let X = null,
     timer = 0,
     shown = '',
@@ -68,7 +73,14 @@ export function jobsPage({ $, api, post, correct }) {
     const s = [el('p', 'ask', r.question.text)];
     if (r.question.need === 'recordings')
       s.push(row(btn('Continue', act('answer', { id: r.id, text: '' }), 'primary')));
-    else if (r.question.need === 'limit') {
+    else if (r.question.need === 'chat') {
+      const a = el('a', 'button primary', 'Open the chat'),
+        d = el('span', 'row');
+      a.href = '#/' + r.project;
+      d.dataset.chat = '';
+      d.append(a);
+      s.push(row(d, btn('Continue the job now', act('answer', { id: r.id, text: '' }))));
+    } else if (r.question.need === 'limit') {
       const t = el('input', 'answer'),
         a = el('a', 'button', 'Open Settings');
       a.href = '#settings';
@@ -146,6 +158,7 @@ export function jobsPage({ $, api, post, correct }) {
       continues = btn('Continue', act('continue', { id: r.id }), 'primary');
     return jobRow({
       id: r.id,
+      chat: r.state !== 'done' && !record,
       cls: r.state,
       picture: cover(r.exists && r, r.kind === 'footage' ? 'video' : 'text'),
       name: r.name || r.title,
@@ -155,10 +168,14 @@ export function jobsPage({ $, api, post, correct }) {
         r.state === 'running'
           ? r.paused
             ? `${r.paused.why} It goes on by itself at ${recent(r.paused.until)}.`
-            : `Working: ${step}, step ${r.stage + 1} of ${r.stages.length}${r.tries > 1 ? `, attempt ${r.tries}` : ''}`
+            : r.talks
+              ? 'Answers your message in the chat'
+              : `Working: ${step}, step ${r.stage + 1} of ${r.stages.length}${r.tries > 1 ? `, attempt ${r.tries}` : ''}`
           : record
             ? 'Waits for your recordings'
-            : STATE[r.state],
+            : r.question?.need === 'chat'
+              ? 'Waits for you in the chat'
+              : STATE[r.state],
       part: r.state === 'done' ? undefined : r.stage / r.stages.length,
       facts: [
         r.state !== 'done' || r.assistant ? worker(r.uses) : '',

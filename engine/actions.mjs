@@ -47,6 +47,7 @@ const halt = async (id, c) => {
         process.kill(p, 'SIGTERM');
         break;
       } catch {}
+  await R.halted(r);
 };
 const SERIES = 'text* The id from series.list';
 const P = "text* The project's id or name",
@@ -75,7 +76,7 @@ const scene = (n, s) => {
 // The assistant and the user do not write in the script at the same time
 const mayEdit = n => {
   if (film(n)) throw Error('A video from footage has no script. Use timeline.edit.');
-  if (process.env.STUDIO_CHAT !== '1' && Chat.busy(n))
+  if (process.env.STUDIO_CHAT !== '1' && !(Spend.unattended() && process.env.STUDIO_PROJECT === n) && Chat.busy(n))
     throw Error('The AI is working on this video. Change the script when it has finished, or stop it first.');
 };
 const TEXT =
@@ -95,6 +96,14 @@ const written = (order, c) => {
   return { ...order, mode: 'video' };
 };
 const narrow = async (series, c) => person(c) || (await Series.choose(series, { mode: 'video' }));
+// The answer to a question of a job, from the Jobs page or from the chat of its video
+const answered = async (x, c) => {
+  const r = R.load(x.id);
+  if (r.series && r.question?.need !== 'recordings' && Series.load(r.series).phase === 'stopped')
+    throw Error('This series is stopped. Continue the series first.');
+  if (!person(c) && x.text?.trim() && r.question?.need !== 'limit') await R.choose(x.id, { mode: 'video' });
+  await R.answer(x.id, x.text);
+};
 // A sound file of the project, as a path
 const sound = x => {
   const f = Files.list(exists(x.project), { kind: 'audio' }).find(f => f.file === x.file || f.id === x.file);
@@ -995,13 +1004,19 @@ export const ACTIONS = {
       queue:
         'yes If the assistant is still working on this project, put the message behind the others that wait. It starts by itself when its turn comes',
     },
-    run: x =>
-      Chat.ask(exists(x.project), x.text, {
-        with: x.with,
-        model: x.model,
-        files: some(x.project, x.files),
-        queue: !!x.queue,
-      }),
+    async run(x, c) {
+      const j = Chat.jobOf(exists(x.project)),
+        files = some(x.project, x.files);
+      if (j?.asks && !Spend.unattended()) {
+        U.need('schedule');
+        await answered(
+          { id: j.run.id, text: String(x.text || '') + (files.length ? `\n\nFiles: ${files.join(', ')}` : '') },
+          c,
+        );
+        return { id: j.run.id, answered: true };
+      }
+      return Chat.ask(x.project, x.text, { with: x.with, model: x.model, files, queue: !!x.queue });
+    },
   },
   'assistant.hear': {
     about:
@@ -1104,22 +1119,40 @@ export const ACTIONS = {
     async run(x) {
       exists(x.project);
       for (const end = Date.now() + Math.min(50, +x.wait || 0) * 1000; ;) {
-        const s = Chat.status(x.project, x.id);
+        const s = { ...Chat.status(x.project, x.id), ...(R.inChat(x.project) ? { job: R.inChat(x.project) } : {}) };
         if (s.finished || Date.now() >= end) return s;
         await new Promise(r => setTimeout(r, 500));
       }
     },
   },
   'assistant.stop': {
-    about: 'Stop the assistant of this project. What it finished so far stays.',
+    about:
+      'Stop the assistant of this project. What it finished so far stays. When a job works on the project, the job stops, and with a series the whole series.',
     in: { project: P },
-    run: x => Chat.stop(exists(x.project)),
+    async run(x, c) {
+      const j = Chat.jobOf(exists(x.project));
+      if (!j?.holds) return Chat.stop(x.project);
+      const live = j.run.series ? await Series.stop(j.run.series).catch(() => []) : [];
+      for (const id of new Set([j.run.id, ...live.map(r => r.id)])) await halt(id, c);
+      // A message of the user that was being answered
+      const m = Chat.load(x.project).messages.at(-1);
+      if (m && !m.job && ['waiting', 'working', 'paused'].includes(m.state)) await Chat.stop(x.project);
+    },
   },
   'assistant.continue': {
     about:
-      'Go on with a task of the assistant that is paused, was stopped or failed. It continues in the same conversation. Without this, paused tasks go on by themselves.',
+      'Go on with a task of the assistant that is paused, was stopped or failed. It continues in the same conversation. Without this, paused tasks go on by themselves. When the last thing in the conversation is a job that was stopped, the job goes on.',
     in: { project: P },
-    run: x => Chat.resume(exists(x.project)),
+    async run(x) {
+      const j = Chat.jobOf(exists(x.project)),
+        m = Chat.load(x.project).messages.at(-1),
+        stopped = j && ['stopped', 'failed'].includes(R.inChat(x.project).state);
+      if (!stopped || (m && !m.job && ['paused', 'failed', 'stopped'].includes(m.state))) return Chat.resume(x.project);
+      U.need('schedule');
+      if (j.run.series) await Series.resume(j.run.series);
+      else await R.resume(j.run.id);
+      return { id: j.run.id, state: 'waiting' };
+    },
   },
   'work.list': {
     about:
@@ -1135,10 +1168,16 @@ export const ACTIONS = {
   },
   'assistant.history': {
     about:
-      'The conversation about a project. "edit" marks the messages that assistant.edit can change; "changed" says that the video is not as it was before that message.',
+      'The conversation about a project. "edit" marks the messages that assistant.edit can change; "changed" says that the video is not as it was before that message. Messages with "job" are steps of a job; "job" beside them says what a job that is not finished does now, and "asks" is its question: the next message is the answer.',
     read: true,
     in: { project: P },
-    run: x => ({ messages: Chat.history(exists(x.project)), ...Chat.queue(x.project) }),
+    run: x => ({ messages: Chat.history(exists(x.project)), ...Chat.queue(x.project), job: R.inChat(x.project) }),
+  },
+  'assistant.told': {
+    about: 'The whole text the assistant was given for one message, for example a step of a job.',
+    read: true,
+    in: { project: P, id: 'text* The id of the message from assistant.history' },
+    run: x => Chat.toldTo(exists(x.project), x.id),
   },
   'assistant.clear': {
     about: 'Start a new conversation. Messages that wait in the queue go too. The project stays as it is.',
@@ -1232,13 +1271,7 @@ export const ACTIONS = {
       'Answer the question of a video that is being made, also one of a series. When it waits for recordings, call this once they are made.',
     right: 'schedule',
     in: { id: 'text* The id from schedule.list', text: 'text The answer' },
-    run: async (x, c) => {
-      const r = R.load(x.id);
-      if (r.series && r.question?.need !== 'recordings' && Series.load(r.series).phase === 'stopped')
-        throw Error('This series is stopped. Continue the series first.');
-      if (!person(c) && x.text?.trim() && r.question?.need !== 'limit') await R.choose(x.id, { mode: 'video' });
-      await R.answer(x.id, x.text);
-    },
+    run: answered,
   },
   'schedule.stop': {
     about: 'Stop a video that is being made.',

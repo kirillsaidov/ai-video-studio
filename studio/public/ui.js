@@ -30,6 +30,7 @@ const PATHS = {
   minus: 'M4 10h12',
   folder: 'M3 6a1 1 0 011-1h4l2 2h6a1 1 0 011 1v7a1 1 0 01-1 1H4a1 1 0 01-1-1z',
   calendar: 'M4 5h12v11H4zM4 8.5h12M7 3v3M13 3v3',
+  job: 'M4 7h12v9H4zM8 7V4.500h4V7M4 11h12',
   clock: 'M10 3a7 7 0 100 14 7 7 0 000-14M10 6v4l3 2',
   info: 'M10 2.5a7.5 7.5 0 100 15 7.5 7.5 0 000-15M10 9v5M10 6.2v.3',
   up: 'M10 16V5M5.5 9.5L10 5l4.5 4.5',

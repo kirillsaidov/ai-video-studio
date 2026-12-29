@@ -127,6 +127,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
   let wrote = '';
   let half, // a message that was being changed when another project was opened
     queue = [],
+    job = null, // of this video, when it is not finished
     held = '', // why the queue does not go on by itself
     lined = '';
   const waiting = el('section', 'queue'),
@@ -349,7 +350,81 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
   const lack = el('div', 'news');
   lack.hidden = true;
   lack.setAttribute('role', 'status');
-  box.append(talk, waiting, news, lack, form);
+  // The job of this video: what it does, and the way to go on with it
+  const jobBar = el('div', 'news jobbar'),
+    jobText = el('p', 'grow'),
+    jobDo = el('div', 'row');
+  let jobSig = '';
+  jobBar.hidden = true;
+  jobText.setAttribute('role', 'status');
+  jobBar.append(jobText, jobDo);
+  function takesJob(j) {
+    job = j || null;
+    jobBar.hidden = !job;
+    const sig = JSON.stringify([job?.id, job?.state, job?.need, job?.text]);
+    if (sig === jobSig) return;
+    jobSig = sig;
+    if (!job) return;
+    jobText.textContent = job.text;
+    const does = (text, action, x) => {
+        const b = el('button', 'primary', text);
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            await act(action, x);
+            await poll();
+          } catch (e) {
+            toast(e.message, true);
+          }
+          b.disabled = false;
+        };
+        return b;
+      },
+      all = el('a', 'button', 'Show in Jobs');
+    all.href = '#jobs';
+    jobDo.replaceChildren(
+      ...(job.need === 'recordings' ? [does('It is recorded', 'schedule.answer', { id: job.id, text: '' })] : []),
+      ...(['stopped', 'failed'].includes(job.state)
+        ? [
+            job.series
+              ? does('Continue series', 'series.continue', { id: job.series })
+              : does('Continue job', 'schedule.continue', { id: job.id }),
+          ]
+        : []),
+      all,
+    );
+  }
+  // The question of a job stands below its steps. The next message is the answer.
+  function asks(j) {
+    const d = el('article', 'msg ai job'),
+      face = el('span', 'face'),
+      b = el('div', 'bubble'),
+      head = el('div', 'who'),
+      body = el('div', 'body'),
+      a = el('div', 'answers');
+    face.append(icon('job'));
+    head.append(el('b', '', 'Job'), el('span', 'dim', 'needs your answer'));
+    markdown(body, j.asks.text);
+    b.append(head, body);
+    if (j.asks.need === 'limit') {
+      const q = el('button', '', 'Try again');
+      q.onclick = async () => {
+        q.disabled = true;
+        await act('schedule.answer', { id: j.id, text: '' }).catch(e => toast(e.message, true));
+        poll();
+      };
+      a.append(q);
+    } else
+      for (const x of answers({ text: j.asks.text })) {
+        const q = el('button', '', x);
+        q.onclick = () => send(x);
+        a.append(q);
+      }
+    if (a.childNodes.length) b.append(a);
+    d.append(face, b);
+    return d;
+  }
+  box.append(talk, jobBar, waiting, news, lack, form);
   const now = () => get()?.assistants?.find(a => a.current),
     ready = () => !!now()?.ready;
   let dot = false; // a reply was not read yet
@@ -368,7 +443,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
         : 'Open or close the AI panel';
   }
   async function check() {
-    if (open()) return;
+    if (open() || job?.asks) return;
     look.disabled = true;
     say.textContent = '';
     try {
@@ -392,24 +467,50 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
   });
   // While it works, the message goes into the queue
   const sendable = () => {
-    go.disabled = !!missing || !!ear || !t.value.trim();
-    go.title = open() ? 'Send when its turn comes' : 'Send';
-    t.placeholder = open() ? 'Write the next message' : 'What should the assistant do?';
+    go.disabled = lacks() || !!ear || !t.value.trim();
+    go.title = job?.asks ? 'Answer the job' : open() ? 'Send when its turn comes' : 'Send';
+    t.placeholder = job?.asks
+      ? job.asks.need === 'limit'
+        ? 'New limit in US dollars'
+        : 'Your answer for the job'
+      : open()
+        ? 'Write the next message'
+        : 'What should the assistant do?';
   };
   const busy = () => last.at(-1)?.state === 'working',
     // Also in line or paused: it goes on by itself, so nothing else can be sent
-    open = () => ['working', 'waiting', 'paused'].includes(last.at(-1)?.state),
+    open = () => ['working', 'waiting', 'paused'].includes(last.at(-1)?.state) || (!!job?.holds && !job.asks),
+    // A job has an assistant of its own
+    lacks = () => !!missing && !job?.holds,
     label = id =>
       get()?.assistants?.find(a => a.id === id)?.label ||
       { claude: 'Claude Code', opencode: 'OpenCode' }[id] ||
       'Assistant';
+  // Everything the assistant was told, loaded when it is opened
+  function whole(m) {
+    const d = el('details', 'told'),
+      p = el('pre');
+    d.append(el('summary', '', 'What the AI was told'), p);
+    d.ontoggle = async () => {
+      if (d.open) seen.add(m.id);
+      else return seen.delete(m.id);
+      if (p.textContent) return;
+      p.textContent = await act('assistant.told', { project: get().name, id: m.id }).then(
+        r => r.text,
+        e => e.message,
+      );
+    };
+    d.open = seen.has(m.id);
+    return d;
+  }
   function message(m, final) {
     const mine = m.role === 'user',
-      d = el('article', 'msg ' + (mine ? 'user' : 'ai')),
+      d = el('article', `msg ${mine ? 'user' : 'ai'}${m.job ? ' job' : ''}`),
       face = el('span', 'face'),
       b = el('div', 'bubble'),
       head = el('div', 'who');
-    if (mine) face.textContent = 'You';
+    if (mine && m.job) face.append(icon('job'));
+    else if (mine) face.textContent = 'You';
     else face.append(icon('ai'));
     if (m.edit) {
       const e = iconButton('pen', 'Edit message', () => change(m), 'edit');
@@ -417,7 +518,11 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
     }
     const words = mine ? m.text : m.state === 'working' ? '' : m.answer || m.text;
     head.append(
-      el('b', '', mine ? 'You' : [label(m.tool), modelName(m.ran || m.model)].filter(Boolean).join(' · ')),
+      el(
+        'b',
+        '',
+        mine ? (m.job ? 'Job' : 'You') : [label(m.tool), modelName(m.ran || m.model)].filter(Boolean).join(' · '),
+      ),
       el('time', '', recent(m.at)),
     );
     b.append(head);
@@ -433,6 +538,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
       }
     } else markdown(body, m.state === 'working' ? m.text || '' : m.answer || m.text || '');
     if (body.childNodes.length) b.append(body);
+    if (mine && m.job) b.append(whole(m));
     if (mine) return d;
     if (m.steps?.length) {
       const s = el('details', 'steps'),
@@ -461,14 +567,14 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
         q = el('button', '', 'Continue now');
       b.append(el('p', 'note', m.why || 'Waiting.'));
       q.onclick = () => go2(q);
-      if (m.state === 'paused') {
+      if (m.state === 'paused' && !m.job) {
         w.append(q);
         b.append(w);
       }
     }
     // Something it was not allowed to do: the way to allow more
     const no = m.steps?.filter(x => x.tool === 'refused').length;
-    if (final && no && !['working', 'waiting', 'paused'].includes(m.state) && m.mode !== 'full') {
+    if (final && no && !m.job && !['working', 'waiting', 'paused'].includes(m.state) && m.mode !== 'full') {
       const w = el('div', 'answers'),
         q = el('button', '', 'Change permissions');
       q.onclick = () => perm.click();
@@ -489,7 +595,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
         b.append(a);
       }
     }
-    if (final && ['failed', 'stopped'].includes(m.state)) {
+    if (final && !m.job && ['failed', 'stopped'].includes(m.state)) {
       const a = el('div', 'answers'),
         q = el('button', '', m.steps?.length || m.text ? 'Continue' : 'Try again');
       q.onclick = () => go2(q);
@@ -812,14 +918,14 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
   function draw(ms) {
     const end = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 80;
     last = ms;
-    const ids = new Set(ms.map(m => m.id));
+    const ids = new Set([...ms.map(m => m.id), 'asks']);
     for (const [id, n] of nodes)
       if (!ids.has(id)) {
         n.d.remove();
         nodes.delete(id);
       }
     if (editing && !editing.queued && !ids.has(editing.id) && !editing.sending) editing = null;
-    if (!ms.length) {
+    if (!ms.length && !job?.holds) {
       if (!talk.querySelector('.hello')) talk.replaceChildren(empty());
     } else talk.querySelector('.hello')?.remove();
     ms.forEach((m, i) => {
@@ -833,8 +939,18 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
       else talk.append(d);
       nodes.set(m.id, { sig, d });
     });
-    const b = open();
-    stop.hidden = !b;
+    const q = nodes.get('asks');
+    if (q && q.sig !== JSON.stringify(job?.asks)) {
+      q.d.remove();
+      nodes.delete('asks');
+    }
+    if (job?.asks) {
+      const d = nodes.get('asks')?.d || asks(job);
+      if (d !== talk.lastElementChild) talk.append(d);
+      nodes.set('asks', { sig: JSON.stringify(job.asks), d });
+    }
+    stop.hidden = !open();
+    stop.textContent = job?.holds ? (job.series ? 'Stop series' : 'Stop job') : 'Stop';
     sendable();
     say.textContent = '';
     changed();
@@ -1033,6 +1149,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
       wrote = JSON.stringify(typed());
       last = [];
       takes({});
+      takesJob(null);
       nodes.clear();
       talk.replaceChildren();
       grow();
@@ -1043,6 +1160,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
       const r = await act('assistant.history', { project: n }),
         { messages } = r;
       if (get()?.name !== n) return;
+      takesJob(r.job);
       draw(messages);
       takes(r);
       const w = half?.queued && queue.find(q => q.id === half.id);
@@ -1067,7 +1185,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
   }
   async function send(text, f) {
     text = text.trim();
-    if (!text || missing) return false;
+    if (!text || lacks()) return false;
     go.disabled = true;
     say.textContent = '';
     try {

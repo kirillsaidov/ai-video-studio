@@ -12,6 +12,7 @@ import { spawn } from 'child_process';
 import * as C from './config.mjs';
 import * as L from './lib.mjs';
 import * as A from './assistants.mjs';
+import * as Chat from './chat.mjs';
 import * as Spend from './spend.mjs';
 import * as O from './options.mjs';
 import * as Speech from './speech.mjs';
@@ -329,8 +330,9 @@ export const answer = (id, text) =>
         if (C.user()) throw Error('Only an admin can change the limit. Leave this empty to try again.');
         C.set('limits.amount', x);
       }
-    } else if (r.question?.need !== 'recordings' && !text) throw Error('Write an answer.');
-    r.answers = [...(r.answers || []), { question: r.question.text, answer: text || 'Done.' }];
+    } else if (!['recordings', 'chat'].includes(r.question?.need) && !text) throw Error('Write an answer.');
+    if (text || r.question?.need !== 'chat')
+      r.answers = [...(r.answers || []), { question: r.question.text, answer: text || 'Done.' }];
     delete r.question;
     r.tries = 0;
     r.state = 'queued';
@@ -397,6 +399,60 @@ export const markStopped = id =>
       delete r.question;
     }
   });
+// It ended, so nothing of it stays at work in the conversation
+export const halted = r =>
+  r.project && L.exists(r.project) ? Chat.closed(r.project, r.id, { state: 'stopped', over: true }) : null;
+// A job that waited for a message in the chat goes on when that is settled
+export async function settled() {
+  for (const r of runs())
+    if (r.state === 'waiting' && r.question?.need === 'chat' && L.exists(r.project)) {
+      if (r.series && Series.all().find(s => s.id === r.series)?.phase === 'stopped') continue;
+      const m = Chat.load(r.project).messages.at(-1);
+      if (m?.state !== 'done' || Chat.open(r.project)) continue;
+      await change(r.id, r => {
+        if (r.state !== 'waiting' || r.question?.need !== 'chat') return;
+        delete r.question;
+        r.state = 'queued';
+      });
+    }
+}
+// What the chat of a video says about its job
+export function inChat(n) {
+  const j = Chat.jobOf(n);
+  if (!j) return null;
+  const { run: r } = j,
+    S = stagesOf(r),
+    need = r.state === 'waiting' ? r.question?.need || 'answer' : '',
+    where = S[r.stage] ? `${S[r.stage]}, step ${r.stage + 1} of ${S.length}` : 'nearly finished',
+    s = r.series ? Series.all().find(s => s.id === r.series) : null,
+    state = s?.phase === 'stopped' ? 'stopped' : r.state;
+  return {
+    id: r.id,
+    ...(s ? { series: s.id, seriesTitle: s.title } : {}),
+    state,
+    holds: j.holds,
+    ...(j.asks ? { asks: { text: r.question.text, need } } : {}),
+    ...(need && state === 'waiting' ? { need } : {}),
+    text:
+      state === 'stopped'
+        ? 'The job is stopped.'
+        : state === 'failed'
+          ? `The job was stopped by a problem: ${r.error || ''}`
+          : need === 'recordings'
+            ? 'The job waits for your recordings.'
+            : need === 'chat'
+              ? 'The job goes on after your answer here.'
+              : need
+                ? 'The job needs your answer.'
+                : r.paused
+                  ? `The job is paused. It goes on by itself at ${D.recent(r.paused.until, home())}.`
+                  : r.talks
+                    ? 'The job goes on after this answer.'
+                    : r.state === 'queued'
+                      ? 'The job of this video is next in line.'
+                      : `A job is ${r.task === 'fix' ? 'correcting' : 'making'} this video: ${where}`,
+  };
+}
 // Runs that were cut off when the studio or the computer stopped go on
 export function recover() {
   for (const r of runs())
@@ -630,6 +686,8 @@ export const sound = async r => {
 };
 const stages = r => (r.series ? Series.stages(r, STAGES[r.kind]) : STAGES[r.kind]);
 export const stagesOf = r => stages(r).map(s => s.name);
+// The plan and the last check of a series have no video, so no conversation either
+const talks = r => !['plan', 'final'].includes(r.task);
 const runEnv = r => ({ STUDIO_RUN: '1', STUDIO_RUN_ID: r.id, STUDIO_PROJECT: r.project });
 const note = (r, t) => {
   r.log.push({ at: Date.now(), text: C.hide(String(t)).slice(0, 600) });
@@ -705,10 +763,46 @@ export async function make(id) {
       clearInterval(tick);
       r.active = spent();
       Object.assign(r, more, { state });
-      for (const k of ['pid', 'born', 'paused']) delete r[k];
+      for (const k of ['pid', 'born', 'paused', 'talks']) delete r[k];
       note(r, { done: 'Finished.', waiting: 'Waiting for you.', failed: 'Stopped: ' + (more.error || '') }[state]);
+      if (r.project && talks(r) && L.exists(r.project))
+        await Chat.closed(r.project, id, { state: 'stopped', over: true });
       await keep();
     };
+  // Messages of the user in the chat are answered between two steps. true = something was said; null = it needs the user first
+  const talk = async () => {
+    let said = false;
+    for (;;) {
+      if (!talks(r) || r.state === 'stopped' || stop.signal.aborted) return said;
+      const m = await Chat.between(r.project, { tool: r.assistant || usualTool(), model: r.model });
+      if (!m) break;
+      if (!r.talks) note(r, 'Your message in the chat is answered.');
+      r.talks = said = true;
+      await keep();
+      let is;
+      for (let t = Date.now(); !stop.signal.aborted && r.state !== 'stopped'; t = Date.now()) {
+        is = Chat.load(r.project).messages.find(x => x.id === m)?.state;
+        if (!['waiting', 'working', 'paused'].includes(is)) break;
+        await new Promise(ok => setTimeout(ok, Math.min(1000, +process.env.STUDIO_POLL || 1000)));
+        still += Date.now() - t;
+      }
+      if (is !== 'done') {
+        said = null;
+        break;
+      }
+    }
+    delete r.talks;
+    await keep();
+    return said;
+  };
+  const UNSETTLED =
+    'Your message in the chat needs you: there is a question or a problem. The job goes on when that is settled.';
+  const passed = async s => {
+    await s.after?.(r);
+    r.stage++;
+    r.tries = 0;
+    await keep();
+  };
   const late = s =>
       `The time limit of ${C.get('schedule.hours')} hours was reached during "${s.name}". Answer to continue with the same time again.`,
     timeUp = () => spent() > C.get('schedule.hours') * HOUR,
@@ -736,6 +830,11 @@ export async function make(id) {
       await keep();
       if (r.series) await Series.made(r);
     }
+    if (talks(r)) {
+      if (r.session) await Chat.bring(r.project, r.by || usualTool(), r.session);
+      delete r.session;
+      await Chat.closed(r.project, id);
+    }
     process.env.STUDIO_RUN = '1';
     process.env.STUDIO_PROJECT = r.project;
     const S = stages(r),
@@ -743,6 +842,8 @@ export async function make(id) {
       max = C.get('schedule.attempts');
     while (r.stage < S.length) {
       const s = S[r.stage];
+      if ((await talk()) === null) return await needs(UNSETTLED, 'chat');
+      if (stop.signal.aborted) return;
       if (r.state === 'stopped') return clearInterval(tick);
       if (timeUp()) return await needs(late(s));
       if (s.skip?.(r)) {
@@ -779,18 +880,40 @@ export async function make(id) {
           if (r.session && (r.by || tool) !== tool) delete r.session;
           r.by = tool;
           const all = r.answers || [],
-            said = all
-              .slice(r.session ? (r.heard ?? all.length - 1) : 0)
+            found = bad?.length ? bad.join('\n').slice(0, 5000) : '';
+          // known = the assistant has the order already
+          const prompt = known => {
+            const said = all
+              .slice(known ? (r.heard ?? all.length - 1) : 0)
               .map(a => `\nYou asked: ${a.question}\nThe user answered: ${a.answer}\n`)
               .join('');
-          const prompt = `${r.session ? '' : brief(r) + '\n'}THIS STEP: ${s.name}\n${s.work(r)}\n${said}${bad ? `\nThe studio checked your work and found:\n${bad.join('\n').slice(0, 5000)}\n` : ''}\nDo only this step, completely. If you cannot go on without the user, run: node ${C.ROOT}/video.mjs ask ${n} "<one clear question>" and stop.`;
-          const x = await assist(r, tool, prompt, stop.signal, C.get('schedule.hours') * 60 - spent() / 6e4);
+            return `${known ? '' : brief(r) + '\n'}THIS STEP: ${s.name}\n${s.work(r)}\n${said}${found ? `\nThe studio checked your work and found:\n${found}\n` : ''}\nDo only this step, completely. If you cannot go on without the user, run: node ${C.ROOT}/video.mjs ask ${n} "<one clear question>" and stop.`;
+          };
+          const text = [
+            `Step ${r.stage + 1} of ${S.length}: ${s.name}${r.tries > 1 ? `, attempt ${r.tries}` : ''}`,
+            ...all.slice(r.heard ?? 0).map(a => `Asked: ${a.question}\nYour answer: ${a.answer}`),
+            found && `The check found:\n${found}`,
+          ]
+            .filter(Boolean)
+            .join('\n\n');
+          const x = await assist(
+            r,
+            tool,
+            { prompt, text, step: r.stage + 1 },
+            stop.signal,
+            C.get('schedule.hours') * 60 - spent() / 6e4,
+          );
           if (stop.signal.aborted) return;
+          if (!x.again && !x.pause) await x.end?.(x.error ? { state: 'failed', error: x.error } : { state: 'done' });
           await keep();
           if (r.state === 'stopped') return clearInterval(tick);
-          if (r.question) return await needs(r.question.text);
+          if (r.question) {
+            r.heard = all.length;
+            return await needs(r.question.text);
+          }
           if (x.again) {
             r.tries--;
+            await x.end?.({ state: 'paused', why: 'It used its share of the spending limit.', until: Date.now() });
             note(r, 'It used its share of the spending limit and goes on with a new one.');
             continue;
           }
@@ -810,6 +933,7 @@ export async function make(id) {
             if (Math.max(Date.now(), x.pause.until || 0) - since > A.DAY)
               return await needs(`${x.pause.why} This does not pass within a day. Answer to try again.`);
             r.paused = { why: x.pause.why, until };
+            await x.end?.({ state: 'paused', why: x.pause.why, until });
             note(r, `${x.pause.why} It goes on by itself at ${D.recent(until, home())}.`);
             await keep();
             // With another assistant or model there is nothing to wait for
@@ -837,19 +961,25 @@ export async function make(id) {
           if (x.error && s.open?.(r)) bad.push('It is not finished.');
           if (x.error && bad.length) bad.unshift('The last attempt stopped early: ' + x.error);
           if (bad.length) note(r, 'Found: ' + bad.join(' '));
+          const said = await talk();
+          if (stop.signal.aborted) return;
+          if (said === null) {
+            if (!bad.length) await passed(s);
+            return await needs(UNSETTLED, 'chat');
+          }
+          // What the user asked for may have changed the result
+          if (said) bad = await s.check(r);
+          if (stop.signal.aborted) return;
         }
       }
-      await s.after?.(r);
-      r.stage++;
-      r.tries = 0;
-      await keep();
+      await passed(s);
     }
     await end('done', { finished: Date.now() });
   } catch (e) {
     if (!stop.signal.aborted) await end('failed', { error: C.hide(e.message) });
   }
 }
-async function assist(r, tool, prompt, signal, minutes) {
+async function assist(r, tool, { prompt, text, step }, signal, minutes) {
   const n = r.project,
     paid = tool !== 'claude' || !!C.key('anthropic'),
     own = !!C.user() && C.ownKey(tool === 'claude' ? 'anthropic' : 'openrouter', 'assistant'),
@@ -857,11 +987,17 @@ async function assist(r, tool, prompt, signal, minutes) {
     id = b.id;
   if (b.error) return { error: b.error, ...(b.wait ? { wait: true } : { limit: true }) };
   let moved = false;
+  const mode = A.jobMode(tool, r.mode),
+    model = A.modelFor(tool, r.model),
+    inChat = talks(r) ? await Chat.step(n, { tool, model, mode, text, prompt, job: { run: r.id, step } }) : null;
   const x = await A.work(n, tool, {
-    prompt,
-    session: r.session,
+    prompt: inChat ? inChat.prompt : prompt(!!r.session),
+    session: inChat ? inChat.session : r.session,
+    point: inChat?.point,
+    onStart: inChat?.onStart,
+    onSession: inChat?.onSession,
     model: r.model,
-    may: A.jobMode(tool, r.mode),
+    may: mode,
     usd: b.usd,
     web: C.get('schedule.web'),
     env: runEnv(r),
@@ -869,6 +1005,7 @@ async function assist(r, tool, prompt, signal, minutes) {
     minutes: Math.max(1, minutes),
     onEvent: e => {
       moved = true;
+      inChat?.onEvent(e);
       if (e.text) note(r, e.text);
       else if (e.tool)
         note(
@@ -883,10 +1020,19 @@ async function assist(r, tool, prompt, signal, minutes) {
     },
   });
   if (id) await Spend.settle(id, x.cost || 0, { hold: 0, ...(x.guess ? { state: 'estimated' } : {}) });
-  r.session = x.session || r.session;
   x.moved = moved;
   // A conversation that cannot be continued would fail in every attempt
-  if (x.error && /conversation|session/i.test(x.error)) delete r.session;
+  const lost = !!x.error && /conversation|session/i.test(x.error);
+  if (inChat)
+    x.end = o =>
+      inChat.end(
+        { ...o, ...(x.text?.trim() && !x.pause ? { answer: x.text.trim() } : {}), cost: x.cost || 0 },
+        { point: x.point, session: x.session, lost },
+      );
+  else {
+    r.session = x.session || r.session;
+    if (lost) delete r.session;
+  }
   if (x.limit && Spend.left(own) > 0.05) {
     x.limit = false;
     x.again = true;

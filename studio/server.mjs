@@ -1358,6 +1358,7 @@ async function beat() {
       try {
         if (!C.get('schedule.on') || makers.has(u)) return;
         await R.due();
+        await R.settled();
         await Series.beat();
         if (makers.has(u) || makers.size >= C.get('studio.jobs')) return;
         const live = R.runs();

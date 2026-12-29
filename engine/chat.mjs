@@ -36,6 +36,33 @@ export function load(n) {
   if (m?.role === 'assistant') x.messages[x.messages.length - 1] = now(m);
   return x;
 }
+// ---- jobs. One works in the conversation of its video: each step is a message there, written by the runner (runner.mjs).
+const files = new Map();
+const jobs = () => {
+  const d = C.home() + '/runs',
+    l = [];
+  for (const f of fs.existsSync(d) ? fs.readdirSync(d) : []) {
+    const at = `${d}/${f}`,
+      s = f.endsWith('.json') && fs.statSync(at, { throwIfNoEntry: false });
+    if (!s) continue;
+    const sig = `${s.mtimeMs} ${s.size} ${s.ino}`;
+    if (files.get(at)?.sig !== sig) files.set(at, { sig, r: C.readJson(at, {}) });
+    l.push(files.get(at).r);
+  }
+  return l;
+};
+// The job of a project that is not finished. holds = messages wait for the end of its step; asks = the next message is its answer
+export function jobOf(n) {
+  const r = jobs()
+    .filter(r => r.project === n && r.state !== 'done')
+    .sort((a, b) => b.created - a.created)[0];
+  if (!r) return null;
+  const s = r.series ? C.readJson(`${C.home()}/series/${r.series}.json`, null) : null;
+  if (s?.dropped?.includes(r.id)) return null;
+  const works = r.state === 'running' && !!r.pid && C.alive(r.pid, r.born),
+    asks = r.state === 'waiting' && s?.phase !== 'stopped' && !['recordings', 'chat'].includes(r.question?.need);
+  return { run: r, works, asks, holds: works || asks };
+}
 // The last request of every project of the current user. Files that did not change are not read again.
 const kept = new Map();
 export function latest() {
@@ -64,10 +91,16 @@ export function latest() {
 }
 export const busy = n => load(n).messages.at(-1)?.state === 'working';
 // Messages that wait in the queue start one after another, as long as each ends well. After a question, a problem or Stop they hold.
-const due = x => !!x.queue?.length && x.messages.at(-1)?.state === 'done';
+const due = (x, n) => {
+  const m = x.messages.at(-1);
+  if (!x.queue?.length || !m || OPEN.includes(m.state)) return false;
+  const j = jobOf(n);
+  if (j?.holds) return false;
+  return m.job ? !['stopped', 'failed'].includes(j?.run.state) : m.state === 'done';
+};
 export const open = n => {
   const x = load(n);
-  return OPEN.includes(x.messages.at(-1)?.state) || due(x);
+  return OPEN.includes(x.messages.at(-1)?.state) || due(x, n);
 };
 // Why a request is not working at the moment, in words
 export function why(m) {
@@ -158,6 +191,9 @@ function allowed(n, text, want, model) {
   return [w, text];
 }
 const idle = (n, x) => {
+  const j = jobOf(n);
+  if (j?.works) throw Error('A job is working on this video. Put the message in the queue, or stop the job first.');
+  if (j?.asks) throw Error('The job of this video waits for an answer. Answer it first.');
   if (OPEN.includes(x.messages.at(-1)?.state) && OPEN.includes(load(n).messages.at(-1)?.state))
     throw Error('The assistant is still working on this project. Wait, or stop it first.');
 };
@@ -167,7 +203,7 @@ const keep = (n, text) => {
   return Ver.before(n, `Before "${s.length > 60 ? s.slice(0, 59).trim() + '…' : s}"`).catch(() => undefined);
 };
 // A request and its reply. left = the video may hold parts of an attempt that was taken out of the conversation
-function push(x, id, w, { text, task, check, files, before, left }) {
+function push(x, id, w, { text, task, check, files, before, left, job }) {
   const at = Date.now();
   x.messages.push(
     {
@@ -179,9 +215,20 @@ function push(x, id, w, { text, task, check, files, before, left }) {
       ...(files?.length ? { files } : {}),
       ...(before ? { before } : {}),
       ...(left ? { left } : {}),
+      ...(job ? { job } : {}),
       at,
     },
-    { id, role: 'assistant', tool: w.id, model: w.model, text: '', steps: [], state: 'waiting', at },
+    {
+      id,
+      role: 'assistant',
+      ...(job ? { job } : {}),
+      tool: w.id,
+      model: w.model,
+      text: '',
+      steps: [],
+      state: 'waiting',
+      at,
+    },
   );
   x.messages = x.messages.slice(-200);
 }
@@ -205,7 +252,7 @@ export async function ask(
     if (process.env.STUDIO_AI)
       throw Error('Only the user can add to the queue. Do what they asked for in this message.');
     const place = await change(n, x => {
-      if (!OPEN.includes(load(n).messages.at(-1)?.state) && !due(x)) return 0;
+      if (!OPEN.includes(load(n).messages.at(-1)?.state) && !due(x, n) && !jobOf(n)?.holds) return 0;
       const l = (x.queue ??= []);
       if (l.length >= 50) throw Error('There are already 50 messages waiting.');
       return l.push({
@@ -262,7 +309,7 @@ export async function edit(
     if (restore) await Ver.restore(n, u.before);
     const gone = x.messages.splice(i);
     for (const t of Object.keys(A.ASSISTANTS)) {
-      const took = m => m.role === 'assistant' && m.tool === t && (m.from || m.ended);
+      const took = m => m.role === 'assistant' && m.tool === t && !m.job?.apart && (m.from || m.ended);
       if (!gone.some(took)) continue;
       // Back to its last answer that stays. Without such a place it begins anew, and is told what was said (missed).
       const spot = x.messages.findLast(took)?.spot;
@@ -290,11 +337,15 @@ const waits = (x, id) => {
   return i;
 };
 const listed = (n, x = load(n)) => {
-  const l = x.queue || [];
+  const l = x.queue || [],
+    m = x.messages.at(-1),
+    j = l.length ? jobOf(n) : null,
+    // After a job that was stopped, its last step may have ended well
+    why = (!m || m.job) && ['stopped', 'failed'].includes(j?.run.state) ? j.run.state : m?.state;
   return {
     queue: l.map((q, i) => ({ ...q, place: i + 1 })),
     // It starts only when the user answers or continues
-    ...(l.length && ends.includes(x.messages.at(-1)?.state) && !due(x) ? { held: x.messages.at(-1).state } : {}),
+    ...(l.length && ends.includes(why) && !j?.holds && !due(x, n) ? { held: why } : {}),
   };
 };
 export { listed as queue };
@@ -322,14 +373,14 @@ export async function unqueue(n, id) {
   return listed(n);
 }
 // The first one that waits becomes a request. now = also after a question, a problem or Stop.
-async function next(n, now = false) {
+async function next(n, now = false, by = null) {
   const first = load(n).queue?.[0];
   if (!first) return null;
-  const w = which(n, first.with, first.model),
+  const w = which(n, first.with || by?.tool, first.model ?? (first.with ? undefined : by?.model)),
     before = await keep(n, first.text);
   return change(n, x => {
     const q = x.queue?.[0];
-    if (!q || q.id !== first.id || OPEN.includes(x.messages.at(-1)?.state) || !(now || due(x))) return null;
+    if (!q || q.id !== first.id || OPEN.includes(x.messages.at(-1)?.state) || !(now || due(x, n))) return null;
     x.queue.shift();
     push(x, q.id, w, {
       text: q.text,
@@ -349,11 +400,11 @@ export async function goOn(n) {
   if (!id) throw Error('The queue has just changed. Look at it again.');
   return { id, ...listed(n) };
 }
-const editable = m => m.role === 'user' && !m.task && !m.check;
+const editable = m => m.role === 'user' && !m.task && !m.check && !m.job;
 // The conversation as it is shown. edit: this message can be changed and sent again; changed: the video is not as it was before it
 export function history(n) {
   const { messages: l } = load(n),
-    may = !OPEN.includes(l.at(-1)?.state),
+    may = !OPEN.includes(l.at(-1)?.state) && !jobOf(n)?.holds,
     ids = may ? l.map(m => m.before).filter(Boolean) : [],
     other = ids.length ? Ver.differ(n, ids) : new Set();
   return l.map(m => ({
@@ -365,7 +416,7 @@ export function history(n) {
 export async function resume(n) {
   if (Spend.unattended()) throw Error('This is not possible while a scheduled video is being made.');
   const m = load(n).messages.at(-1);
-  if (m?.role !== 'assistant' || !['paused', 'failed', 'stopped', 'waiting'].includes(m.state))
+  if (m?.role !== 'assistant' || m.job || !['paused', 'failed', 'stopped', 'waiting'].includes(m.state))
     throw Error('There is nothing to continue in this project.');
   const t = tool(m.tool, m.model);
   if (C.key('anthropic') || t === 'opencode') U.need('generate');
@@ -384,7 +435,7 @@ export async function resume(n) {
 }
 export async function stop(n) {
   const m = load(n).messages.at(-1);
-  if (!OPEN.includes(m?.state)) throw Error('The assistant is not working on this project.');
+  if (!OPEN.includes(m?.state) || m.job) throw Error('The assistant is not working on this project.');
   // `halt` tells its process that a person stopped it: the end of the computer sends the same signal.
   // Right after sending, its process may not have begun yet. Then it finds this and ends by itself.
   let kid;
@@ -425,7 +476,7 @@ function settle(m, o) {
 }
 // Everything the current user's assistants are doing
 export async function stopAll() {
-  for (const { project, m } of latest()) if (OPEN.includes(m.state)) await stop(project).catch(() => {});
+  for (const { project, m } of latest()) if (OPEN.includes(m.state) && !m.job) await stop(project).catch(() => {});
 }
 // ---- the line: starts what is next, goes on with what was paused or cut off. The studio calls this every few seconds for all users.
 // Other processes start only what belongs to their own user: a key in their environment must not pay for anybody else.
@@ -438,13 +489,9 @@ const users = () => {
   return [...new Set([...l, ...(!U.PANEL || U.actor(C.user()) ? [C.user()] : [])])];
 };
 // A scheduled video that is being made is an assistant too, but never waits for others here
-const making = () => {
-  const d = C.home() + '/runs';
-  return (fs.existsSync(d) ? fs.readdirSync(d) : []).filter(f => {
-    const r = f.endsWith('.json') ? C.readJson(`${d}/${f}`, {}) : {};
-    return r.state === 'running' && !r.paused && r.pid && C.alive(r.pid, r.born);
-  }).length;
-};
+const making = () =>
+  // While it lets a message of the user be answered, that is what counts
+  jobs().filter(r => r.state === 'running' && !r.paused && !r.talks && r.pid && C.alive(r.pid, r.born)).length;
 export const beat = (all = false) =>
   C.locked(C.DATA + '/line.lock', async () => {
     const max = C.get('studio.assistants'),
@@ -455,14 +502,21 @@ export const beat = (all = false) =>
       await C.asUser(u, async () => {
         on.set(u, making());
         for (const { project: n, m, queue } of latest()) {
+          if (m.job && OPEN.includes(m.state)) {
+            // Its runner looks after it, unless there is none any more
+            const j = jobOf(n)?.run.state;
+            if ((!j || ['stopped', 'failed'].includes(j)) && (all || u === me))
+              await closed(n, m.job.run, { state: 'stopped', over: true });
+            continue;
+          }
           if (m.state === 'working' && !gone(m)) on.set(u, on.get(u) + 1);
           if (!['waiting', 'paused'].includes(m.state)) {
             if (m.halt) await put(n, m.id, q => gone(q) && settle(q, { state: 'stopped' }));
-            if (queue && m.state === 'done' && (all || u === me)) {
+            if (queue && (all || u === me) && due(load(n), n)) {
               // Without this it would try again and again, and nobody would know why nothing happens
               const id = await next(n).catch(e =>
                 change(n, x => {
-                  if (!due(x)) return null;
+                  if (!due(x, n)) return null;
                   const q = x.queue.shift(),
                     { tool: id, model } = x.messages.at(-1);
                   push(x, q.id, { id, model }, q);
@@ -535,7 +589,15 @@ async function launch(n, id) {
   if (!on) return false;
   const c = spawn(process.execPath, [C.ROOT + '/video.mjs', 'turn', n, id], {
     cwd: C.ROOT,
-    env: { ...process.env, STUDIO_USER: C.user(), STUDIO: '', STUDIO_RUN: '', STUDIO_CHAT: '' },
+    env: {
+      ...process.env,
+      STUDIO_USER: C.user(),
+      STUDIO: '',
+      STUDIO_RUN: '',
+      STUDIO_RUN_ID: '',
+      STUDIO_PROJECT: '',
+      STUDIO_CHAT: '',
+    },
     detached: true,
     stdio: 'ignore',
   });
@@ -544,7 +606,7 @@ async function launch(n, id) {
   return true;
 }
 // Without what only the studio needs
-export const shown = ({ pid, born, kid, task, went, did, last, halt, told, before, left, spot, ...m }) => ({
+export const shown = ({ pid, born, kid, task, went, did, last, halt, told, before, left, spot, brief, ...m }) => ({
   ...m,
   ...(why(m) ? { why: why(m) } : {}),
 });
@@ -556,6 +618,7 @@ export const status = (n, id) => {
 };
 // Start over: the assistant forgets this conversation, the project stays
 export const clear = n => {
+  if (jobOf(n)?.works) throw Error('Stop the job first.');
   if (open(n)) throw Error('Stop the assistant first.');
   return change(n, x => {
     x.messages = [];
@@ -570,7 +633,7 @@ function missed(x, i, t, all) {
   let from = 0;
   if (!all)
     x.messages.slice(0, i).forEach((m, k) => {
-      if (m.role === 'assistant' && m.tool === t && (m.from || m.ended)) from = k + 1;
+      if (m.role === 'assistant' && m.tool === t && !m.job?.apart && (m.from || m.ended)) from = k + 1;
     });
   const l = [];
   let left = 12000;
@@ -579,12 +642,126 @@ function missed(x, i, t, all) {
       cut = s.length > 1500 ? s.slice(0, 1500) + ' ...' : s;
     if (!cut) continue;
     if ((left -= cut.length) < 0) break;
-    l.unshift(`${m.role === 'user' ? 'User' : 'Assistant'}: ${cut}`);
+    l.unshift(`${m.role !== 'user' ? 'Assistant' : m.job ? 'The studio, for a job' : 'User'}: ${cut}`);
   }
   return l.length
     ? `This conversation went on without you, with another assistant or in another session. What was said, shortened:\n\n${l.join('\n\n')}\n\nThat was the past. This is the request now:\n\n`
     : '';
 }
+// What an assistant does, written into its reply as it happens
+const live = (tool, later) => ({
+  onStart: kid => later(m => (m.kid = kid)),
+  onSession: (s, ran) =>
+    later((m, x) => {
+      if (m.job) m.brief = s;
+      if (!m.job?.apart) x.sessions[tool] = s;
+      m.told = true;
+      if (ran) m.ran = ran;
+    }),
+  onEvent: e => {
+    // With its first step the shortened conversation is the one that counts
+    if (e.text || e.tool)
+      later((m, x) => {
+        Object.assign(m, { did: (m.did || 0) + 1, last: Date.now() });
+        if (x.points && !m.job?.apart) delete x.points[tool];
+      });
+    if (e.text) later(m => (m.text = (m.text ? m.text + '\n\n' : '') + e.text));
+    else if (e.tool)
+      later(m => {
+        m.steps = [
+          ...m.steps,
+          { tool: e.tool, about: A.stepAbout(e.tool, e.input, e.fault), bad: !!e.fault || undefined },
+        ].slice(-100);
+      });
+  },
+});
+// ---- what the runner of a job does here
+// A step of a job begins: a message and its reply. Answers with what A.work needs, and with `end` for the reply.
+// prompt(known) = what the assistant is told; known = it has the order of this job already. session = one of its own, apart from this conversation
+export async function step(n, { tool, model, mode, job, text, prompt, session }) {
+  await closed(n, job.run);
+  const x = load(n),
+    last = x.messages.at(-1),
+    // After a pause the same step goes on in the same message
+    on = last?.state === 'paused' && last.job?.run === job.run && last.job.step === job.step && last.tool === tool,
+    id = on ? last.id : crypto.randomUUID().slice(0, 8),
+    from = job.apart ? session : x.sessions[tool],
+    known = !!from && x.messages.some(m => m.job?.run === job.run && m.brief === from),
+    task =
+      (job.apart ? '' : missed(x, on ? x.messages.length - 1 : x.messages.length + 1, tool, !from)) + prompt(known);
+  await change(n, x => {
+    const m = x.messages.at(-1);
+    if (OPEN.includes(m?.state) && !(on && m.id === id)) settle(m, { state: 'stopped' });
+    if (on) {
+      x.messages.at(-2).task = task;
+      for (const k of ['until', 'why', 'text']) delete m[k];
+    } else push(x, id, { id: tool, model }, { text, task, job });
+    Object.assign(x.messages.at(-1), C.me(), { state: 'working', from: Date.now(), mode });
+  });
+  const mine = f => put(n, id, (m, x) => (m.pid === process.pid ? (f(m, x), true) : false));
+  let wait = Promise.resolve();
+  const later = f => (wait = wait.then(() => mine(f)).catch(() => {}));
+  return {
+    prompt: task,
+    session: from,
+    point: job.apart ? undefined : x.points?.[tool],
+    ...live(tool, later),
+    async end(o, { point, session: s, lost } = /** @type {any} */ ({})) {
+      await wait;
+      await mine((m, x) => {
+        if (!job.apart) {
+          if (point && x.points) delete x.points[tool];
+          if (point && s) m.spot = { session: s, id: point };
+          // A conversation that cannot be continued would fail in every attempt
+          if (lost) delete x.sessions[tool];
+        }
+        settle(m, { ...o, cost: (m.cost || 0) + (o.cost || 0) });
+      });
+    },
+  };
+}
+// The reply of a job that is not at work any more
+export const closed = (n, run, o = { state: 'stopped' }) =>
+  change(n, x => {
+    const m = x.messages.at(-1);
+    if (!m?.job || m.job.run !== run || !OPEN.includes(m.state) || (m.state === 'paused' && !o.over)) return;
+    const { over, ...with0 } = o;
+    if (m.kid?.born && C.born(m.kid.pid) === m.kid.born)
+      try {
+        process.kill(-m.kid.pid, 'SIGKILL');
+      } catch {}
+    settle(m, with0);
+  });
+// Between two steps: the message of the user that is worked on, or the next one that waits. It is answered like any other.
+export async function between(n, by) {
+  const m = load(n).messages.at(-1);
+  if (OPEN.includes(m?.state) && !m.job) {
+    await launch(n, m.id);
+    return m.id;
+  }
+  if (!load(n).queue?.length) return null;
+  const id = await next(n, true, by).catch(async e => {
+    await change(n, x => {
+      const q = x.queue?.shift();
+      if (!q) return;
+      push(x, q.id, { id: by.tool, model: by.model }, q);
+      settle(x.messages.at(-1), { state: 'failed', error: C.hide(e.message) });
+    });
+    return load(n).messages.at(-1)?.id;
+  });
+  if (id) await launch(n, id);
+  return id;
+}
+// A job that began before its steps stood here brings its conversation along
+export const bring = (n, tool, session) =>
+  change(n, x => {
+    if (!x.messages.length) x.sessions[tool] ??= session;
+  });
+export const toldTo = (n, id) => {
+  const m = load(n).messages.find(m => m.role === 'user' && (m.id === id || m.id === id + 'q'));
+  if (!m) throw Error('This message is no longer in the conversation.');
+  return { text: m.task || m.text };
+};
 export async function turn(n, id) {
   const x = load(n),
     i = x.messages.findIndex(m => m.id === id),
@@ -621,6 +798,9 @@ export async function turn(n, id) {
       ? '\n\n(An earlier attempt at this was taken out of the conversation, but what it changed in the video is still there. Look at what is there first, then keep, change or replace it as this request needs.)'
       : '') +
     (u.files?.length ? `\n\nThe user added these files to the project folder for this: ${u.files.join(', ')}` : '') +
+    (jobOf(n)?.works
+      ? '\n\n(The user wrote this while you make this video by yourself, step by step, for the studio. Do what this message asks, and only that. Afterwards the studio gives you the next step.)'
+      : '') +
     (x.queue?.length
       ? `\n\n(${x.queue.length === 1 ? 'One more message of the user waits' : `${x.queue.length} more messages of the user wait`} for you after this one, and they may be away. Do only this one now. Decide small things yourself and say how you decided. End with a question only if you cannot go on without the answer, because it holds up the others. Before anything that costs money you still have to ask.)`
       : '');
@@ -655,29 +835,7 @@ export async function turn(n, id) {
       signal: stopper.signal,
       minutes: Math.max(1, HOURS * 60 - (me.worked || 0) / 6e4),
       quiet: 60,
-      onStart: kid => later(m => (m.kid = kid)),
-      onSession: (s, ran) =>
-        later((m, x) => {
-          x.sessions[me.tool] = s;
-          m.told = true;
-          if (ran) m.ran = ran;
-        }),
-      onEvent: e => {
-        // With its first step the shortened conversation is the one that counts
-        if (e.text || e.tool)
-          later((m, x) => {
-            Object.assign(m, { did: (m.did || 0) + 1, last: Date.now() });
-            if (x.points) delete x.points[me.tool];
-          });
-        if (e.text) later(m => (m.text = (m.text ? m.text + '\n\n' : '') + e.text));
-        else if (e.tool)
-          later(m => {
-            m.steps = [
-              ...m.steps,
-              { tool: e.tool, about: A.stepAbout(e.tool, e.input, e.fault), bad: !!e.fault || undefined },
-            ].slice(-100);
-          });
-      },
+      ...live(me.tool, later),
       onCost: c => {
         if (!spend) return false;
         Spend.settle(spend, c);

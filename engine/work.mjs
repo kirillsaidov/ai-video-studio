@@ -166,6 +166,8 @@ function cards(l) {
 function gather({ brief, jobs }) {
   const l = [];
   for (const { project, text, m, queue } of Chat.latest()) {
+    // A step of a job: the job has its own entry
+    if (m.job) continue;
     const s = m.steps?.at(-1),
       // The next one is about to start
       more = queue && m.state === 'done';

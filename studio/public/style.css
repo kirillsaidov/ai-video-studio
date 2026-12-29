@@ -2073,6 +2073,9 @@ legend {
 #chat .news[hidden] {
   display: none;
 }
+#chat .jobbar p {
+  margin: 0;
+}
 #chat .news .grow {
   flex: 1 1 180px;
 }
@@ -3637,6 +3640,38 @@ dialog.versions {
 .msg.user .body p {
   margin: 0;
   white-space: pre-wrap;
+}
+.msg.user.job .face {
+  color: var(--ink);
+}
+.msg.user.job .body {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  max-height: 240px;
+  overflow: auto;
+}
+.told {
+  margin-top: 6px;
+  color: var(--mute);
+  font-size: 13px;
+}
+.told summary {
+  cursor: pointer;
+}
+.told pre {
+  max-height: 320px;
+  overflow: auto;
+  margin: 6px 0 0;
+  padding: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    12px/1.5 JB,
+    monospace;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 .msg .who {
   display: flex;

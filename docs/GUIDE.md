@@ -184,6 +184,16 @@ A folder is a series. Choose one to continue, or name a new one, and say what th
 - **Remove** takes a series off the page. The videos and the folder stay.
 - For an AI or a script: `node video.mjs do series.add`, `series.list`, `series.plan`, `series.start`, `series.stop`, `series.continue`, `series.extend`, `series.skip`.
 
+### A job in the chat of its video
+
+The AI does the work of a job in the chat of the video, so you can follow it there and go on talking afterwards. It remembers all of it.
+
+- Each step is a message marked **Job**, with the reply and the actions of the AI below it, and what the studio's check found. **What the AI was told** shows the whole text. These messages cannot be edited.
+- Write whenever you like: your message waits above the field until the current step and its check end. The assistant and model of the job answer it, with the permissions of the chat. Then the job goes on. When the answer is a question or there is a problem, the job waits until that is settled in the chat; **Continue the job now** on the Jobs page goes on without it.
+- When the job has a question, it stands in the chat too, and your next message is the answer. You can also answer on the Jobs page.
+- **Stop job** stops the job, and **Stop series** the whole series, because the next videos build on this one. **Continue** goes on. While a job is stopped or waits for your recordings, the chat is yours as usual.
+- The plan and the last check of a series belong to no video, so they are only on the Jobs page.
+
 ### For all jobs
 
 - Turn them on once on the Jobs page. Without a spending limit, jobs spend nothing. The time limit in **Settings** counts for each video.
