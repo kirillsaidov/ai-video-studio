@@ -69,9 +69,15 @@ export async function ask(n, text, /** @type {{with?: string, files?: string[]}}
 export async function stop(n) {
   const m = load(n).messages.at(-1);
   if (m?.state !== 'working') throw Error('The assistant is not working on this project.');
-  if (m.pid && C.alive(m.pid))
+  // Right after sending, its process may not have begun yet. Then it finds this and ends by itself.
+  const pid = await change(n, x => {
+    const q = x.messages.find(q => q.id === m.id);
+    if (q?.state === 'working' && !q.pid) q.state = 'stopped';
+    return q?.pid;
+  });
+  if (pid && C.alive(pid))
     try {
-      process.kill(m.pid, 'SIGTERM');
+      process.kill(pid, 'SIGTERM');
     } catch {}
   for (let i = 0; i < 40 && busy(n); i++) await new Promise(r => setTimeout(r, 100));
   await change(n, x => {
@@ -116,7 +122,13 @@ export async function turn(n, id) {
       const m = x.messages.find(m => m.id === id);
       if (m) f(m, x);
     });
-  await put(m => (m.pid = process.pid));
+  const on = await change(n, x => {
+    const m = x.messages.find(m => m.id === id);
+    if (m?.state !== 'working') return false;
+    m.pid = process.pid;
+    return true;
+  });
+  if (!on) return;
   let wait = Promise.resolve();
   const later = f => (wait = wait.then(() => put(f)).catch(() => {}));
   const paid = me.tool !== 'claude' || !!C.key('anthropic'),

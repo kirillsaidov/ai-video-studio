@@ -68,10 +68,21 @@ export function instant(y, m, d, h, mi, zone) {
   if (offset(a, zone) === u - a) return a;
   return offset(b, zone) === u - b ? b : a;
 }
+// A day that a calendar has: not 2027-02-30
+const real = (d, t) => {
+  const x = Date.parse(`${d}T${t}Z`);
+  return Number.isFinite(x) && new Date(x).toISOString().startsWith(d);
+};
 // "2027-01-05T09:00" in a zone; with Z or +05:00 it is exact already
 export function read(s, zone) {
   const m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::\d\d(?:\.\d+)?)?)?$/.exec(String(s ?? '').trim());
-  if (!m) return Date.parse(s);
-  if (!Number.isFinite(Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4] || '00'}:${m[5] || '00'}Z`))) return NaN;
+  if (!m) {
+    // Nothing else is guessed: 05/01/2027 is the fifth of January to one and the first of May to another
+    const x = /^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d(?::\d\d(?:\.\d+)?)?) ?(Z|[+-]\d\d:?\d\d)$/i.exec(
+      String(s ?? '').trim(),
+    );
+    return x && real(x[1], x[2].slice(0, 5)) ? Date.parse(`${x[1]}T${x[2]}${x[3]}`) : NaN;
+  }
+  if (!real(`${m[1]}-${m[2]}-${m[3]}`, `${m[4] || '00'}:${m[5] || '00'}`)) return NaN;
   return instant(+m[1], +m[2], +m[3], +(m[4] || 0), +(m[5] || 0), zone);
 }

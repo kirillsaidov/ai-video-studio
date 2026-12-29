@@ -142,10 +142,12 @@ export async function dVersions() {
   dList = { at: Date.now(), x: { ldc: ldc.slice(0, 15), dmd: dmd.slice(0, 15) } };
   return dList.x;
 }
+// The Node of the studio comes before the folder of a compiler: /usr/bin can hold an older one, with which its commands fail
 const bins = () =>
   [
     `${where('claude')}/node_modules/.bin`,
     `${where('opencode')}/node_modules/.bin`,
+    path.dirname(process.execPath),
     dActive()?.path,
     ...dCompilers()
       .filter(c => c.ours || c.path.startsWith(C.ROOT))

@@ -220,7 +220,8 @@ export async function rename(n, to) {
       delete x.projects[n];
     }
   });
-  runs(r => r.project === n && (r.project = to));
+  // Assistants keep a conversation by the folder it was in
+  runs(r => r.project === n && ((r.project = to), delete r.session, true));
   await Spend.rename(n, to);
   return to;
 }

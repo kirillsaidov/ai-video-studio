@@ -48,6 +48,8 @@ const change = (id, f) =>
   });
 export { DAYS } from './repeat.mjs';
 export { nextTime, words } from './repeat.mjs';
+// The same moment for an AI: exact, and in the zone of the studio
+export const exact = t => (t ? { starts: D.isoTime(t, home()), zone: home() } : {});
 export const preview = w => When.preview(w, home());
 export const HELP = `{"title":"D ranges in five minutes","brief":"What it should be about, for whom, how long, what to include","kind":"script"}
   kind: script (drawn scenes and narration) or footage; format: wide, tall, both (footage)
@@ -266,7 +268,6 @@ export const answer = (id, text) =>
       }
     } else if (r.question?.need !== 'recordings' && !text) throw Error('Write an answer.');
     r.answers = [...(r.answers || []), { question: r.question.text, answer: text || 'Done.' }];
-    r.told = false;
     delete r.question;
     r.tries = 0;
     r.state = 'queued';
@@ -409,6 +410,8 @@ const musicStage = {
   work: r =>
     `Decide about background music. Follow what the user asked for; if they said nothing, choose what fits the video, or none if it would disturb. "music ${r.project} <style>" makes a free piece (styles: \"help\" lists them); "compose" costs money, so use it only when the user asked for special music. Set its level under the voice with "project ${r.project} music.level=-16" if needed. If you decide against music, say why in one sentence.`,
   check: () => [],
+  // Without music is fine if it was decided, not if the work broke off
+  open: r => !E.musicOf(r.project)?.file,
 };
 const finalStage = {
   name: 'Final video',
@@ -648,11 +651,14 @@ export async function make(id) {
           r.tries++;
           note(r, `${s.name}${r.tries > 1 ? `, attempt ${r.tries}` : ''}`);
           await keep();
-          const said =
-            !r.told && r.answers?.length
-              ? `\nYou asked: ${r.answers.at(-1).question}\nThe user answered: ${r.answers.at(-1).answer}\n`
-              : '';
-          r.told = true;
+          // Another assistant does not know the conversation of the one before
+          if (r.session && (r.by || tool) !== tool) delete r.session;
+          r.by = tool;
+          const all = r.answers || [],
+            said = all
+              .slice(r.session ? (r.heard ?? all.length - 1) : 0)
+              .map(a => `\nYou asked: ${a.question}\nThe user answered: ${a.answer}\n`)
+              .join('');
           const prompt = `${r.session ? '' : brief(r) + '\n'}THIS STEP: ${s.name}\n${s.work(r)}\n${said}${bad ? `\nThe studio checked your work and found:\n${bad.join('\n').slice(0, 5000)}\n` : ''}\nDo only this step, completely. If you cannot go on without the user, run: node ${C.ROOT}/video.mjs ask ${n} "<one clear question>" and stop.`;
           const x = await assist(
             r,
@@ -677,6 +683,7 @@ export async function make(id) {
             await new Promise(ok => setTimeout(ok, +process.env.STUDIO_POLL || 15000));
             continue;
           }
+          if (!x.limit) r.heard = all.length;
           if (x.limit) return await needs(`${x.error} Give a new limit in US dollars to continue.`, 'limit');
           if (x.error && x.login) return await needs(x.error);
           if (x.error) {
@@ -685,6 +692,7 @@ export async function make(id) {
           }
           bad = await s.check(r);
           if (stop.signal.aborted) return;
+          if (x.error && s.open?.(r)) bad.push('It is not finished.');
           if (x.error && bad.length) bad.unshift('The last attempt stopped early: ' + x.error);
           if (bad.length) note(r, 'Found: ' + bad.join(' '));
         }
@@ -729,6 +737,8 @@ async function assist(r, tool, prompt, signal, minutes) {
   });
   if (id) await Spend.settle(id, x.cost || 0, { hold: 0, ...(x.guess ? { state: 'estimated' } : {}) });
   r.session = x.session || r.session;
+  // A conversation that cannot be continued would fail in every attempt
+  if (x.error && /conversation|session/i.test(x.error)) delete r.session;
   if (x.limit && Spend.left(own) > 0.05) {
     x.limit = false;
     x.again = true;

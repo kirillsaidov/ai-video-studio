@@ -68,8 +68,24 @@ export async function verify(n) {
   return bad;
 }
 export function publishProblems(n) {
-  const p = JSON.parse(fs.existsSync(L.dir(n) + '/publish.json') ? fs.readFileSync(L.dir(n) + '/publish.json') : '{}'),
-    bad = [],
+  let p = {};
+  if (fs.existsSync(L.dir(n) + '/publish.json'))
+    try {
+      p = JSON.parse(fs.readFileSync(L.dir(n) + '/publish.json', 'utf8'));
+      if (!p || typeof p !== 'object' || Array.isArray(p)) throw Error('it is not an object');
+    } catch (e) {
+      return [`publish.json cannot be read: ${e.message}`];
+    }
+  const wrong = [
+    ...['title', 'description']
+      .filter(k => p[k] !== undefined && typeof p[k] !== 'string')
+      .map(k => `"${k}" in publish.json must be text.`),
+    ...(p.tags === undefined || (Array.isArray(p.tags) && p.tags.every(t => typeof t === 'string'))
+      ? []
+      : ['"tags" in publish.json must be a list of texts.']),
+  ];
+  if (wrong.length) return wrong;
+  const bad = [],
     ch = fs.existsSync(L.dir(n) + '/output/chapters.txt')
       ? fs.readFileSync(L.dir(n) + '/output/chapters.txt', 'utf8')
       : '',

@@ -149,7 +149,7 @@ function build(ctx) {
   } // the action itself says which value it does not know, and which there are
   tool(
     'jobs',
-    'Long work: what waits, runs or is finished. With id, waits up to 50 seconds for that job.',
+    'Long work: what waits, runs or is finished. With id, waits up to 50 seconds for that job. "result" is what a finished one reported, such as the file it made.',
     {
       id: z.string().optional(),
       stop: z.boolean().optional().describe('Cancel the job with this id; id "all" cancels everything'),
@@ -240,7 +240,10 @@ function build(ctx) {
           .filter(a => !q || `${a.name} ${a.about}`.toLowerCase().includes(q))
           .map(
             a =>
-              `${a.name} {${a.in.map(f => `${f.name}${f.required ? '' : '?'}: ${f.options ? f.options.join('|') : f.type}`).join(', ')}}\n  ${a.about.split('\n')[0].slice(0, 300)}${a.paid ? ' Costs money.' : ''}${a.danger ? ' Deletes something.' : ''}${a.admin ? ' Admins only.' : ''}`,
+              `${a.name} {${a.in.map(f => `${f.name}${f.required ? '' : '?'}: ${f.options ? f.options.join('|') : f.type}`).join(', ')}}\n  ${a.about.split('\n')[0].slice(0, 300)}${a.paid ? ' Costs money.' : ''}${a.danger ? ' Deletes something.' : ''}${a.admin ? ' Admins only.' : ''}${a.in
+                .filter(f => f.about)
+                .map(f => `\n    ${f.name}: ${f.about.split('\n')[0].slice(0, 300)}`)
+                .join('')}`,
           )
           .join('\n'),
       );

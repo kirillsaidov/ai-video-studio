@@ -15,6 +15,7 @@ export const view = j =>
     p: j.p,
     text: j.state === 'waiting' ? `Waiting for ${ahead(j)} other ${ahead(j) === 1 ? 'task' : 'tasks'}` : j.text,
     error: j.error,
+    ...(j.state === 'done' && j.out.trim() ? { result: j.out.trim() } : {}),
     at: j.at,
   };
 const ahead = j => Math.max(1, jobs.filter(o => o !== j && live(o) && (o.state === 'running' || o.at < j.at)).length);
@@ -52,6 +53,7 @@ export function start(user, project, cmd, args = []) {
     p: 0,
     text: 'Starting',
     log: '',
+    out: '', // what the command says at the end, for an AI that started it
     at: Date.now(),
   };
   jobs.push(j);
@@ -91,7 +93,7 @@ function run(j) {
       if (m) {
         j.p = +m[1];
         j.text = m[2];
-      }
+      } else j.out = (j.out + l + '\n').slice(-4000);
     }
   });
   c.stderr.on('data', d => (j.log = (j.log + d).slice(-4000)));
@@ -103,6 +105,7 @@ function run(j) {
     setTimeout(next);
   });
   c.on('close', k => {
+    if (!/^@/.test(buf)) j.out += buf;
     if (j.state === 'running') {
       j.state = k ? 'failed' : 'done';
       if (!k) {

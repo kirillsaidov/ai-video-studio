@@ -379,6 +379,9 @@ const secret = () => readJson(SECRET(), {}),
 export function setKey(n, v) {
   if (!KEYS.some(k => k.name === n))
     throw Error('There is no key called "' + n + '". Keys: ' + KEYS.map(k => k.name).join(', '));
+  // What is written in a chat is kept there, so a key does not belong in it
+  if (process.env.STUDIO_CHAT === '1')
+    throw Error('Keys are entered by a person, in Settings. Never ask for one in the chat.');
   v = String(v || '').trim();
   if (v && !/^[\x21-\x7e]{8,400}$/.test(v))
     throw Error('This does not look like a key. Copy it again, without spaces.');

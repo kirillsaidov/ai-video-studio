@@ -32,6 +32,7 @@ import * as Act from '../engine/actions.mjs';
 import * as O from '../engine/options.mjs';
 import * as Out from '../engine/output.mjs';
 import * as Lib from '../engine/library.mjs';
+import * as Bundle from '../engine/bundle.mjs';
 import * as Zip from '../engine/zip.mjs';
 import * as Files from '../engine/files.mjs';
 import * as Styles from '../engine/styles.mjs';
@@ -285,7 +286,7 @@ async function linked(req, res, url) {
   return C.asUser(x.user, async () => {
     if (x.kind === 'download' && ['GET', 'HEAD'].includes(req.method))
       return x.zip
-        ? Zip.write(zipHead(res, x.name), bundle(x.project, 'project', x.footage === false))
+        ? Zip.write(zipHead(res, x.name), Bundle.files(x.project, x.what || 'project', x.footage !== false))
         : sendFile(req, res, Files.where(x.project, x.file), {
             'content-disposition': disposition(path.basename(x.file)),
           });
@@ -411,7 +412,8 @@ const look = n =>
   [`${L.dir(n)}/scenes.js`, ...['engine.js', 'parts.js', 'style.css', 'page.html'].map(f => `${ROOT}/engine/${f}`)]
     .map(mtime)
     .join('-');
-const film = n => L.kind(n) === 'footage';
+const film = n => L.kind(n) === 'footage',
+  { outputs, publish, chapters } = Bundle;
 // Pictures and clips in assets/, with a note on what was generated
 const assets = n => {
   const g = new Map(G.made(n).map(x => [x.file, x])),
@@ -437,33 +439,6 @@ const version = n =>
   film(n)
     ? ['edit.json', 'media.json', 'project.json', 'thumbnail.js'].map(f => mtime(`${L.dir(n)}/${f}`)).join('-')
     : [look(n), mtime(L.dir(n) + '/SCRIPT.md'), mtime(L.dir(n) + '/project.json'), L.audioStamp(n)].join('-');
-const outputs = n => {
-  const d = L.dir(n) + '/output',
-    l = fs.existsSync(d) ? fs.readdirSync(d) : [];
-  return [
-    ...l.filter(f => Out.FILE.test(f)).sort((a, b) => a.length - b.length || a.localeCompare(b)),
-    ...['captions.srt', 'chapters.txt', 'thumbnail.png'].filter(f => l.includes(f)),
-  ];
-};
-const publish = n => {
-  let x = {};
-  try {
-    x = JSON.parse(fs.readFileSync(L.dir(n) + '/publish.json'));
-  } catch {}
-  return {
-    title: String(x.title || ''),
-    description: String(x.description || ''),
-    tags: Array.isArray(x.tags) ? x.tags.map(String) : [],
-  };
-};
-const chapters = (T, fps = 30) => {
-  let t = 0;
-  return T.map(s => {
-    const l = `${L.mmss(t)} ${s.title.replace(/^\d+\.\s*/, '')}`;
-    t += Math.round(s.duration * fps) / fps;
-    return l;
-  }).join('\n');
-};
 const common = n => ({
   music: E.musicOf(n),
   saved: Ver.status(n),
@@ -532,23 +507,6 @@ function project(n) {
   };
 }
 // ---- downloads
-function bundle(n, what, what2) {
-  const D = L.dir(n);
-  if (what === 'project') return Lib.pack(n, { footage: !what2 });
-  if (!fs.existsSync(D + '/output/final.mp4')) throw Error('Make the video first.');
-  const p = publish(n),
-    text = `TITLE\n${p.title}\n\nDESCRIPTION\n${p.description}\n\n${film(n) ? F.chapters(E.load(n)).trim() : chapters(L.timings(n), O.value(n, 'fps'))}\n\nTAGS\n${p.tags.join(', ')}\n${G.used(n).length ? '\nThis video contains generated pictures or clips. If they look real, answer "Yes" under "Altered content" when you upload.\n' : ''}`;
-  return [
-    ...outputs(n)
-      .filter(f => !Out.FILE.test(f) || /^final(-tall)?\.mp4$/.test(f))
-      .map(f => ({
-        name: f === 'final.mp4' ? n + '.mp4' : f === 'final-tall.mp4' ? n + '-vertical.mp4' : f,
-        file: `${D}/output/${f}`,
-      })),
-    { name: 'youtube.txt', data: Buffer.from(text) },
-    ...(film(n) ? [] : [{ name: 'script.md', file: D + '/SCRIPT.md' }]),
-  ];
-}
 // Everything the timeline page shows
 // The tracks of a video with a script: its scenes, voice and music, and what lies over them
 const tracks = n => {
@@ -951,8 +909,8 @@ async function api(req, res, url, me) {
       });
     }
     if (p[2] === 'bundle' && GET) {
-      const l = bundle(n, p[3], SPACE(req).get('footage') === '0');
-      return Zip.write(zipHead(res, n + (p[3] === 'project' ? '-project' : '') + '.zip'), l);
+      const l = Bundle.files(n, p[3], SPACE(req).get('footage') !== '0');
+      return Zip.write(zipHead(res, Bundle.name(n, p[3])), l);
     }
     if (p[2] === 'music' && POST) {
       const x = new URL(req.url, 'http://x').searchParams.get('name') || '',

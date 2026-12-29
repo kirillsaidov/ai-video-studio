@@ -31,6 +31,7 @@ import * as Look from './look.mjs';
 import * as Out from './output.mjs';
 import * as U from './users.mjs';
 import * as Chat from './chat.mjs';
+import * as Bundle from './bundle.mjs';
 import { layout } from './layout.mjs';
 const P = "text* The project's name",
   exists = n => {
@@ -258,32 +259,40 @@ export const ACTIONS = {
     },
   },
   'projects.export': {
-    about: 'The whole project as one file: the address to download it, or as a command the file that was written.',
+    about:
+      'The whole project as one file, or everything for YouTube: video, thumbnail, captions and a text file with title, description, chapters and tags. Answers with the address to download it, or as a command with the file that was written.',
     read: true,
-    in: { project: P, footage: 'yes Include the original footage' },
+    in: {
+      project: P,
+      what: 'project|youtube Usually the whole project',
+      footage: 'yes Include the original footage of a project',
+    },
     async run(x, c) {
+      const what = x.what || 'project',
+        l = Bundle.files(exists(x.project), what, x.footage !== false);
       if (c.via === 'mcp') {
         const u = c.link({
           kind: 'download',
           project: exists(x.project),
           zip: true,
-          name: x.project + '-project.zip',
+          what,
+          name: Bundle.name(x.project, what),
           footage: x.footage !== false,
         });
         return { link: u, how: `curl -o '<where to save it>' '${u}'` };
       }
       if (!c.url) {
         const d = C.home() + '/exports',
-          f = `${d}/${exists(x.project)}.zip`;
+          f = `${d}/${what === 'project' ? x.project + '.zip' : Bundle.name(x.project, what)}`;
         fs.mkdirSync(d, { recursive: true });
         const o = fs.createWriteStream(f),
           end = /** @type {Promise<void>} */ (new Promise((ok, no) => o.on('close', () => ok()).on('error', no)));
-        await (await import('./zip.mjs')).write(o, Lib.pack(x.project, { footage: x.footage !== false }));
+        await (await import('./zip.mjs')).write(o, l);
         await end;
         return { file: f };
       }
       return {
-        url: `${c.url}/api/projects/${exists(x.project)}/bundle/project${x.footage === false ? '?footage=0' : ''}`,
+        url: `${c.url}/api/projects/${exists(x.project)}/bundle/${what}${what === 'project' && x.footage === false ? '?footage=0' : ''}`,
         path: hostPath(L.dir(x.project)),
       };
     },
@@ -493,8 +502,9 @@ export const ACTIONS = {
       const n = exists(x.project),
         t = [x.seconds].flat().map(Number).filter(Number.isFinite).slice(0, 12);
       if (film(n)) return { pictures: await Film.stills(n, t, x.shape) };
-      const l = layout(E.load(n)),
-        at = t.map(s => {
+      const l = layout(E.load(n));
+      if (!l.clips.length) throw Error('The script has no scenes yet, so there is nothing to see.');
+      const at = t.map(s => {
           const c = l.clips.findLast(c => s >= c.start) || l.clips[0];
           return `${c.index + 1}:${(s - c.start).toFixed(1)}`;
         }),
@@ -849,7 +859,7 @@ export const ACTIONS = {
       on: C.get('schedule.on'),
       planned: R.items()
         .filter(i => i.next)
-        .map(i => ({ ...i, words: R.words(i.when) })),
+        .map(i => ({ ...i, ...R.exact(i.next), words: R.words(i.when) })),
       runs: R.runs().map(r => ({
         ...r,
         session: undefined,
@@ -865,7 +875,7 @@ export const ACTIONS = {
     right: 'schedule',
     in: { order: 'object*' },
     run: async x => ({
-      ...(await R.add(x.order)),
+      ...(await R.add(x.order).then(i => ({ ...i, ...R.exact(i.next) }))),
       on: C.get('schedule.on'),
       ...(C.get('schedule.on')
         ? {}
@@ -884,7 +894,10 @@ export const ACTIONS = {
     about: 'Change a planned video. Only what is given changes.',
     right: 'schedule',
     in: { id: 'text*', order: 'object*' },
-    run: x => R.edit(x.id, x.order),
+    run: async x => {
+      const i = await R.edit(x.id, x.order);
+      return { ...i, ...R.exact(i.next) };
+    },
   },
   'schedule.remove': { about: 'Take a video off the plan.', in: { id: 'text*' }, run: x => R.remove(x.id) },
   'schedule.run': {
@@ -895,6 +908,7 @@ export const ACTIONS = {
   },
   'schedule.answer': {
     about: 'Answer the question of a video that is being made.',
+    right: 'schedule',
     in: { id: 'text*', text: 'text' },
     run: async x => {
       await R.answer(x.id, x.text);
