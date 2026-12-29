@@ -1,6 +1,7 @@
 # Video studio
 
-Videos made from code and narration, or from the user's footage. README.md describes the files and the workflow; read it before changing the studio.
+Videos made from code and narration, or from the user's footage. docs/GUIDE.md describes the files and the workflow; read it before changing the studio.
+User documents: README.md (short), docs/GUIDE.md, DEPLOYMENT.md, FEATURES.md (planned and available); keep them right when something changes.
 Each video is a folder in videos/ (or VIDEOS_DIR). With a script: SCRIPT.md, scenes.js, code/. From footage: edit.json, media.json. Both: PLAN.md, assets/.
 Everything the user can do in the studio is also a command: `node video.mjs`, and `node video.mjs do` for the rest. A new ability is one function in engine/ and one entry in engine/actions.mjs; the page, `node video.mjs do <action>` and MCP (engine/mcp.mjs) all use that entry.
 
@@ -22,6 +23,3 @@ configure-studio (settings, keys, downloads), make-video (scheduled videos).
 - Footage: change the timeline only with `edit`. Never alter or invent real people.
 - After changing the studio: `npm run format`, `npm run types` and `npm test`.
 - Once recording has started, change the script only when asked: every edited sentence has to be recorded again.
-
-## Next planned video
-streamlitd: build a sales dashboard with it, using pandaframe.

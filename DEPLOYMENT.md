@@ -1,0 +1,107 @@
+# Deployment
+
+The studio runs on one computer and is opened in a browser. Docker is the easiest way.
+
+## With Docker
+
+Needs Docker with Compose, about 4 GB of disk space for the image, and 4 GB of free memory.
+
+```sh
+cp .env.example .env            # change what you need, see below
+docker compose up -d --build    # the first build takes several minutes
+```
+
+Open <http://localhost:4600>. `docker compose logs -f studio` shows what it does, `docker compose down` stops it.
+
+On Linux, set `PUID` and `PGID` in `.env` to the output of `id -u` and `id -g` before building, so that files belong to you.
+To bind more folders, copy `compose.override.example.yaml` to `compose.override.yaml` and list them there.
+
+## Without Docker
+
+Needs Linux, Node 22 or later, ffmpeg with libx264 and vidstab, and a C++ compiler for the terminal. Vosk also needs Python 3.11 or later with `venv`.
+
+```sh
+npm install
+npx playwright-core install chromium-headless-shell
+cp .env.example .env
+npm start
+```
+
+## Settings in `.env`
+
+| Name | Default | Used for |
+|---|---|---|
+| `PORT` | `4600` | Address: `http://localhost:4600` |
+| `VIDEOS_DIR` | `./videos` | Projects: scripts, scenes, recordings, finished videos. In the container: `/app/videos` |
+| `REPOS_DIR` | `./repos` | Your repositories, for videos about code. In the container: `/repos` |
+| `FOOTAGE_DIR` | `./footage` | Your videos, photos and sounds, only read. In the container: `/footage` |
+| `REPOS_MODE` | `ro` | Docker: `rw` lets the assistant change the repositories |
+| `PUID`, `PGID` | `1000` | Docker: owner of the files; build again after a change |
+| `TZ` | `UTC` | Docker: time zone for scheduled videos |
+| `RENDER_JOBS` | `4` | Scenes drawn at the same time; lower it if memory runs out |
+| `DATA_DIR` | `./data` | Without Docker: settings, keys, spending, schedule, downloads |
+| `ADMIN_PANEL` | `off` | Several users with passwords |
+| `ALLOWED_HOSTS` | | Other addresses the studio may be opened at; only with the admin panel |
+| `OPENROUTER_API_KEY`, `ELEVENLABS_API_KEY`, `ANTHROPIC_API_KEY` | | Optional; keys can also be saved in the app, and those win |
+
+## AI assistants in the container
+
+Claude Code and OpenCode are part of the image and independent of those on your computer: no login or setting is shared.
+
+- **Claude Code**: open a video, then **AI**, then the **Claude Code** tab, and log in once. Or save an Anthropic key in Settings.
+- **OpenCode**: save an OpenRouter key and choose a model in Settings. The studio always starts it with these two. What you set up yourself with `opencode` in the Terminal tab counts only there.
+- Newer versions: `docker compose build --build-arg ASSISTANTS=$(date +%F)`, then `docker compose up -d`.
+
+Without Docker, the studio uses those installed on your computer, or downloads them in Settings.
+
+## Other devices and HTTPS
+
+The port is open only to this computer, because the studio can run commands. For other devices:
+
+1. In `.env`, set `ADMIN_PANEL=on` and `ALLOWED_HOSTS=studio.example.com`, then `docker compose up -d`.
+2. Open the studio, and enter the code from `docker compose logs studio`. You become the admin.
+3. Put HTTPS in front; browsers allow the microphone only there. With [Caddy](https://caddyserver.com) on the same computer, this `Caddyfile` is enough:
+
+```
+studio.example.com {
+  reverse_proxy localhost:4600
+}
+```
+
+What users may do is described in the [guide](docs/GUIDE.md#several-users).
+
+## Update
+
+```sh
+git pull
+docker compose up -d --build                # with Docker
+npm install && npm start                    # without Docker; stop the old one first
+```
+
+Projects, settings and logins stay.
+
+## Backup
+
+Git keeps the studio, not your work. Two things need a copy:
+
+- **Projects**: the folder `VIDEOS_DIR`. A single project can also be exported as a zip in the app.
+- **Settings, keys, schedule and logins**: without Docker the folder `DATA_DIR`. With Docker they are in volumes:
+
+```sh
+# save; the file contains your keys and logins, so keep it private
+docker compose exec -T studio tar cz -C / data home/node/.claude home/node/.config/opencode home/node/.local/share > studio-backup.tgz
+# bring back, then restart
+docker compose exec -T studio tar xz -C / < studio-backup.tgz && docker compose restart
+```
+
+`docker compose down -v` deletes these volumes.
+
+## Common problems
+
+| Problem | Solution |
+|---|---|
+| "Port 4600 is in use" | Set another `PORT` in `.env` |
+| The studio cannot write to `videos/` | Set `PUID` and `PGID`, then build again; the folder has to belong to that user |
+| The computer runs out of memory | Lower `RENDER_JOBS` |
+| No microphone on another device | Open the studio through HTTPS |
+| "This address is not allowed" | Add the address to `ALLOWED_HOSTS` |

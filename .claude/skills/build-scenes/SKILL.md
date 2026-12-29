@@ -6,7 +6,7 @@ description: Build or change the pictures of a video (scenes.js), including code
 
 Follow the project's video style first: `do styles.read '{"style":"..."}'` gives its rules, parts and an example.
 Read `examples/videos/parts/scenes.js` in the studio folder: it shows every ready-made part. Their options are in `engine/parts.js`,
-the basic helpers in `engine/engine.js`. A complete video is in `videos/pandaframe/scenes.js`, if it is there.
+the basic helpers in `engine/engine.js`.
 
 - `scenes.js` has one `scene(c=>{...})` per `## ` heading in `SCRIPT.md`, in the same order. The picture is 1920x1080, whatever size is exported.
 - `c.at('phrase')` is the moment a phrase is spoken. It must match the script exactly and occur once in that scene.

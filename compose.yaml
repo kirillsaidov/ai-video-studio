@@ -9,7 +9,7 @@ services:
     init: true
     restart: unless-stopped
     ports:
-      # Only this computer can open it. The studio can run commands, so for other devices use HTTPS and the admin panel (README.md).
+      # Only this computer can open it. The studio can run commands, so for other devices use HTTPS and the admin panel (DEPLOYMENT.md).
       - "127.0.0.1:${PORT:-4600}:4600"
     environment:
       PUBLIC_PORT: ${PORT:-4600}
