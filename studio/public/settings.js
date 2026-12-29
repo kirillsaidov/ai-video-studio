@@ -91,6 +91,7 @@ export function settingsPage({ $, api, post, act: run }) {
       fill(s, i, n);
     }
     i.id = 'set-' + s.name;
+    i.setAttribute('aria-label', s.label);
     if (s.studio && !D.admin) i.disabled = true;
     i.onchange = () =>
       act(i, n, async () => {

@@ -280,4 +280,6 @@ test('every value of every action and tool says what it is', async () => {
   const { ACTIONS, fields } = await import('../engine/actions.mjs');
   for (const [name, a] of Object.entries(ACTIONS))
     for (const f of fields(a)) assert.ok(f.about || f.options, `${name}: ${f.name} has no description`);
+  const rule = /\{.*\}/.exec(ACTIONS['schedule.preview'].in.when)[0];
+  assert.equal((await ACTIONS['schedule.preview'].run({ when: JSON.parse(rule) })).next.length, 5);
 });

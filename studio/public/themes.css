@@ -1183,7 +1183,10 @@ html[data-design='sketch'] :is(h1, h2, h3) {
   font-weight: 700;
   line-height: 1.1;
 }
-html[data-design='sketch'] :is(#side, #film .props) h3 {
+html[data-design='sketch'] :is(.sched, .setbody) h2 {
+  font-size: 28px;
+}
+html[data-design='sketch'] :is(#side, #film .props, .run) h3 {
   font-size: 22px;
 }
 html[data-design='sketch'] :is(h1, .page h2) {
@@ -1240,4 +1243,25 @@ html[data-design='sketch'] :is(input:not([type='range'], [type='checkbox'], [typ
 html[data-design] body :is(.toggles, .days) button[aria-pressed='true'] {
   background: var(--accent) !important;
   color: var(--on-accent) !important;
+}
+
+/* The samples in Settings show their own design, whatever the studio looks like now */
+html[data-design] body .designs button:is([aria-pressed], [data-design]) {
+  background: var(--bg) !important;
+  color: var(--ink);
+  padding: 0;
+  border-radius: var(--r);
+  text-transform: none;
+}
+/* Where a planned video lies in a frame of its own, its text keeps away from the frame */
+html:is(
+    [data-design='glass'],
+    [data-design='brutalist'],
+    [data-design='blueprint'],
+    [data-design='console'],
+    [data-design='sketch']
+  )
+  .run {
+  padding: 10px 16px;
+  margin-top: 12px;
 }

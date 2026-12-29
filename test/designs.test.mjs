@@ -135,6 +135,42 @@ test('a project: menus and dialogs', async () => {
     await close();
   }
 });
+test('settings and planned videos: samples of the designs, frames and labels', async () => {
+  const at = '2037-01-05T09:00',
+    { id } = await act('schedule.add', { order: { title: 'Leaves', brief: 'Leaves', when: { type: 'once', at } } }),
+    { p, close } = await browser(s.url + '/#settings');
+  try {
+    await p.waitForSelector('.designs button');
+    await each(p, [['the name of a design', '.designs button span']]);
+    await p.evaluate(() => (document.documentElement.dataset.design = 'glass'));
+    const [round, unnamed] = await p.evaluate(() => [
+      Math.max(
+        ...[...document.querySelectorAll('.designs button')].map(b => parseFloat(getComputedStyle(b).borderRadius)),
+      ),
+      [...document.querySelectorAll('#settings input, #settings select')]
+        .filter(e => !e.labels?.length && !e.getAttribute('aria-label') && !e.title)
+        .map(e => e.id || e.type),
+    ]);
+    assert.ok(round < 30, 'the samples are not ovals: ' + round);
+    assert.deepEqual(unnamed, []);
+    await p.goto(s.url + '/#schedule');
+    await p.waitForSelector('.run');
+    const tight = [];
+    for (const d of DESIGNS) {
+      const r = await p.evaluate(d => {
+        document.documentElement.dataset.design = d;
+        const e = document.querySelector('.run'),
+          c = getComputedStyle(e);
+        return { frame: parseFloat(c.borderLeftWidth) > 0 || c.boxShadow !== 'none', room: parseFloat(c.paddingLeft) };
+      }, d);
+      if (r.frame && r.room < 8) tight.push(d);
+    }
+    assert.deepEqual(tight, []);
+  } finally {
+    await close();
+    await act('schedule.remove', { id });
+  }
+});
 test('an order for a video: chosen days, dates and rules, and lists to choose from', async () => {
   const { p, close } = await browser(s.url + '/#schedule');
   try {
