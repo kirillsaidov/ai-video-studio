@@ -1,7 +1,7 @@
 {
   "name": "youtube-video-generation",
   "version": "1.0.0",
-  "description": "",
+  "description": "Make YouTube videos on your own computer: by hand, together with an AI, or on a schedule",
   "scripts": {
     "start": "node studio/server.mjs",
     "video": "node video.mjs",
@@ -9,9 +9,19 @@
     "format": "prettier --write \"**/*.{js,mjs,css}\"",
     "types": "tsc -p ."
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "video",
+    "youtube",
+    "video-editor",
+    "tutorial",
+    "narration",
+    "ai",
+    "mcp",
+    "claude-code",
+    "opencode"
+  ],
+  "author": "Kirill Saidov",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
