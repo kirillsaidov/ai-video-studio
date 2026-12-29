@@ -18,14 +18,27 @@ To bind more folders, copy `compose.override.example.yaml` to `compose.override.
 
 ## Without Docker
 
-Needs Linux, Node 22 or later, ffmpeg with libx264 and vidstab, and a C++ compiler for the terminal. Vosk also needs Python 3.11 or later with `venv`.
+Needs Linux, [Node](https://nodejs.org) 22 or later, ffmpeg with libx264 and vidstab, and make, Python and a C++ compiler to build the terminal. The speech recognition Vosk needs Python 3.11 or later with `venv`. On Debian and Ubuntu, everything except Node:
+
+```sh
+sudo apt install ffmpeg g++ make python3 python3-venv
+```
+
+Once, in the folder of the studio:
 
 ```sh
 npm install
-npx playwright-core install chromium-headless-shell
-cp .env.example .env
+npx playwright-core install --with-deps chromium-headless-shell   # draws the scenes; asks for your password to add system libraries
+cp .env.example .env                                              # change what you need, see below
+```
+
+Then, every time:
+
+```sh
 npm start
 ```
+
+Open <http://localhost:4600>. The studio runs as long as this terminal is open; `Ctrl+C` stops it. Scheduled videos are made only while it runs.
 
 ## Settings in `.env`
 

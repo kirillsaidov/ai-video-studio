@@ -35,9 +35,18 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+Or directly on your computer, with Linux, Node 22 or later, ffmpeg and a C++ compiler:
+
+```sh
+npm install
+npx playwright-core install --with-deps chromium-headless-shell   # draws the scenes; asks for your password to add system libraries
+cp .env.example .env
+npm start
+```
+
 Open <http://localhost:4600> and press **New video**. The assistant, keys and optional downloads are set up in **Settings**; without them you can still write, record and make videos.
 
-**[DEPLOYMENT.md](DEPLOYMENT.md)** has the rest: all settings, running without Docker, other devices and HTTPS, updates and backups.
+**[DEPLOYMENT.md](DEPLOYMENT.md)** has the rest: what to install first, all settings, other devices and HTTPS, updates and backups.
 
 ## Documentation
 

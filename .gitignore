@@ -21,6 +21,8 @@ data/
 compose.override.yaml
 .claude/settings.local.json
 CLAUDE.local.md
+# The backup from DEPLOYMENT.md holds keys and logins
+*.tgz
 
 # Editors, systems, logs
 .vscode/
