@@ -3370,7 +3370,7 @@ dialog.versions {
   margin: 0;
   white-space: pre-wrap;
 }
-.who {
+.msg .who {
   display: flex;
   gap: 8px;
   align-items: baseline;
@@ -3380,7 +3380,7 @@ dialog.versions {
 .msg.user .who {
   justify-content: flex-end;
 }
-.who time,
+.msg .who time,
 .foot {
   color: var(--mute);
   font-size: 12px;
@@ -3594,8 +3594,33 @@ dialog.versions {
   gap: 6px;
   align-items: center;
 }
-#say :is(.who, .perm) {
+/* Everything in this row has one height and one middle line */
+#say .row > button:not([hidden]) {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  min-height: 0;
+  flex: none;
+}
+#say .row > .iconbtn {
+  width: 36px;
+  min-width: 0;
+  padding: 0;
+}
+#say .row > :is(.who, .perm) {
+  flex: 0 1 auto;
+  padding: 0 11px;
+}
+@media (hover: none), (max-width: 760px) {
+  #say .row > button:not([hidden]) {
+    height: 40px;
+  }
+  #say .row > .iconbtn {
+    width: 40px;
+  }
+}
+#say :is(.who, .perm) {
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -3609,9 +3634,6 @@ dialog.versions {
 }
 #say :is(.who, .perm) .icon {
   flex: none;
-}
-#say .perm {
-  flex: 0 1 auto;
 }
 #say .risky {
   color: var(--bad);
@@ -4188,7 +4210,7 @@ dialog.versions {
     white-space: nowrap;
   }
 }
-#say .send {
+#say :is(.send, .stop) {
   margin-left: auto;
 }
 #how button[aria-pressed='true'],

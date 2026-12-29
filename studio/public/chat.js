@@ -84,7 +84,7 @@ export function chat({ $, act, api, get, reload, chosen }) {
     t = el('textarea'),
     r = el('div', 'row'),
     go = iconButton('up', 'Send', null, 'send'),
-    stop = el('button', '', 'Stop'),
+    stop = el('button', 'stop', 'Stop'),
     clip = iconButton('clip', 'Add files'),
     pick = el('input'),
     who = el('button', 'who'),
