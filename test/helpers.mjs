@@ -209,6 +209,7 @@ export async function browser(url, { mic, side, touch, zone } = {}) {
   await p.goto(url);
   return { p, errors, close: () => b.close() };
 }
+// The buttons are off until the project is there
 export const ready = p => p.waitForFunction(() => !document.querySelector('#rec').disabled);
 // "Speech" for a list of sentences: bursts of noise as long as the text, with pauses between them
 export function reading(texts, file, { pause = 0.6 } = {}) {

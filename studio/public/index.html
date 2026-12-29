@@ -15,20 +15,20 @@
 <main id="settings" class="sheet" hidden></main><main id="schedule" class="sheet" hidden></main><main id="users" class="sheet" hidden></main>
 <main id="work" hidden>
   <header id="top"><span id="scenesbtn" class="drawerbtn"></span><span id="libbtn"></span><a href="#/" id="back">Videos</a><h1 id="title"></h1><span id="total" class="dim num"></span><div id="views" role="tablist"><button role="tab" data-view="record" aria-selected="true">Record</button><button role="tab" data-view="tracks" aria-selected="false">Tracks</button><button role="tab" data-view="media" aria-selected="false">Media</button><button role="tab" data-view="music" aria-selected="false">Music</button><button role="tab" data-view="publish" aria-selected="false">Publish</button><button role="tab" data-view="project" aria-selected="false">Project</button></div><span class="grow"></span>
-    <span id="job" role="status"></span><button id="stopjob" hidden>Cancel</button><span id="saved" class="dim" role="status"></span><button id="save">Save</button><span id="versionsbtn"></span><button id="watch" hidden>Watch</button><button id="make" class="primary">Make<span class="more"> video</span></button><button id="toggleterm" aria-pressed="true" title="Open or close the AI panel">AI</button><span class="lookbtn"></span></header>
+    <span id="job" role="status"></span><button id="stopjob" hidden>Cancel</button><span id="saved" class="dim" role="status"></span><button id="save">Save</button><span id="versionsbtn"></span><button id="watch" hidden>Watch</button><button id="make" disabled class="primary">Make<span class="more"> video</span></button><button id="toggleterm" aria-pressed="true" title="Open or close the AI panel">AI</button><span class="lookbtn"></span></header>
   <div id="shade" hidden></div>
   <nav id="scenes" aria-label="Scenes"></nav>
   <section id="center">
     <div id="view"><iframe id="stage" title="Video preview" sandbox="allow-scripts"></iframe><div class="edge" id="edge"></div><p id="problem" hidden></p></div>
     <div id="bar" title="The voice of this scene"><canvas id="barwave"></canvas><div id="fill"></div></div>
     <div id="controls">
-      <button id="rec" class="rec"><i></i><span>Record</span></button><button id="play">Play</button><button id="undo">Undo</button>
+      <button id="rec" class="rec" disabled><i></i><span>Record</span></button><button id="play" disabled>Play</button><button id="undo" disabled>Undo</button>
       <span id="clock">0:00</span><span class="grow"></span>
       <label>Pace <input id="wpm" type="range" min="100" max="190" step="5"><output id="wpmout"></output></label>
       <label class="mic"><span class="sr">Microphone</span><select id="mic"><option value="">Default microphone</option></select></label>
       <div id="meter" title="Microphone level"><b></b></div>
     </div>
-    <div id="linebar"><span class="dim">Selected sentence</span><button id="edit">Edit</button><button id="upload">Upload</button><button id="speak">Generate voice</button><button id="remove">Remove recording</button></div>
+    <div id="linebar"><span class="dim">Selected sentence</span><button id="edit" disabled>Edit</button><button id="upload" disabled>Upload</button><button id="speak" disabled>Generate voice</button><button id="remove" disabled>Remove recording</button></div>
     <p id="hint" role="status"></p>
   </section>
   <section id="film" hidden></section>
