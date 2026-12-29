@@ -11,6 +11,7 @@ import { gate, usersPage } from '/studio/users.js';
 import { el, enhance, menu, choose, icon, iconButton, toast, setLook, getLook, css } from '/studio/ui.js';
 import { versionList } from '/studio/app-versions.js';
 import { recording } from '/studio/app-record.js';
+import { scriptEditor } from '/studio/app-script.js';
 import { making } from '/studio/app-make.js';
 import { sidePanel } from '/studio/app-side.js';
 import { projectPage } from '/studio/app-project.js';
@@ -42,7 +43,7 @@ const app = {
 // mode: idle | play | count | record | save
 // Requests that change the project are counted, so the top bar can say whether everything is saved
 const CHANGES =
-  /^projects\/[^/]+\/(edit|settings|publish|scenes\/|takes|over\/|files\/upload|media\/|transcripts\/|text)|^do\/(timeline\.edit|voice\.(edit|remove|undo|upload)|text\.write|project\.set|publish\.set|look\.set|music\.use|files\.(rename|delete)|media\.)/;
+  /^projects\/[^/]+\/(edit|settings|publish|scenes\/|takes|over\/|files\/upload|media\/|transcripts\/|text)|^do\/(timeline\.edit|voice\.(edit|remove|undo|upload)|text\.write|script\.(edit|undo)|project\.set|publish\.set|look\.set|music\.use|files\.(rename|delete)|media\.)/;
 
 // The studio keeps times in UTC. It learns the zone of this browser for what it calculates or writes itself.
 const ZONE = here();
@@ -94,7 +95,7 @@ async function api(url, opt = {}) {
   } catch (e) {
     if (w && !e.refused) {
       app.unwritten = e.message;
-      if (!/\/takes\b/.test(url)) app.failed.push([url, opt]); // recordings are tried again by themselves
+      if (!/\/takes\b|script\./.test(url)) app.failed.push([url, opt]); // recordings are tried again by themselves, a sentence stays in its field
     }
     throw e;
   } finally {
@@ -170,9 +171,19 @@ app.lineAt = lineAt;
 // What is still being typed or on its way is saved first. Answers what could not be saved.
 async function finishAll() {
   const e = document.activeElement;
+  const typed = app.script.settle().catch(e => e);
   if (e?.matches?.('input,textarea,select') && !e.closest('#term,#side')) e.blur();
   const wrong = [];
-  for (const f of [() => app.keeping, film.settled, () => ui.flush(), () => app.saveLook()])
+  for (const f of [
+    async () => {
+      const e = await typed;
+      if (e) throw e;
+    },
+    () => app.keeping,
+    film.settled,
+    () => ui.flush(),
+    () => app.saveLook(),
+  ])
     await Promise.resolve()
       .then(f)
       .catch(e => wrong.push(e.message));
@@ -224,6 +235,7 @@ async function mayLeave() {
       app.unsaved = null;
       app.failed = [];
       app.unwritten = '';
+      app.script.drop();
       ui.drop();
       $('project').querySelector('form[data-typed]')?.remove();
       break;
@@ -260,6 +272,7 @@ async function route() {
   });
   closeTerm();
   talk.show(false);
+  app.script.drop();
   const page = /^#(settings|schedule|users)$/.exec(location.hash)?.[1];
   for (const k of ['settings', 'schedule', 'users']) $(k).hidden = k !== page;
   document.querySelectorAll('.pop').forEach(p => p.hidePopover());
@@ -336,6 +349,19 @@ async function route() {
 }
 // ---------- scenes and sentences
 function show() {
+  if (!app.script.typing()) list();
+  const all = app.P.scenes.flatMap(s => s.recorded),
+    left = all.filter(x => !x).length;
+  $('total').textContent = mmss(app.P.duration);
+  $('wpm').value = app.P.wpm;
+  $('wpmout').textContent = app.P.wpm + ' wpm';
+  $('watch').hidden = !app.P.output.some(f => f.startsWith('final'));
+  $('make').disabled = !!left || busyHere();
+  $('make').title = left ? `${left} sentence${left > 1 ? 's' : ''} still to record` : '';
+  app.talk?.changed();
+  buttons();
+}
+function list() {
   const nav = $('scenes'),
     keep = nav.scrollTop,
     had = nav.contains(document.activeElement);
@@ -362,29 +388,25 @@ function show() {
           (s.parts?.[k] ? ', may be unfinished' : '') +
           (s.pauses[k] ? `, ${s.pauses[k]} s pause before` : '');
         if (s.recorded[k] && s.recorded[k] !== 'mic') x.append(el('small', '', kinds[s.recorded[k]]));
-        x.onclick = () => {
+        x.onclick = e => {
+          // The first click draws the list anew, so a double-click is told by its count
+          if (e.detail === 2 && k === app.line) return app.script.type('change');
           pick(i, k);
           drawer('');
         };
         li.append(x);
+        app.script.dress(li, x, i, k);
         ul.append(li);
       });
       d.append(ul);
     }
     nav.append(d);
   });
+  // A sentence of one line has no room for its two buttons above each other
+  for (const li of nav.querySelectorAll('.lines > li')) li.classList.toggle('flat', li.offsetHeight < 54);
   nav.scrollTop = keep;
   nav.querySelector('.at')?.scrollIntoView({ block: 'nearest' });
   if (had) nav.querySelector('.at button')?.focus({ preventScroll: true });
-  const all = app.P.scenes.flatMap(s => s.recorded),
-    left = all.filter(x => !x).length;
-  $('total').textContent = mmss(app.P.duration);
-  $('wpm').value = app.P.wpm;
-  $('wpmout').textContent = app.P.wpm + ' wpm';
-  $('watch').hidden = !app.P.output.some(f => f.startsWith('final'));
-  $('make').disabled = !!left || busyHere();
-  $('make').title = left ? `${left} sentence${left > 1 ? 's' : ''} still to record` : '';
-  buttons();
 }
 const busyHere = () => live(app.job) && app.job.project === app.P?.name && app.job.cmd === 'final';
 app.busyHere = busyHere;
@@ -401,7 +423,7 @@ function buttons() {
   $('mic').disabled = !idle;
   const have = S()?.recorded[app.line];
   $('edit').disabled = $('remove').disabled = !idle || !have;
-  $('upload').disabled = $('speak').disabled = !idle || !S();
+  $('upload').disabled = $('speak').disabled = $('edittext').disabled = !idle || !S();
 }
 function mark(k) {
   if (k === app.line) return;
@@ -478,11 +500,23 @@ async function loadStage() {
 let opening = Promise.resolve();
 const openScene = () => (opening = showScene()),
   settled = async () => {
+    if (await app.script.settle().catch(() => true)) return false;
     if (!app.ready && app.mode === 'idle') await opening;
     return app.ready && app.mode === 'idle';
   };
 app.openScene = openScene;
 app.settled = settled;
+const checkButton = () => {
+  const b = el('button', 'primary', 'Let the AI check');
+  b.onclick = () => {
+    if (app.kind !== 'chat') app.kind = 'chat';
+    drawer('');
+    side(true, small.matches);
+    openTerm('chat');
+    talk.check();
+  };
+  return b;
+};
 async function showScene() {
   const p = $('problem');
   if (!app.P || !frameReady) return;
@@ -504,8 +538,9 @@ async function showScene() {
             el(
               'div',
               'dim',
-              'The script was changed and the pictures were not yet. Ask the AI to fit the pictures to the script.',
+              'The script was changed and the pictures were not yet. Let the AI fit them to the script. You can record already.',
             ),
+            ...(app.P.script?.count && talk.ready() ? [checkButton()] : []),
           ]
         : []),
     );
@@ -646,6 +681,9 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') {
     e.preventDefault();
     record();
+  } else if (e.key === 'Enter' && !e.target.closest('button,summary,a,input,[tabindex]')) {
+    e.preventDefault();
+    app.script.type('change');
   } else if (e.code === 'Space' && !presses(e)) {
     e.preventDefault();
     app.mode === 'count' || app.mode === 'record' ? finish() : play();
@@ -660,6 +698,7 @@ addEventListener('beforeunload', e => {
     app.mode === 'save' ||
     app.unsaved ||
     app.writing ||
+    app.script.typing() ||
     app.failed.length ||
     film.recording ||
     film.waiting ||
@@ -671,7 +710,7 @@ addEventListener('beforeunload', e => {
 
 // ---------- reload when Claude or an editor changes the script or the scenes
 setInterval(async () => {
-  if (!app.P || app.mode !== 'idle') return;
+  if (!app.P || app.mode !== 'idle' || app.script.typing()) return;
   const n = app.P.name;
   try {
     const { version, extra, saved, job: now } = await api(`projects/${n}/version`);
@@ -685,7 +724,7 @@ setInterval(async () => {
     }
     if (app.P?.name !== n || app.mode !== 'idle' || (version === app.P.version && extra === app.P.extra)) return;
     const x = await api('projects/' + n);
-    if (app.P?.name !== n || app.mode !== 'idle') return;
+    if (app.P?.name !== n || app.mode !== 'idle' || app.script.typing()) return;
     if (document.querySelector('dialog[open],.pop') || ui.busy() || (!$('film').hidden && film.busy)) return;
     if (x.version === app.P.version && !isFilm()) {
       app.P = x;
@@ -698,8 +737,10 @@ const { isFilm, pollJob, watch } = share(making(app));
 
 const { aiTabs, closeTerm, drawer, openTerm, side, small, termTheme } = share(sidePanel(app));
 
-const talk = chat({ $, act, api, get: () => app.P });
+const talk = chat({ $, act, api, get: () => app.P, reload: () => reloadP() });
 app.talk = talk;
+Object.assign(app, { pick, small, drawer, stop });
+share(scriptEditor(app));
 if (small.matches || localStorage.side === '0') side(false, true);
 const reloadP = async () => {
   const n = app.P?.name,

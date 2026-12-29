@@ -672,6 +672,16 @@ input[type='range']:disabled {
 #toast.bad {
   color: var(--bad);
 }
+#toast:popover-open {
+  display: flex;
+  align-items: center;
+  width: max-content;
+}
+#toast button {
+  flex: none;
+  margin: -4px -6px -4px 14px;
+  padding: 4px 12px;
+}
 dialog {
   background: var(--panel);
   color: var(--ink);
@@ -1439,7 +1449,7 @@ legend {
   padding: 0;
   list-style: none;
 }
-.lines button {
+.lines li > button {
   display: grid;
   grid-template-columns: 14px 1fr;
   gap: 8px;
@@ -1449,10 +1459,10 @@ legend {
   white-space: normal;
   font-size: 14px;
   line-height: 1.4;
-  padding: 6px 10px;
+  padding: 6px 36px 6px 10px;
   color: var(--mute);
 }
-.lines button::before {
+.lines li > button::before {
   content: '';
   width: 9px;
   height: 9px;
@@ -1460,14 +1470,14 @@ legend {
   border-radius: 50%;
   border: 1.5px solid var(--edge);
 }
-.lines .done button {
+.lines .done > button {
   color: var(--ink);
 }
-.lines .done button::before {
+.lines .done > button::before {
   background: var(--green);
   border-color: var(--green);
 }
-.lines .at button {
+.lines .at > button {
   background: var(--raise);
   box-shadow: inset 3px 0 0 var(--accent-ink);
   color: var(--ink);
@@ -1476,6 +1486,53 @@ legend {
   grid-column: 2;
   color: var(--accent-ink);
   font-size: 12px;
+}
+.lines li {
+  position: relative;
+}
+/* They lie in a column of their own, so nothing moves when another sentence is chosen */
+.lines .tools {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  top: 2px;
+  right: 2px;
+  width: 30px;
+}
+.lines .at:not(.typing) .tools {
+  display: grid;
+}
+.lines .at.flat:not(.typing) .tools {
+  display: flex;
+  justify-content: flex-end;
+  width: auto;
+  background: var(--raise);
+}
+.recording .lines .tools {
+  display: none;
+}
+.lines .tools .iconbtn {
+  padding: 5px;
+}
+.lines .typing > button {
+  display: none;
+}
+.lines .typing {
+  padding: 4px 6px 6px;
+}
+.lines textarea {
+  display: block;
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 6px 8px;
+}
+.lines .typing small.dim {
+  display: block;
+  padding: 3px 2px 0;
+  color: var(--mute);
 }
 #center {
   display: flex;
@@ -1516,6 +1573,8 @@ legend {
   padding: 30px;
   white-space: pre-wrap;
   z-index: 2;
+  gap: 10px;
+  justify-items: center;
 }
 #bar {
   position: relative;
@@ -1667,6 +1726,36 @@ legend {
   gap: 8px;
   padding: 10px 14px 14px;
   border-top: 1px solid var(--line);
+}
+#chat .news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 14px;
+}
+#chat .news[hidden] {
+  display: none;
+}
+#chat .news .grow {
+  flex: 1 1 180px;
+}
+.hasnews[aria-pressed='false'] {
+  position: relative;
+}
+.hasnews[aria-pressed='false']::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
 }
 #say textarea {
   width: 100%;
@@ -2821,6 +2910,16 @@ kbd {
   }
   .iconbtn {
     min-width: 40px;
+  }
+  .lines li > button {
+    padding-right: 88px;
+  }
+  .lines .at:not(.typing) .tools {
+    display: flex;
+    width: auto;
+  }
+  .lines textarea {
+    font-size: 16px; /* smaller text makes a phone zoom in */
   }
   #film .names .iconbtn {
     min-height: 0;

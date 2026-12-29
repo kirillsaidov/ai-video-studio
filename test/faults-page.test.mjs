@@ -210,7 +210,7 @@ async function keys(name, openIt) {
   await p.keyboard.press('Space');
   await p.waitForSelector('#editbox[open]');
   await p.keyboard.press('Escape');
-  await p.locator('.lines button').nth(1).focus();
+  await p.locator('.lines li > button').nth(1).focus();
   await p.keyboard.press('Enter');
   await sleep(400);
   assert.ok(await p.evaluate(() => !!document.activeElement.closest('.at')), 'the sentence keeps the focus');

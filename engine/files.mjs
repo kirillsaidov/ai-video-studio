@@ -19,7 +19,7 @@ const read = f => {
   }
 };
 const HIDE =
-  /^(build|code|transcripts)\/|(^|\/)\.|^(edit|layers)(-history)?\.json$|^(media|generated|project|look|studio)\.json$|lines\.json$|\.part$|^audio\/over\/.*\.json$/;
+  /^(build|code|transcripts)\/|(^|\/)\.|^(edit|layers)(-history)?\.json$|^(media|generated|project|look|studio|script-changes)\.json$|lines\.json$|\.part$|^audio\/over\/.*\.json$/;
 // Where a file is from, as a person would say it: [name, what belongs to it]
 export const ORIGINS = {
   upload: ['Uploaded by you', 'Videos, pictures, sounds and documents that were added to this project'],

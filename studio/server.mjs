@@ -9,6 +9,7 @@ import { spawn } from 'child_process';
 import { WebSocketServer } from 'ws';
 import crypto from 'crypto';
 import * as L from '../engine/lib.mjs';
+import * as Script from '../engine/script.mjs';
 import * as Speech from '../engine/speech.mjs';
 import * as C from '../engine/config.mjs';
 import * as K from '../engine/components.mjs';
@@ -438,7 +439,13 @@ const extra = n =>
 const version = n =>
   film(n)
     ? ['edit.json', 'media.json', 'project.json', 'thumbnail.js'].map(f => mtime(`${L.dir(n)}/${f}`)).join('-')
-    : [look(n), mtime(L.dir(n) + '/SCRIPT.md'), mtime(L.dir(n) + '/project.json'), L.audioStamp(n)].join('-');
+    : [
+        look(n),
+        mtime(L.dir(n) + '/SCRIPT.md'),
+        Script.stamp(n),
+        mtime(L.dir(n) + '/project.json'),
+        L.audioStamp(n),
+      ].join('-');
 const common = n => ({
   music: E.musicOf(n),
   saved: Ver.status(n),
@@ -501,6 +508,7 @@ function project(n) {
     chapters: chapters(T, O.value(n, 'fps')),
     ...common(n),
     layers: E.load(n).over.length,
+    script: (({ count, text, undo }) => ({ count, text, undo }))(Script.changes(n)),
     ...assets(n),
     speech: Speech.providers(),
     assistants: A.all(),

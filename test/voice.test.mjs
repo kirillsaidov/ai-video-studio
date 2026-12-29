@@ -32,7 +32,7 @@ test('upload, edit, undo and remove', async () => {
     const a = (await proj()).scenes[0];
     assert.deepEqual(a.recorded, Array(5).fill('upload'));
     a.lines.forEach((l, i) => assert.ok(Math.abs(l.end - l.start - T[i].length / 15) < 0.3, 'length of ' + i));
-    await p.click('.scene.on .lines li:nth-child(2) button');
+    await p.click('.scene.on .lines li:nth-child(2) > button');
     await p.click('#edit');
     await p.waitForSelector('#editbox[open]');
     const w = await p.locator('#ewave').boundingBox();

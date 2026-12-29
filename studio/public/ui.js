@@ -23,6 +23,7 @@ const PATHS = {
   copy: 'M7 7h9v9H7zM4 13V4h9',
   down: 'M5 8l5 5 5-5',
   search: 'M9 3a6 6 0 104 10.5L17 17M9 3a6 6 0 014 10.5',
+  pen: 'M4 16l1-3.500L13.500 4l2.500 2.500L7.500 15zM11.800 5.700l2.500 2.500',
   close: 'M5 5l10 10M15 5L5 15',
   more: 'M4.5 10h.01M10 10h.01M15.5 10h.01',
   plus: 'M10 4v12M4 10h12',
@@ -875,7 +876,8 @@ export const point = (e, back) => ({
 });
 export const whenUp = (e, f) =>
   e.buttons ? addEventListener('pointerup', () => setTimeout(f), { once: true, capture: true }) : f();
-export function toast(text, bad) {
+// go = {text, run}: a button in the message, such as Undo
+export function toast(text, bad, go) {
   let t = document.getElementById('toast');
   if (!t) {
     t = el('div');
@@ -885,11 +887,19 @@ export function toast(text, bad) {
     document.body.append(t);
   }
   t.textContent = text;
+  if (go) {
+    const b = el('button', '', go.text);
+    b.onclick = () => {
+      t.hidePopover?.();
+      go.run();
+    };
+    t.append(b);
+  }
   t.className = bad ? 'bad' : '';
   t.hidePopover?.();
   t.showPopover?.();
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => t.hidePopover?.(), bad ? 7000 : 3500);
+  toast.t = setTimeout(() => t.hidePopover?.(), go ? 9000 : bad ? 7000 : 3500);
 }
 // ---- design and light or dark
 const dark = matchMedia('(prefers-color-scheme: dark)');

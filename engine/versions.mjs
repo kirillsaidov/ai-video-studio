@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import zlib from 'zlib';
 import * as C from './config.mjs';
 import * as L from './lib.mjs';
+import * as Script from './script.mjs';
 const TOP = [
     'SCRIPT.md',
     'PLAN.md',
@@ -195,6 +196,7 @@ export const restore = (n, id) =>
       fs.renameSync(p + '.new', p);
     }
     for (const f of files(n)) if (!(f in to)) fs.rmSync(`${D}/${f}`);
+    Script.forget(n); // it speaks of another script
     // Pictures made since then are still there, and stay marked as generated
     if (made.length) {
       const was = C.readJson(D + '/generated.json', []);

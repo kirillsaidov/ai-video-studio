@@ -45,7 +45,7 @@ const span = ms => {
   const s = Math.max(0, Math.round(ms / 1000));
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
 };
-export function chat({ $, act, api, get }) {
+export function chat({ $, act, api, get, reload }) {
   const box = $('chat'),
     talk = el('div'),
     form = el('form'),
@@ -81,7 +81,53 @@ export function chat({ $, act, api, get }) {
   const say = el('span', 'dim grow');
   r.append(clip, who, say, stop, go, pick);
   form.append(chips, t, r);
-  box.append(talk, form);
+  // The script was changed by hand: one suggestion for all changes together
+  const news = el('div', 'news'),
+    newsText = el('span', 'grow'),
+    look = el('button', 'primary', 'Let the AI check');
+  let stale = null; // the changes a check has looked at, until the page has the new state
+  look.onclick = () => check();
+  news.hidden = true;
+  news.setAttribute('role', 'status');
+  news.append(
+    newsText,
+    look,
+    iconButton('close', 'Not needed', async () => {
+      try {
+        await act('script.dismiss', { project: get().name });
+        await reload();
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }),
+  );
+  box.append(talk, news, form);
+  const ready = () => !!get()?.assistants?.some(a => a.ready);
+  function changed() {
+    const c = get()?.script;
+    if (name === get()?.name && busy()) stale = c;
+    const on = !!c?.count && ready() && c !== stale;
+    news.hidden = !on;
+    if (on) newsText.textContent = `You changed the script: ${c.text}.`;
+    for (const b of [$('toggleterm'), document.querySelector('.tabs [data-kind=chat]')])
+      b.classList.toggle('hasnews', on);
+    $('toggleterm').title = on
+      ? 'The script was changed. The AI can check the pictures.'
+      : 'Open or close the AI panel';
+  }
+  async function check() {
+    if (busy()) return;
+    look.disabled = true;
+    say.textContent = '';
+    try {
+      await act('script.check', { project: get().name, ...(who.value ? { with: who.value } : {}) });
+      await poll();
+      down();
+    } catch (x) {
+      say.textContent = x.message;
+    }
+    look.disabled = false;
+  }
   const grow = () => {
       t.style.height = 'auto';
       t.style.height = Math.min(220, t.scrollHeight + 2) + 'px';
@@ -178,7 +224,8 @@ export function chat({ $, act, api, get }) {
         q = el('button', '', 'Try again');
       q.onclick = () => {
         const u = last.findLast(x => x.role === 'user');
-        send(u?.text || 'Go on.', u?.files);
+        if (u?.check) check();
+        else send(u?.text || 'Go on.', u?.files);
       };
       a.append(q);
       b.append(a);
@@ -250,6 +297,7 @@ export function chat({ $, act, api, get }) {
     go.hidden = b;
     go.disabled = b || !t.value.trim();
     say.textContent = missing || (ms.at(-1)?.state === 'asked' ? 'It needs your answer.' : '');
+    changed();
     if (end) down();
     clock();
   }
@@ -417,6 +465,10 @@ export function chat({ $, act, api, get }) {
     poll();
   };
   return {
+    changed,
+    check,
+    ready,
+    busy: () => name === get()?.name && busy(),
     show(on) {
       box.hidden = !on;
       if (on) {

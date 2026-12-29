@@ -90,6 +90,43 @@ const each = async (p, wanted, shot) => {
   assert.deepEqual(bad, []);
 };
 test('there are sixteen designs', () => assert.equal(DESIGNS.length, 16));
+test('a sentence being edited, and the suggestion to let the AI check', async () => {
+  await act('projects.create', { name: 'words' });
+  fs.writeFileSync(s.video('words') + '/SCRIPT.md', '## 1. One\n\nHi everyone. This is the second sentence.\n');
+  fs.writeFileSync(s.video('words') + '/scenes.js', "scene(c=>{c.add('<b>One</b>')});\n");
+  await act('script.edit', { project: 'words', scene: 1, sentence: 1, op: 'change', text: 'Hi all.' });
+  // Whether an assistant is set up on this computer does not matter here
+  const ready = async r => {
+    const x = await (await r.fetch()).json();
+    await r.fulfill({
+      json: { ...x, assistants: [{ id: 'claude', label: 'Claude Code', ready: true, current: true }] },
+    });
+  };
+  const { p, close } = await browser(s.url, { side: true });
+  try {
+    await p.route('**/api/projects/words', ready);
+    await p.goto(s.url + '/#/words');
+    await p.waitForSelector('.news:not([hidden])');
+    const news = [
+      ['the suggestion', '.news span'],
+      ['its button', '.news button.primary'],
+      ['the pencil', '.lines .at .tools button'],
+    ];
+    await each(p, news, 'd-news');
+    await p.locator('.lines > li > button').nth(1).dblclick();
+    await p.waitForSelector('.lines textarea');
+    await each(
+      p,
+      [
+        ['the field', '.lines textarea'],
+        ['its hint', '.lines .typing small'],
+      ],
+      'd-field',
+    );
+  } finally {
+    await close();
+  }
+});
 test('a project: tabs, scenes and tracks', async () => {
   const { p, close } = await browser(s.url + '/#/one', { side: true });
   try {
@@ -99,7 +136,7 @@ test('a project: tabs, scenes and tracks', async () => {
       [
         ['the open tab', '#views [aria-selected=true]', '#views [aria-selected=false]'],
         ['the chosen scene', '.scene.on > button', '.scene:not(.on) > button'],
-        ['the chosen sentence', '.lines .at button', '.lines li:not(.at) button'],
+        ['the chosen sentence', '.lines .at > button', '.lines li:not(.at) > button'],
         ['a button', '#top button:not(.primary, .iconbtn, :disabled)'],
       ],
       'd-record',

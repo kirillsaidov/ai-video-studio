@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import * as C from './config.mjs';
 import * as Options from './options.mjs';
 import * as Users from './users.mjs';
+import { parse, spoken as heard } from './script.mjs';
 export const ROOT = C.ROOT;
 const at = C.place;
 export const VIDEOS = at(process.env.VIDEOS_DIR, 'videos');
@@ -136,44 +137,27 @@ export function timings(n) {
     return [];
   }
   const wpm = settings(n).wpm;
-  const T = fs
-    .readFileSync(dir(n) + '/SCRIPT.md', 'utf8')
-    .split(/^## /m)
-    .slice(1)
-    .map(x => {
-      const [h, ...r] = x.split('\n');
-      return {
-        title: h.trim(),
-        paras: r
-          .join('\n')
-          .split(/\n\s*\n/)
-          .filter(p => p.trim())
-          .map(p =>
-            p
-              .trim()
-              .replace(/\s+/g, ' ')
-              .split(/(?<=[.?!])\s+/),
-          ),
-      };
-    })
-    .filter(s => s.paras.length)
-    .map((s, i) => {
-      const rec = recorded(n, i + 1, s.paras.flat()),
-        lines = [];
-      let t = LEAD,
-        k = 0;
-      for (const p of s.paras) {
-        for (const text of p) {
-          const q = rec[k++],
-            d = q?.dur ?? (text.split(' ').length / wpm) * 60;
-          t += q?.pause || 0;
-          lines.push({ text, start: +t.toFixed(3), end: +(t + d).toFixed(3) });
-          t += d + GAP;
-        }
-        t += PARA - GAP;
+  const T = parse(fs.readFileSync(dir(n) + '/SCRIPT.md', 'utf8')).map((s, i) => {
+    const rec = recorded(
+        n,
+        i + 1,
+        s.paras.flat().map(l => l.text),
+      ),
+      lines = [];
+    let t = LEAD,
+      k = 0;
+    for (const p of s.paras) {
+      for (const { text } of p) {
+        const q = rec[k++],
+          d = q?.dur ?? (text.split(' ').length / wpm) * 60;
+        t += q?.pause || 0;
+        lines.push({ text, start: +t.toFixed(3), end: +(t + d).toFixed(3) });
+        t += d + GAP;
       }
-      return { title: s.title, lines, duration: +(lines.at(-1).end + TAIL).toFixed(3) };
-    });
+      t += PARA - GAP;
+    }
+    return { title: s.title, lines, duration: +(lines.at(-1).end + TAIL).toFixed(3) };
+  });
   fs.mkdirSync(dir(n) + '/build', { recursive: true });
   fs.writeFileSync(dir(n) + '/build/timings.js', 'window.TIMINGS=' + JSON.stringify(T));
   return T;
@@ -187,22 +171,43 @@ const recDir = (n, s) => `${dir(n)}/audio/${pad(s)}`,
   recFile = (n, s) => recDir(n, s) + '/lines.json';
 const newId = () => new Date().toISOString().replace(/[:.]/g, '-') + '-' + crypto.randomBytes(2).toString('hex');
 export function recorded(n, s, texts) {
-  // one entry per sentence, or null. Matched by text, so editing one sentence keeps the others.
+  // one entry per sentence, or null. Matched by text, so editing one sentence keeps the others; a comma or a capital does not matter.
   // lines.json may come from an imported project: a recording is always a file beside it
   const have = []
     .concat(json(recFile(n, s), { lines: [] }).lines || [])
     .filter(r => r && /^[\w-]+$/.test(r.take) && Number.isFinite(r.at) && Number.isFinite(r.dur))
     .map(r => (Number.isFinite(r.pause) ? r : (({ pause, ...x }) => x)(r)));
   // The same words can be there twice: then the place decides
-  const out = texts.map((t, k) => {
-    const i = have.findIndex(r => r.text === t && r.line === k);
-    return i < 0 ? null : have.splice(i, 1)[0];
-  });
-  return out.map((r, k) => {
-    if (r) return r;
-    const i = have.findIndex(r => r.text === texts[k]);
-    return i < 0 ? null : have.splice(i, 1)[0];
-  });
+  const out = texts.map(() => null),
+    say = texts.map(heard),
+    find = ok =>
+      texts.forEach((_, k) => {
+        const i = out[k] ? -1 : have.findIndex(r => ok(r, k));
+        if (i >= 0) out[k] = have.splice(i, 1)[0];
+      });
+  find((r, k) => r.text === texts[k] && r.line === k);
+  find((r, k) => r.text === texts[k]);
+  const sounds = (r, k) => !!say[k] && heard(String(r.text)) === say[k];
+  find((r, k) => sounds(r, k) && r.line === k);
+  find(sounds);
+  return out;
+}
+// Sentences were added or taken out: the recordings after place `from` move along, the one at `gone` has no place any more.
+// Answers where they were, for placeLines.
+export function moveLines(n, s, from, by, gone) {
+  const x = json(recFile(n, s), null),
+    was = Object.fromEntries((x?.lines || []).map(r => [`${r.take} ${r.at}`, r.line]));
+  if (by && x?.lines?.length)
+    save(recFile(n, s), {
+      ...x,
+      lines: x.lines.map(r => (r.line === gone ? { ...r, line: -1 } : r.line > from ? { ...r, line: r.line + by } : r)),
+    });
+  return was;
+}
+export function placeLines(n, s, was) {
+  const x = json(recFile(n, s), null);
+  if (x?.lines?.length)
+    save(recFile(n, s), { ...x, lines: x.lines.map(r => ({ ...r, line: was?.[`${r.take} ${r.at}`] ?? r.line })) });
 }
 export const recordedIn = (n, s, scene) =>
   recorded(
@@ -252,7 +257,8 @@ export function addTake(n, s, id, x, { first, from, lines: was, stop }) {
         });
       }
     });
-  const hit = t => t?.lines.some(l => said.some(q => q.text === l.text));
+  const like = (a, b) => a === b || (!!heard(a) && heard(a) === heard(b)),
+    hit = t => t?.lines.some(l => said.some(q => like(q.text, l.text)));
   let at = s - 1;
   if (!hit(T[at])) at = T.findIndex(hit);
   const to = recDir(n, at < 0 ? s : at + 1);
@@ -267,7 +273,7 @@ export function addTake(n, s, id, x, { first, from, lines: was, stop }) {
     part = false,
     kept = false;
   scene.lines.forEach((l, i) => {
-    const k = said.findIndex(q => (same ? q.i === i : q.text === l.text));
+    const k = said.findIndex(q => (same ? q.i === i : like(q.text, l.text)));
     if (k < 0) return;
     const { i: _, ...q } = said.splice(k, 1)[0];
     if (q.part && lines[i] && !lines[i].part) {

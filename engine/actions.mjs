@@ -31,6 +31,7 @@ import * as Look from './look.mjs';
 import * as Out from './output.mjs';
 import * as U from './users.mjs';
 import * as Chat from './chat.mjs';
+import * as Script from './script.mjs';
 import * as Bundle from './bundle.mjs';
 import { layout } from './layout.mjs';
 const P = "text* The project's name",
@@ -48,6 +49,12 @@ const scene = (n, s) => {
     if (!scene(n, s).lines[+k - 1]) throw Error('There is no such sentence.');
     return +k - 1;
   };
+// The assistant and the user do not write in the script at the same time
+const mayEdit = n => {
+  if (film(n)) throw Error('A video from footage has no script. Use timeline.edit.');
+  if (process.env.STUDIO_CHAT !== '1' && Chat.busy(n))
+    throw Error('The AI is working on this video. Change the script when it has finished, or stop it first.');
+};
 const TEXT =
   /^(SCRIPT\.md|PLAN\.md|scenes\.js|thumbnail\.js|look\.json|notes\/[^/]+\.(md|txt|json|csv)|code\/check\.json|code\/(?:[\w-]+\/)*[\w.-]+\.(d|di|sdl|json|md|txt|py|js|ts|c|h|cpp|rs|go|java|sh|css|html|csv))$/;
 const textFile = (n, f) => {
@@ -403,7 +410,7 @@ export const ACTIONS = {
   },
   'text.write': {
     about:
-      'Write one of these files. SCRIPT.md: "# " and the title of the video, then one "## " heading for each scene, a blank line between paragraphs. scenes.js draws one scene(...) for each heading and is tied to phrases of the script: after writing one of them, use video.review. How to draw: styles.read with the project\'s style shows its parts and a finished example. Changed sentences have to be recorded again.',
+      'Write one of these files. SCRIPT.md: "# " and the title of the video, then one "## " heading for each scene, a blank line between paragraphs. scenes.js draws one scene(...) for each heading and is tied to phrases of the script: after writing one of them, use video.review. To change single sentences use script.edit instead. How to draw: styles.read with the project\'s style shows its parts and a finished example. Changed sentences have to be recorded again.',
     in: { project: P, file: 'text* For example SCRIPT.md', text: 'text* The whole new content' },
     run(x) {
       const f = textFile(x.project, x.file);
@@ -428,6 +435,62 @@ export const ACTIONS = {
           : {}),
       };
     },
+  },
+  'script.edit': {
+    about:
+      'Change one sentence of the script; everything else stays as it is, and the other recordings too. The sentence itself has to be recorded again, unless only capitals, commas, quotes or full stops changed. Two sentences in "text" become two. Afterwards script.changes lists what is not yet checked against the pictures.',
+    in: {
+      project: P,
+      op: 'change|add|join|remove* change: replace the sentence; add: put "text" after it; join: make one sentence of it and the next one; remove: take it out',
+      scene: 'number* The scene, from 1',
+      sentence: 'number* The sentence in that scene, from 1',
+      text: 'text The new text, for change and add. For join: the joined sentence, if a comma between the two is not enough',
+      was: 'text The sentence as you know it. If it is no longer the same, nothing is changed',
+    },
+    async run(x) {
+      mayEdit(x.project);
+      const r = await Script.edit(
+        x.project,
+        { ...x, scene: +x.scene, sentence: +x.sentence },
+        { own: process.env.STUDIO_CHAT === '1' || Spend.unattended() },
+      );
+      return { ...r, changes: Script.changes(x.project).text };
+    },
+  },
+  'script.undo': {
+    about:
+      'Take back the last change made with script.edit, as long as the script was not changed otherwise since then.',
+    in: { project: P },
+    run(x) {
+      mayEdit(x.project);
+      return Script.undo(x.project);
+    },
+  },
+  'script.changes': {
+    about:
+      'What was changed in the script by hand since the pictures were last checked against it: each sentence before and now.',
+    read: true,
+    in: { project: P },
+    run: x => Script.changes(exists(x.project)),
+  },
+  'script.check': {
+    about:
+      'Let the assistant inside the studio check all changes of the script together. It decides itself whether the pictures have to follow, and often changes nothing. Returns at once; follow it with assistant.status.',
+    in: { project: P, with: 'claude|opencode Another assistant than the one in Settings' },
+    run(x) {
+      const c = Script.changes(exists(x.project));
+      if (!c.count) throw Error('Nothing was changed in the script since the last check.');
+      return Chat.ask(x.project, `Check my changes of the script: ${c.text}.`, {
+        with: x.with,
+        task: Script.task(x.project),
+        check: true,
+      });
+    },
+  },
+  'script.dismiss': {
+    about: 'Regard the changes of the script as checked, without the assistant.',
+    in: { project: P },
+    run: async x => (await Script.dismiss(exists(x.project)), { ok: true }),
   },
   'media.browse': {
     about: 'Look into the shared footage folder.',
@@ -891,7 +954,7 @@ export const ACTIONS = {
     about: 'The conversation about a project.',
     read: true,
     in: { project: P },
-    run: x => ({ messages: Chat.load(exists(x.project)).messages.map(({ pid, ...m }) => m) }),
+    run: x => ({ messages: Chat.load(exists(x.project)).messages.map(({ pid, task, ...m }) => m) }),
   },
   'assistant.clear': {
     about: 'Start a new conversation. The project stays as it is.',

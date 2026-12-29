@@ -225,7 +225,8 @@ export async function rename(n, to) {
   await Spend.rename(n, to);
   return to;
 }
-const SKIP = /^(build|output\/clean\.mp4|generating\.json)(\/|$)|(^|\/)(\.dub|node_modules|\.git|\.versions)(\/|$)/;
+const SKIP =
+  /^(build|output\/clean\.mp4|generating\.json|script-changes\.json)(\/|$)|(^|\/)(\.dub|node_modules|\.git|\.versions)(\/|$)/;
 export const filesOf = n => {
   const D = L.dir(n);
   return fs

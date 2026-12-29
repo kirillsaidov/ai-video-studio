@@ -5,6 +5,7 @@ import { spawn } from 'child_process';
 import crypto from 'crypto';
 import * as C from './config.mjs';
 import * as L from './lib.mjs';
+import * as Script from './script.mjs';
 import * as A from './assistants.mjs';
 import * as Spend from './spend.mjs';
 import * as U from './users.mjs';
@@ -36,7 +37,17 @@ export function tool(want) {
   if (no) throw Error(no);
   return id;
 }
-export async function ask(n, text, /** @type {{with?: string, files?: string[]}} */ { with: want, files = [] } = {}) {
+// task = what the assistant is told, when it is more than what the conversation shows; check = it looks at the changes of the script
+export async function ask(
+  n,
+  text,
+  /** @type {{with?: string, files?: string[], task?: string, check?: boolean}} */ {
+    with: want,
+    files = [],
+    task,
+    check,
+  } = {},
+) {
   if (Spend.unattended()) throw Error('This is not possible while a scheduled video is being made.');
   text = String(text || '').trim();
   if (!text) throw Error('Write what the assistant should do.');
@@ -51,11 +62,20 @@ export async function ask(n, text, /** @type {{with?: string, files?: string[]}}
       throw Error('The assistant is still working on this project. Wait, or stop it first.');
     if (m?.state === 'working') m.state = 'failed';
     x.messages.push(
-      { id: id + 'q', role: 'user', text, ...(files.length ? { files } : {}), at: Date.now() },
+      {
+        id: id + 'q',
+        role: 'user',
+        text,
+        ...(task ? { task } : {}),
+        ...(check ? { check } : {}),
+        ...(files.length ? { files } : {}),
+        at: Date.now(),
+      },
       { id, role: 'assistant', tool: t, text: '', steps: [], state: 'working', at: Date.now() },
     );
     x.messages = x.messages.slice(-200);
   });
+  if (check) await Script.given(n, id);
   const c = spawn(process.execPath, [C.ROOT + '/video.mjs', 'turn', n, id], {
     cwd: C.ROOT,
     env: { ...process.env, STUDIO_USER: C.user(), STUDIO: '', STUDIO_RUN: '' },
@@ -113,7 +133,7 @@ export async function turn(n, id) {
   if (!me || me.state !== 'working') return;
   const u = x.messages[i - 1],
     q =
-      u.text +
+      (u.task || u.text) +
       (u.files?.length ? `\n\nThe user added these files to the project folder for this: ${u.files.join(', ')}` : ''),
     stopper = new AbortController();
   process.on('SIGTERM', () => stopper.abort());
@@ -174,6 +194,7 @@ export async function turn(n, id) {
   if (r.limit && Spend.left(own) > 0.05)
     r.error = `This task used its share of the spending limit, ${Spend.money(b.usd)}. Write "continue" to give it more.`;
   const text = (r.text || '').trim();
+  if (u.check) await Script.checked(n, id, !stopper.signal.aborted && !r.error);
   await end({
     session: r.session,
     state: stopper.signal.aborted ? 'stopped' : r.error ? 'failed' : /\?["')*_\s]*$/.test(text) ? 'asked' : 'done',
