@@ -882,7 +882,13 @@
 }
 /* All surfaces of Contrast have one color, so what is chosen or under the pointer gets another one */
 html[data-design='contrast']
-  :is(.scene.on > button, .options li.at, #film .media button.on, #film .media button:hover) {
+  :is(
+    .scene.on > button,
+    #film .names .name.chosen,
+    .options li.at,
+    #film .media button.on,
+    #film .media button:hover
+  ) {
   background: var(--hover);
 }
 html[data-design='contrast']
@@ -1176,6 +1182,9 @@ html[data-design='sketch'] body {
 html[data-design='sketch'] :is(h1, h2, h3) {
   font-weight: 700;
   line-height: 1.1;
+}
+html[data-design='sketch'] :is(#side, #film .props) h3 {
+  font-size: 22px;
 }
 html[data-design='sketch'] :is(h1, .page h2) {
   font-size: 38px;
