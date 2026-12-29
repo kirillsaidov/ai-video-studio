@@ -276,3 +276,8 @@ test('without the right to plan, commands cannot either', async () => {
     assert.doesNotMatch(r.err, /no such/i, c[0] + ' did not check the right: ' + r.err);
   }
 });
+test('every value of every action and tool says what it is', async () => {
+  const { ACTIONS, fields } = await import('../engine/actions.mjs');
+  for (const [name, a] of Object.entries(ACTIONS))
+    for (const f of fields(a)) assert.ok(f.about || f.options, `${name}: ${f.name} has no description`);
+});

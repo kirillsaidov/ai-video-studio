@@ -141,3 +141,22 @@ test('isometric: what is drawn after a parcel keeps its place behind other thing
   };
   assert.equal(await see('P.parcel(c,{points:[[0,0],[1,0]],t:99});'), await see(''));
 });
+test('still pictures show a title as it is at that moment, while it comes and goes', async () => {
+  await script('still');
+  await edit('still', { op: 'title', text: 'MMMMMM', time: 0, dur: 4, leave: 'fade', leaveTime: 1.2 });
+  const { pictures } = await act('timeline.pictures', { project: 'still', seconds: [2, 3.4, 3.9] }),
+    bright = f =>
+      ff(...['-i', f, '-vf', 'crop=iw/2:ih/4:iw/4:3*ih/8,format=gray,scale=200:-2'], '-f', 'rawvideo', '-').reduce(
+        (a, v) => a + (v > 200),
+        0,
+      );
+  const [full, half, end] = pictures.map(bright);
+  assert.ok(full > 300, 'the title is seen: ' + full);
+  assert.ok(half < full / 2 && end < full / 10, [full, half, end].join(' '));
+});
+test('dark text gets a light glow, light text a dark one', () => {
+  const css = color => drawHtml({ type: 'title', text: 'A', color, start: 0, end: 2 }, 'wide');
+  assert.match(css('#12161f'), /text-shadow:[^"]*rgba\(255,255,255/);
+  assert.match(css('#ffffff'), /text-shadow:[^"]*rgba\(0,0,0/);
+  assert.match(css(undefined), /text-shadow:[^"]*rgba\(0,0,0/);
+});

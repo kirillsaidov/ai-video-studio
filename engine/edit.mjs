@@ -1281,7 +1281,7 @@ export function describe(n) {
                 .concat('src', 'file')
                 .toSorted((a, b) => +(b === 'src') - +(a === 'src'))
                 .toSpliced(1, 0, 'text'),
-            )}${o.type === 'voice' ? (o.file ? ` (${{ mic: 'recorded', upload: 'uploaded', voice: 'generated' }[o.kind]})` : ' (NO VOICE YET)') : ''}`,
+            )}${o.type === 'voice' ? (o.file ? ` (${{ mic: 'recorded', upload: 'uploaded', voice: 'generated' }[o.kind]})` : ' (NO VOICE YET)') : o.type === 'music' && o.loop !== false ? ' (repeats until its end)' : ''}`,
         ),
     ]),
     ...(l.clips.length ? [] : ['Empty. Add clips with: edit <video> \'{"op":"add","src":"<media>"}\'']),

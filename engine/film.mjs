@@ -19,6 +19,7 @@ import {
   DRAWN,
   stacked,
   moves,
+  moveAt,
   blurBox,
   windowOf,
   closer,
@@ -257,8 +258,11 @@ function placed(n, l, media, pngs, size, only, o0, dir, row = {}) {
       continue;
     }
     const m = moves({ ...o, end: s + d }),
-      fades = still
-        ? ''
+      now = still && moveAt({ ...o, until: s + d }, only - s, [W, H]),
+      fades = now
+        ? now.opacity < 1
+          ? `,colorchannelmixer=aa=${now.opacity.toFixed(3)}`
+          : ''
         : [
             m.a.how !== 'none' ? `,fade=in:st=0:d=${m.a.time.toFixed(3)}:alpha=1` : '',
             m.b.how !== 'none' ? `,fade=out:st=${(d - m.b.time).toFixed(3)}:d=${m.b.time.toFixed(3)}:alpha=1` : '',
@@ -341,7 +345,7 @@ function placed(n, l, media, pngs, size, only, o0, dir, row = {}) {
     }
     if (f.includes('[')) f = f.replaceAll(/\[(a|b|bg|fg)\]/g, `[$1${id}]`);
     const go = (base, i, D) => {
-      if (still) return String(base);
+      if (now) return String(Math.round(base + (i ? now.y : now.x)));
       const p = [
         m.a.way[i] &&
           `${(D * 0.08 * m.a.way[i]).toFixed(1)}*pow(1-clip((t-${s.toFixed(4)})/${m.a.time.toFixed(4)},0,1),3)`,

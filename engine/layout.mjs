@@ -116,6 +116,12 @@ export function moveAt(o, k, [W, H]) {
     y: H * 0.08 * (a.way[1] * x + b.way[1] * y),
   };
 }
+// Text stands out from the picture by a shadow, dark text by a light one
+const shadow = (o, wide) => {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt((COL(o.color) || '#ffffff').slice(i, i + 2), 16)),
+    c = 0.3 * r + 0.59 * g + 0.11 * b < 110 ? '255,255,255' : '0,0,0';
+  return `text-shadow:0 2px 6px rgba(${c},.55)${wide ? `,0 0 44px rgba(${c},.6)` : ''};`;
+};
 // Titles look the same in the page and in the video: HTML in a box of the video's size
 const esc = s =>
   String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -130,7 +136,7 @@ export function titleHtml(o, size) {
     k = (size === 'tall' ? 0.82 : 1) * (o.size || 1),
     pos = o.pos || 'center',
     m = Math.round(w * 0.07),
-    shade = o.shade === false ? '' : 'text-shadow:0 2px 6px rgba(0,0,0,.55),0 0 44px rgba(0,0,0,.6);';
+    shade = o.shade === false ? '' : shadow(o, true);
   if (
     o.x !== undefined ||
     o.y !== undefined ||
@@ -227,7 +233,7 @@ export function drawHtml(o, size) {
         o,
         size,
         `<div style="font-size:${Math.round(60 * k)}px;font-weight:${o.bold === false ? 450 : 700};line-height:1.25;white-space:pre-line;${COL(o.outline) ? `-webkit-text-stroke:${Math.max(2, Math.round(5 * k))}px ${o.outline};paint-order:stroke fill;` : ''}">${esc(o.text)}</div>`,
-        { width: 0.8, css: COL(o.box) || COL(o.outline) ? '' : 'text-shadow:0 2px 6px rgba(0,0,0,.55);' },
+        { width: 0.8, css: COL(o.box) || COL(o.outline) ? '' : shadow(o) },
       );
     case 'lower':
       return free(
@@ -299,7 +305,7 @@ export const captionHtml = (o, text, size) => {
   return free(
     { ...o, type: 'captions', box: undefined },
     size,
-    `<span style="display:inline-block;font-size:${Math.round(44 * k)}px;font-weight:600;line-height:1.35;white-space:pre-line;padding:.18em .5em;border-radius:12px;${o.shade === false ? 'text-shadow:0 2px 6px rgba(0,0,0,.8)' : `background:${COL(o.box, '#000000')}cc`}">${esc(text)}</span>`,
+    `<span style="display:inline-block;font-size:${Math.round(44 * k)}px;font-weight:600;line-height:1.35;white-space:pre-line;padding:.18em .5em;border-radius:12px;${o.shade === false ? shadow(o) : `background:${COL(o.box, '#000000')}cc`}">${esc(text)}</span>`,
     { width: 0.9, y: size === 'tall' ? 0.78 : 0.9 },
   );
 };

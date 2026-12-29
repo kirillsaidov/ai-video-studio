@@ -173,12 +173,12 @@ export const ACTIONS = {
     about: 'List projects. Search looks at names, titles and scripts.',
     read: true,
     in: {
-      search: 'text',
+      search: 'text Words to look for',
       folder: 'text Only this folder; empty for projects in none',
       state: 'active|archived|all',
       sort: 'changed|name|created',
       kind: 'script|footage',
-      style: 'text',
+      style: 'text Only this video style, by its name in options.list',
     },
     run: x => ({ projects: Lib.list(x), folders: Lib.folders() }),
   },
@@ -187,7 +187,7 @@ export const ACTIONS = {
     in: {
       name: 'text* Lowercase letters, digits, dashes',
       kind: 'script|footage A script with drawn scenes, or footage',
-      folder: 'text',
+      folder: 'text Put it into this folder; a new one is made if needed',
       options: 'object For example {"style":"stickman","size":1080,"fps":30}',
     },
     async run(x) {
@@ -230,12 +230,12 @@ export const ACTIONS = {
   },
   'projects.move': {
     about: 'Put a project into a folder. A new folder is made if needed; empty takes it out.',
-    in: { project: P, folder: 'text' },
+    in: { project: P, folder: 'text Its name; empty takes the project out of its folder' },
     run: x => Lib.move(exists(x.project), x.folder),
   },
   'projects.archive': {
     about: 'Archive a project, or bring it back.',
-    in: { project: P, archived: 'yes' },
+    in: { project: P, archived: 'yes false brings it back' },
     run: x => Lib.archive(exists(x.project), x.archived !== false),
   },
   'projects.trash': {
@@ -249,7 +249,7 @@ export const ACTIONS = {
   'projects.import': {
     about:
       'Bring in an exported project. As a command: file is the zip on this computer. Over MCP: gives a link to send it to.',
-    in: { file: 'text', name: 'text A new name for it' },
+    in: { file: 'text The zip on this computer', name: 'text A new name for it' },
     async run(x, c) {
       if (c.link) return { link: c.link({ kind: 'import', name: x.name }), how: 'Send the zip there with PUT.' };
       if (!x.file) throw Error('Give the "file" to import.');
@@ -297,15 +297,19 @@ export const ACTIONS = {
       };
     },
   },
-  'folders.create': { about: 'Make a folder for projects.', in: { name: 'text*' }, run: x => Lib.addFolder(x.name) },
+  'folders.create': {
+    about: 'Make a folder for projects.',
+    in: { name: 'text* Its name' },
+    run: x => Lib.addFolder(x.name),
+  },
   'folders.rename': {
     about: 'Rename a folder.',
-    in: { folder: 'text*', name: 'text*' },
+    in: { folder: 'text* Its name now', name: 'text* The new name' },
     run: x => Lib.renameFolder(x.folder, x.name),
   },
   'folders.remove': {
     about: 'Remove a folder. The projects in it stay.',
-    in: { folder: 'text*' },
+    in: { folder: 'text* Its name' },
     run: x => Lib.removeFolder(x.folder),
   },
   'versions.save': {
@@ -338,13 +342,13 @@ export const ACTIONS = {
   'trash.list': { about: 'What is in the trash.', read: true, in: {}, run: () => ({ items: Lib.trashed() }) },
   'trash.restore': {
     about: 'Bring a project back from the trash.',
-    in: { id: 'text*' },
+    in: { id: 'text* The id from trash.list' },
     run: async x => ({ project: await Lib.restore(x.id) }),
   },
   'trash.delete': {
     about: 'Delete one project from the trash for good.',
     danger: () => 'The project and all its files are deleted for good.',
-    in: { id: 'text*' },
+    in: { id: 'text* The id from trash.list' },
     run: x => Lib.erase(x.id),
   },
   'trash.empty': {
@@ -365,19 +369,19 @@ export const ACTIONS = {
       project: P,
       kind: 'video|image|audio|document',
       origin: Object.keys(Files.ORIGINS).join('|'),
-      used: 'yes',
-      search: 'text',
+      used: 'yes Only files that the video uses, or with false only those it does not use',
+      search: 'text Part of a file name',
     },
     run: x => ({ files: Files.list(exists(x.project), x), groups: Files.groups(Files.list(x.project)) }),
   },
   'files.rename': {
     about: 'Rename a file. Scenes that use it are updated.',
-    in: { project: P, file: 'text*', name: 'text*' },
+    in: { project: P, file: 'text* The file as files.list gives it', name: 'text* The new name' },
     run: async x => ({ file: await Files.rename(exists(x.project), x.file, x.name) }),
   },
   'files.delete': {
     about: 'Delete a file from a project. Originals in the footage folder stay.',
-    in: { project: P, file: 'text*' },
+    in: { project: P, file: 'text* The file as files.list gives it' },
     danger: x => {
       const f = Files.list(exists(x.project)).find(f => f.file === x.file || f.id === x.file);
       if (!f) throw Error('There is no such file.');
@@ -390,7 +394,7 @@ export const ACTIONS = {
   'text.read': {
     about: 'Read SCRIPT.md, PLAN.md, scenes.js, thumbnail.js, look.json, or a file in notes/ or code/.',
     read: true,
-    in: { project: P, file: 'text*' },
+    in: { project: P, file: 'text* For example SCRIPT.md' },
     run(x) {
       const f = textFile(x.project, x.file);
       if (!fs.existsSync(f)) throw Error('This file does not exist yet.');
@@ -400,7 +404,7 @@ export const ACTIONS = {
   'text.write': {
     about:
       'Write one of these files. SCRIPT.md: "# " and the title of the video, then one "## " heading for each scene, a blank line between paragraphs. scenes.js draws one scene(...) for each heading and is tied to phrases of the script: after writing one of them, use video.review. How to draw: styles.read with the project\'s style shows its parts and a finished example. Changed sentences have to be recorded again.',
-    in: { project: P, file: 'text*', text: 'text* The whole new content' },
+    in: { project: P, file: 'text* For example SCRIPT.md', text: 'text* The whole new content' },
     run(x) {
       const f = textFile(x.project, x.file);
       if (x.file.startsWith('code/')) U.need('code');
@@ -429,19 +433,19 @@ export const ACTIONS = {
     about: 'Look into the shared footage folder.',
     read: true,
     right: 'folders',
-    in: { folder: 'text' },
+    in: { folder: 'text A folder inside it; empty for the top one' },
     run: x => M.browse(x.folder || ''),
   },
   'media.add': {
     about:
       "Add a file or folder to the project, from the footage folder or the project's own folder. Afterwards it can be placed on the timeline.",
-    in: { project: P, file: 'text*' },
+    in: { project: P, file: 'text* Its path, as media.browse or files.list gives it' },
     job: x => [exists(x.project), 'media', 'add', String(x.file)],
   },
   'media.look': {
     about: 'What is in a video, photo or sound: shots, shake, sharpness, loudness, words. Without a name, all media.',
     read: true,
-    in: { project: P, name: 'text' },
+    in: { project: P, name: 'text The media name' },
     async run(x) {
       exists(x.project);
       if (x.name) await M.prepare(x.project, x.name);
@@ -451,7 +455,7 @@ export const ACTIONS = {
   'media.pictures': {
     about: 'Still pictures from a video with their times.',
     read: true,
-    in: { project: P, name: 'text*', from: 'number', to: 'number' },
+    in: { project: P, name: 'text* The media name', from: 'number Seconds', to: 'number Seconds' },
     run: async x => ({ pictures: await M.sheet(exists(x.project), x.name, +x.from || 0, x.to ? +x.to : undefined) }),
   },
   'media.transcribe': {
@@ -467,7 +471,7 @@ export const ACTIONS = {
   },
   'media.transcript': {
     about: 'Read what is said, or correct it.',
-    in: { project: P, name: 'text*', text: 'text The corrected text' },
+    in: { project: P, name: 'text* The media name', text: 'text The corrected text' },
     run: x => {
       exists(x.project);
       if (!Object.hasOwn(E.media(x.project), x.name)) throw Error('There is no such media.');
@@ -497,7 +501,7 @@ export const ACTIONS = {
   'timeline.pictures': {
     about: 'Pictures of moments of the video as it will be, with everything on the tracks. Seconds on the timeline.',
     read: true,
-    in: { project: P, seconds: 'list*', shape: 'wide|tall' },
+    in: { project: P, seconds: 'list* Moments on the timeline, at most 12, for example [1, 8.5]', shape: 'wide|tall' },
     run: async x => {
       const n = exists(x.project),
         t = [x.seconds].flat().map(Number).filter(Number.isFinite).slice(0, 12);
@@ -531,7 +535,13 @@ export const ACTIONS = {
   'voice.upload': {
     about:
       'Use a sound file of the project (see files.list) as the voice: for one sentence, a scene, the whole video, or a voice-over over footage. Longer files are split at the pauses.',
-    in: { project: P, file: 'text*', scene: 'number', sentence: 'number', over: 'text The id of a voice-over' },
+    in: {
+      project: P,
+      file: 'text* The file as files.list gives it',
+      scene: 'number Number of the scene, from 1',
+      sentence: 'number Number of the sentence in it, from 1',
+      over: 'text The id of a voice-over',
+    },
     run: x =>
       Files.asVoice(exists(x.project), x.file, { scene: x.scene || 0, sentence: x.sentence || 0, over: x.over }),
   },
@@ -539,8 +549,8 @@ export const ACTIONS = {
     about: 'Change the recording of one sentence.',
     in: {
       project: P,
-      scene: 'number*',
-      sentence: 'number*',
+      scene: 'number* Number of the scene, from 1',
+      sentence: 'number* Number of the sentence in it, from 1',
       cut: 'list from, to in seconds: remove this part',
       keep: 'list from, to in seconds: keep only this',
       volume: 'number dB',
@@ -555,13 +565,17 @@ export const ACTIONS = {
   },
   'voice.remove': {
     about: 'Remove the recording of one sentence. voice.undo brings it back.',
-    in: { project: P, scene: 'number*', sentence: 'number*' },
+    in: {
+      project: P,
+      scene: 'number* Number of the scene, from 1',
+      sentence: 'number* Number of the sentence in it, from 1',
+    },
     run: x =>
       L.removeLines(exists(x.project), +x.scene, scene(x.project, x.scene), [line(x.project, x.scene, x.sentence)]),
   },
   'voice.undo': {
     about: 'Take back the last change to the voice of a scene.',
-    in: { project: P, scene: 'number*' },
+    in: { project: P, scene: 'number* Number of the scene, from 1' },
     run: x => {
       scene(exists(x.project), x.scene);
       return { undone: L.undoRecording(x.project, +x.scene) };
@@ -584,7 +598,11 @@ export const ACTIONS = {
   'clip.generate': {
     about: 'Generate a short video clip into the project. Costs much more than a picture.',
     right: 'generate',
-    in: { ...GEN, seconds: 'number', sound: 'yes' },
+    in: {
+      ...GEN,
+      seconds: 'number Length of the clip; what is possible depends on the model',
+      sound: 'yes With sound, if the model can',
+    },
     price: async x => (await G.plan(exists(x.project), 'clip', { ...x, resolution: x.size })).usd,
     pays: () => ['openrouter', 'video'],
     job: x => [x.project, 'clip', ...gen(x)],
@@ -629,7 +647,7 @@ export const ACTIONS = {
   'music.compose': {
     about: 'Instrumental music from ElevenLabs, from a description.',
     right: 'generate',
-    in: { project: P, prompt: 'text*' },
+    in: { project: P, prompt: 'text* What it should sound like' },
     price: () => null,
     pays: () => ['elevenlabs'],
     job: x => {
@@ -662,7 +680,12 @@ export const ACTIONS = {
   },
   'look.set': {
     about: 'Set the look that is added to every generated picture: words, characters, up to three reference pictures.',
-    in: { project: P, words: 'text', characters: 'list {name, words}', pictures: 'list Files in the project' },
+    in: {
+      project: P,
+      words: 'text The look in words',
+      characters: 'list {name, words}',
+      pictures: 'list Files in the project',
+    },
     run: x =>
       Look.save(exists(x.project), {
         ...C.readJson(L.dir(x.project) + '/look.json', {}),
@@ -678,7 +701,7 @@ export const ACTIONS = {
   'styles.read': {
     about: 'The rules of a video style.',
     read: true,
-    in: { style: 'text*' },
+    in: { style: 'text* Its name in styles.list' },
     run: x => {
       const { dir, ...s } = Styles.load(x.style),
         ex = f => {
@@ -695,18 +718,27 @@ export const ACTIONS = {
   },
   'styles.copy': {
     about: 'Make your own video style, starting from another one. Then change its rules.',
-    in: { from: 'text*', name: 'text*', label: 'text', about: 'text' },
+    in: {
+      from: 'text* The style to start from',
+      name: 'text* Lowercase letters, digits, dashes',
+      label: 'text The name that is shown',
+      about: 'text What it looks like and suits, in one sentence',
+    },
     run: x => Styles.copy(x.from, x.name, x),
   },
   'styles.write': {
     about: 'Change your own style: STYLE.md (rules for the AI), style.css, parts.js or style.json.',
-    in: { style: 'text*', file: 'STYLE.md|style.css|parts.js|style.json*', text: 'text*' },
+    in: {
+      style: 'text* Its name',
+      file: 'STYLE.md|style.css|parts.js|style.json*',
+      text: 'text* The whole new content',
+    },
     run: x => Styles.write(x.style, x.file, x.text),
   },
   'styles.delete': {
     about: 'Delete one of your own styles.',
     danger: () => 'The style is deleted for good. Videos that use it fall back to Studio.',
-    in: { style: 'text*' },
+    in: { style: 'text* Its name' },
     run: x => Styles.remove(x.style),
   },
   'video.review': {
@@ -743,7 +775,13 @@ export const ACTIONS = {
   'video.estimate': {
     about: 'Roughly how large a file will be, and warnings about the chosen size.',
     read: true,
-    in: { project: P, size: 'number', fps: 'number', quality: 'text', codec: 'text' },
+    in: {
+      project: P,
+      size: 'number Height in lines, for example 1080',
+      fps: 'number Pictures a second',
+      quality: 'text As in options.list',
+      codec: 'text As in options.list',
+    },
     run(x) {
       const n = exists(x.project),
         s = Out.spec(n, x),
@@ -774,7 +812,12 @@ export const ACTIONS = {
   },
   'publish.set': {
     about: 'Title, description and tags for YouTube.',
-    in: { project: P, title: 'text', description: 'text', tags: 'list' },
+    in: {
+      project: P,
+      title: 'text At most 100 characters',
+      description: 'text The text under the video',
+      tags: 'list Words, for example ["tea","cooking"]',
+    },
     run(x) {
       const f = L.dir(exists(x.project)) + '/publish.json',
         o = C.readJson(f, {});
@@ -825,7 +868,11 @@ export const ACTIONS = {
     about:
       'What the assistant is doing or answered. state: working, asked (it needs an answer: use assistant.ask), done, failed, stopped.',
     read: true,
-    in: { project: P, id: 'text', wait: 'number Wait up to this many seconds for it to finish' },
+    in: {
+      project: P,
+      id: 'text The id of a task from assistant.ask; without it the last one',
+      wait: 'number Wait up to this many seconds for it to finish',
+    },
     async run(x) {
       exists(x.project);
       for (const end = Date.now() + Math.min(50, +x.wait || 0) * 1000; ;) {
@@ -873,7 +920,7 @@ export const ACTIONS = {
   'schedule.add': {
     about: 'Plan a video that an AI makes alone, now, once or again and again. An order: ' + R.HELP,
     right: 'schedule',
-    in: { order: 'object*' },
+    in: { order: 'object* title, brief, when and the other values named above' },
     run: async x => ({
       ...(await R.add(x.order).then(i => ({ ...i, ...R.exact(i.next) }))),
       on: C.get('schedule.on'),
@@ -887,36 +934,43 @@ export const ACTIONS = {
   'schedule.preview': {
     about: 'Check a rule for when videos are made: what it means in words, and the next five times. ' + When.HELP,
     read: true,
-    in: { when: 'object*' },
+    in: { when: 'object* The rule, for example {"type":"weekly","days":[1],"times":["09:00"]}' },
     run: x => R.preview(x.when),
   },
   'schedule.edit': {
     about: 'Change a planned video. Only what is given changes.',
     right: 'schedule',
-    in: { id: 'text*', order: 'object*' },
+    in: {
+      id: 'text* The id from schedule.list',
+      order: 'object* Only the values that change, named as in schedule.add',
+    },
     run: async x => {
       const i = await R.edit(x.id, x.order);
       return { ...i, ...R.exact(i.next) };
     },
   },
-  'schedule.remove': { about: 'Take a video off the plan.', in: { id: 'text*' }, run: x => R.remove(x.id) },
+  'schedule.remove': {
+    about: 'Take a video off the plan.',
+    in: { id: 'text* The id from schedule.list' },
+    run: x => R.remove(x.id),
+  },
   'schedule.run': {
     about: 'Start a planned video now.',
     right: 'schedule',
-    in: { id: 'text*' },
+    in: { id: 'text* The id from schedule.list' },
     run: x => R.runNow(x.id),
   },
   'schedule.answer': {
     about: 'Answer the question of a video that is being made.',
     right: 'schedule',
-    in: { id: 'text*', text: 'text' },
+    in: { id: 'text* The id from schedule.list', text: 'text The answer' },
     run: async x => {
       await R.answer(x.id, x.text);
     },
   },
   'schedule.stop': {
     about: 'Stop a video that is being made.',
-    in: { id: 'text*' },
+    in: { id: 'text* The id from schedule.list' },
     run: async (x, c) => {
       const r = R.load(x.id);
       await R.markStopped(x.id);
@@ -932,14 +986,14 @@ export const ACTIONS = {
   'schedule.continue': {
     about: 'Go on with a stopped or failed video.',
     right: 'schedule',
-    in: { id: 'text*' },
+    in: { id: 'text* The id from schedule.list' },
     run: async x => {
       await R.resume(x.id);
     },
   },
   'schedule.forget': {
     about: 'Remove a finished or stopped entry from the list. The project stays.',
-    in: { id: 'text*' },
+    in: { id: 'text* The id from schedule.list' },
     run: x => R.forget(x.id),
   },
   'settings.get': {
@@ -950,7 +1004,7 @@ export const ACTIONS = {
   },
   'settings.set': {
     about: 'Change a setting. An empty value goes back to the usual one.',
-    in: { name: 'text*', value: 'any' },
+    in: { name: 'text* Its name in settings.get', value: 'any The new value; empty for the usual one' },
     run(x) {
       if (C.SETTINGS.find(s => s.name === x.name)?.studio) U.needAdmin();
       if (x.name === 'schedule.on' && x.value && String(x.value) !== 'false') U.need('schedule');
@@ -960,7 +1014,7 @@ export const ACTIONS = {
   },
   'keys.set': {
     about: 'Save a key of a service, or remove it with an empty one. Keys can never be read again.',
-    in: { name: C.KEYS.map(k => k.name).join('|') + '*', key: 'text' },
+    in: { name: C.KEYS.map(k => k.name).join('|') + '*', key: 'text The key; empty removes it' },
     run(x) {
       C.setKey(x.name, x.key);
       return C.keys().find(k => k.name === x.name);
@@ -969,7 +1023,7 @@ export const ACTIONS = {
   'keys.test': {
     about: 'Try a key.',
     read: true,
-    in: { name: 'text*' },
+    in: { name: 'text* The service, as settings.get names the key' },
     run: async x => ({ text: await S.testKey(x.name) }),
   },
   'models.list': {
@@ -1006,7 +1060,7 @@ export const ACTIONS = {
   'downloads.add': {
     about: 'Download a part, for example vosk, vosk-en-small, ldc@1.43.0 or dmd@2.114.0.',
     admin: true,
-    in: { name: 'text*' },
+    in: { name: 'text* Its name, as downloads.list gives it' },
     job: x => {
       if (!K.known(x.name) && !['ldc', 'dmd'].includes(x.name)) throw Error('There is no such component.');
       return ['', 'components', 'add', String(x.name)];
@@ -1015,7 +1069,7 @@ export const ACTIONS = {
   'downloads.remove': {
     about: 'Remove a downloaded part.',
     admin: true,
-    in: { name: 'text*' },
+    in: { name: 'text* Its name, as downloads.list gives it' },
     run: (x, c) => {
       c.free?.();
       K.remove(x.name);
@@ -1024,7 +1078,7 @@ export const ACTIONS = {
   'spending.status': {
     about: 'What was spent today, this week and this month, and the limits.',
     read: true,
-    in: { project: 'text' },
+    in: { project: 'text Also what this project cost' },
     run: x => ({ ...Spend.status(), ...(x.project ? { project: Spend.spentOn(x.project) } : {}) }),
   },
   'jobs.list': {
@@ -1048,7 +1102,7 @@ export const ACTIONS = {
   },
   'open.folder': {
     about: 'Show a folder or file of the studio in the file browser of the computer it runs on.',
-    in: { path: 'text*' },
+    in: { path: 'text* Its path' },
     server: true,
     run: (x, c) => c.open(String(x.path)),
   },
@@ -1061,14 +1115,18 @@ export const ACTIONS = {
   'connections.create': {
     about: 'Make a token for another app. It is shown only once.',
     person: true,
-    in: { name: 'text*' },
+    in: { name: 'text* The app that will use it' },
     run: x => U.connect(x.name),
   },
-  'connections.remove': { about: 'Take the access of an app away.', in: { id: 'text*' }, run: x => U.disconnect(x.id) },
+  'connections.remove': {
+    about: 'Take the access of an app away.',
+    in: { id: 'text* The id from connections.list' },
+    run: x => U.disconnect(x.id),
+  },
   'account.change': {
     about: 'Change your own name or password.',
     person: true,
-    in: { name: 'text', old: 'text The current password', password: 'text The new one' },
+    in: { name: 'text The name that others see', old: 'text The current password', password: 'text The new one' },
     async run(x, c) {
       await U.changeOwn(x, c.token);
       if (x.password) await c.endUser?.(C.user());
@@ -1094,8 +1152,8 @@ export const ACTIONS = {
     about: 'Create a user.',
     admin: true,
     in: {
-      login: 'text*',
-      name: 'text',
+      login: 'text* The name to sign in with',
+      name: 'text The name that others see',
       password: 'text* At least 10 characters',
       role: 'user|admin',
       rights: 'object For example {"generate":true,"schedule":false}',
@@ -1107,14 +1165,14 @@ export const ACTIONS = {
     about: 'Change a user: name, role, rights, limit, password, or disable them.',
     admin: true,
     in: {
-      id: 'text*',
-      login: 'text',
-      name: 'text',
-      password: 'text',
+      id: 'text* The id from users.list',
+      login: 'text The name to sign in with',
+      name: 'text The name that others see',
+      password: 'text A new password',
       role: 'user|admin',
-      rights: 'object',
+      rights: 'object Only the rights that change, for example {"schedule":true}',
       limit: 'object {"amount":5,"period":"month"}; {"amount":null} = no limit',
-      disabled: 'yes',
+      disabled: 'yes true: this person can no longer sign in',
     },
     async run({ id, ...x }, c) {
       if (x.password && c.via === 'mcp') throw Error('A person has to set a password, in the studio under Users.');
@@ -1130,7 +1188,7 @@ export const ACTIONS = {
     admin: true,
     danger: x =>
       `The user is deleted. Their projects: ${{ keep: 'stay on the disk', give: 'become yours', delete: 'are deleted for good' }[x.projects] || 'say what happens to them'}.`,
-    in: { id: 'text*', projects: 'keep|give|delete*' },
+    in: { id: 'text* The id from users.list', projects: 'keep|give|delete*' },
     async run(x, c) {
       await c.endUser?.(x.id, { work: true });
       return U.remove(x.id, x.projects);
@@ -1140,13 +1198,13 @@ export const ACTIONS = {
     about: 'Where a user is signed in.',
     read: true,
     admin: true,
-    in: { id: 'text*' },
+    in: { id: 'text* The id from users.list' },
     run: x => ({ sessions: U.sessions(x.id) }),
   },
   'users.signout': {
     about: 'Sign a user out, everywhere or in one place.',
     admin: true,
-    in: { id: 'text*', session: 'text' },
+    in: { id: 'text* The id from users.list', session: 'text Only this one, by its id from users.sessions' },
     async run(x, c) {
       await U.endSessions(x.id, { id: x.session });
       await c.endUser?.(x.id);

@@ -151,7 +151,7 @@ function build(ctx) {
     'jobs',
     'Long work: what waits, runs or is finished. With id, waits up to 50 seconds for that job. "result" is what a finished one reported, such as the file it made.',
     {
-      id: z.string().optional(),
+      id: z.string().optional().describe('Only this job'),
       stop: z.boolean().optional().describe('Cancel the job with this id; id "all" cancels everything'),
     },
     async x => {
@@ -174,7 +174,7 @@ function build(ctx) {
     'upload_file',
     'Add a file to a project: a video, photo, sound or document. Small text can be given directly; for everything else you get a link that takes the file once, within an hour. Without a project the file is for a planned video: sending it returns a name for "footage" in the order.',
     {
-      project: z.string().optional(),
+      project: z.string().optional().describe('Name of the project the file goes to'),
       name: z.string().describe('File name with ending, for example beach.mp4'),
       text: z.string().optional().describe('Content of a small text file'),
     },
@@ -207,7 +207,10 @@ function build(ctx) {
   tool(
     'download_file',
     'A link to download a file of a project, for example output/final.mp4, or the whole project as one zip. It works for an hour.',
-    { project: z.string(), file: z.string().optional().describe('Left out: the whole project') },
+    {
+      project: z.string().describe('Name of the project'),
+      file: z.string().optional().describe('Left out: the whole project'),
+    },
     async x => {
       if (!L.exists(x.project)) throw Error(`There is no project called "${x.project}".`);
       if (x.file) Files.where(x.project, x.file);
@@ -232,7 +235,7 @@ function build(ctx) {
   tool(
     'list_actions',
     'Every action of the studio with its values: organizing projects, folders, trash, media, voice, music, styles, publishing, downloads, users and more. Use them with run_action.',
-    { search: z.string().optional() },
+    { search: z.string().optional().describe('Words from the name or description') },
     async x => {
       const q = (x.search || '').toLowerCase();
       return text(
@@ -254,7 +257,7 @@ function build(ctx) {
     'run_action',
     'Run any action from list_actions.',
     {
-      action: z.string(),
+      action: z.string().describe('A name from list_actions'),
       input: z.record(z.string(), z.any()).optional().describe('Its values'),
       confirm: z.boolean().optional().describe('true after the user agreed to the price or the loss'),
     },
