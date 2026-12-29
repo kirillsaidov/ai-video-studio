@@ -4411,7 +4411,7 @@ dialog.versions {
 }
 
 /* An earlier message: the pencil, and the field it becomes */
-.msg .edit {
+.msg :is(.edit, .copy) {
   align-self: center;
   margin: -6px 0;
   padding: 4px;
@@ -4419,16 +4419,16 @@ dialog.versions {
   min-height: 0;
   opacity: 0;
 }
-.msg .edit .icon {
+.msg :is(.edit, .copy) .icon {
   width: 16px;
   height: 16px;
 }
-.msg:hover .edit,
-.msg .edit:focus-visible {
+.msg:hover :is(.edit, .copy),
+.msg :is(.edit, .copy):focus-visible {
   opacity: 1;
 }
 @media (hover: none) {
-  .msg .edit {
+  .msg :is(.edit, .copy) {
     opacity: 1;
     padding: 8px;
     margin: -10px 0;

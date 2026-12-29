@@ -17,6 +17,7 @@ import {
   windowOf,
 } from '/engine/layout.mjs';
 import { handles } from '/studio/handles.js';
+import { load } from '/studio/ui.js';
 export function preview(tl) {
   const {
     A,
@@ -105,7 +106,7 @@ export function preview(tl) {
     stage.setAttribute('sandbox', 'allow-scripts');
     frame.prepend(stage);
     const { url: u } = await post(url('preview'));
-    if (stage) stage.src = u + '&guide=0&v=' + encodeURIComponent(k);
+    if (stage) load(stage, u + '&guide=0&v=' + encodeURIComponent(k));
   }
   function node(o) {
     let n = nodes.get(o.id);

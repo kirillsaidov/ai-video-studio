@@ -16,6 +16,8 @@ Deleted projects wait in the trash until you empty it. An exported project is on
 
 Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go back to; the clock beside it lists them. The studio also keeps the state before each request to the AI, named after your message. Leaving a project asks nothing: what changed is kept as a version too. Only if something could not be saved, or while you record, the studio asks first; what you were just typing is saved before leaving. Recordings are never deleted by going back.
 
+The address holds the open page, so after a reload you are where you were, and Back goes to the page before.
+
 **AI** opens the assistant: a chat, the assistant in its own terminal, and a plain terminal. Files can be attached to a message. It can do everything the page can.
 To change what you asked, press **Stop** if it is still working, then the pencil at your message, and send it again. That message and everything below it are replaced, and the AI forgets them. It works for every earlier message. What the AI changed in the video stays, unless you tick **Also take back the changes to the video since then**: that also takes back your own changes since then, and what was there is kept as a version.
 **Speak instead of typing**: with speech recognition on in **Settings**, a microphone stands in the message field. Press it, speak, and press the check mark (or `Enter`). Your words appear in the field, where you can correct them before you send. `Esc` throws them away. It ends by itself after 5 minutes. The sound is not kept. With OpenRouter each use costs a little and nothing is asked first; your spending limit applies.

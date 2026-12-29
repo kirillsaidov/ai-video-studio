@@ -9,7 +9,7 @@ import { mediaPage, wave, peaks } from '/studio/media.js';
 import { chat } from '/studio/chat.js';
 import { gate, usersPage } from '/studio/users.js';
 
-import { el, enhance, menu, choose, icon, iconButton, toast, setLook, getLook, css } from '/studio/ui.js';
+import { el, enhance, menu, choose, icon, iconButton, load, toast, setLook, getLook, css } from '/studio/ui.js';
 import { versionList } from '/studio/app-versions.js';
 import { recording } from '/studio/app-record.js';
 import { scriptEditor } from '/studio/app-script.js';
@@ -194,12 +194,47 @@ async function finishAll() {
   return wrong;
 }
 app.finishAll = finishAll;
+// The address of a video and its page: #/<video>/<page>
+const PAGES = ['record', 'tracks', 'media', 'music', 'publish', 'project'],
+  place = (h = location.hash) => {
+    if (!h.startsWith('#/')) return { name: '', page: '' };
+    let s = h.slice(2);
+    try {
+      s = decodeURIComponent(s);
+    } catch {}
+    const [name, page] = s.split('/');
+    return { name, page: PAGES.includes(page) ? page : '' };
+  },
+  address = () => `#/${app.P.name}/${app.page}`;
+// The page a video was left on, in this browser
+const lastPage = {
+  all() {
+    try {
+      return JSON.parse(localStorage.pages || '{}');
+    } catch {
+      return {};
+    }
+  },
+  get(n) {
+    const v = this.all()[n];
+    return PAGES.includes(v) ? v : 'record';
+  },
+  set(n, v) {
+    const l = this.all();
+    if (l[n] === v) return;
+    delete l[n];
+    l[n] = v;
+    try {
+      localStorage.pages = JSON.stringify(Object.fromEntries(Object.entries(l).slice(-200)));
+    } catch {}
+  },
+};
 async function mayLeave() {
   const old = app.P,
     to = location.hash,
     here = () => app.P?.name === old.name,
-    stay = () => (history.replaceState(null, '', '#/' + old.name), false);
-  if (!old || decodeURIComponent(to.replace(/^#\/?/, '')) === old.name) return true;
+    stay = () => (history.replaceState(null, '', address()), false);
+  if (!old || place(to).name === old.name) return true;
   if (app.mode === 'record' || film.recording) {
     stay();
     const go = await choose('What you said so far is kept if you leave.', {
@@ -265,6 +300,16 @@ function toChat() {
   app.wantChat = '';
 }
 async function route() {
+  const goal = place();
+  // Another page of the video that is open: nothing is left or loaded
+  if (!leaving && app.P && goal.name === app.P.name) {
+    for (const d of document.querySelectorAll('dialog[open]')) d.close();
+    document.querySelectorAll('.pop').forEach(p => p.hidePopover());
+    if (goal.page && goal.page !== app.page) view(goal.page, true);
+    if (location.hash !== address()) history.replaceState(null, '', address());
+    if (app.wantChat) toChat();
+    return;
+  }
   const mine = ++turn;
   if (leaving) return;
   leaving = true;
@@ -288,10 +333,7 @@ async function route() {
   for (const k of ['tasks', 'settings', 'schedule', 'users']) $(k).hidden = k !== page;
   document.querySelectorAll('.pop').forEach(p => p.hidePopover());
   drawer('');
-  const name =
-    page || /^#(in\/.*|archived|trash)$/.test(location.hash)
-      ? ''
-      : decodeURIComponent(location.hash.replace(/^#\/?/, ''));
+  const name = page || /^#(in\/.*|archived|trash)$/.test(location.hash) ? '' : place().name;
   $('nav').hidden = !!name;
   if (!name) sheets.tasks.look();
   scrollTo(0, 0);
@@ -333,7 +375,8 @@ async function route() {
   document.querySelector('[data-view=record]').textContent = isFilm() ? 'Edit' : 'Record';
   document.querySelector('[data-view=tracks]').hidden = isFilm();
   $('project').replaceChildren();
-  view('record');
+  view(place().page || lastPage.get(app.P.name), true);
+  history.replaceState(null, '', address());
   if (isFilm()) {
     titled();
     aiTabs();
@@ -515,7 +558,7 @@ async function loadStage() {
   const n = app.P.name;
   try {
     const { url } = await post(`projects/${n}/preview`);
-    if (app.P?.name === n) $('stage').src = url + '&v=' + encodeURIComponent(app.P.look);
+    if (app.P?.name === n) load($('stage'), url + '&v=' + encodeURIComponent(app.P.look));
   } catch (e) {
     hint(e.message, true);
   }
@@ -779,6 +822,7 @@ const talk = chat({
   chosen: () => aiTabs(),
   goBack: f => app.goBack(f),
   recording: () => (app.mode !== 'idle' && app.mode !== 'play' ? true : film.recording),
+  user: () => me?.user?.id || '',
 });
 app.talk = talk;
 Object.assign(app, { pick, small, drawer, stop });
@@ -903,9 +947,17 @@ const media = mediaPage({
 });
 
 // ---------- the pages of a video
-function view(v) {
+// here: the address says it already
+function view(v, here) {
   if (app.mode === 'play') stop();
   if (app.mode !== 'idle') return;
+  if (v === 'tracks' && isFilm()) v = 'record';
+  const same = app.page === v;
+  app.page = v;
+  if (app.P) {
+    lastPage.set(app.P.name, v);
+    if (!here && !same) history.pushState(null, '', address());
+  }
   film.stop();
   silence();
   if (v !== 'record')

@@ -1,7 +1,7 @@
 // What a model writes, shown with headings, lists, tables and code. HTML in it is shown as text and never becomes part of the page.
 import { Marked } from '/node_modules/marked/lib/marked.esm.js';
 import DOMPurify from '/node_modules/dompurify/dist/purify.es.mjs';
-import { el, iconButton, toast } from '/studio/ui.js';
+import { el, icon, iconButton, toast } from '/studio/ui.js';
 const escape = s =>
   s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const parser = new Marked({
@@ -30,24 +30,38 @@ const ALLOWED = {
   ALLOWED_URI_REGEXP: /^https?:\/\//i,
   RETURN_DOM_FRAGMENT: true,
 };
+// A button that copies text. Where the browser does not allow it, the text is selected instead.
+export function copyButton(label, text, shown, cls) {
+  let back = 0;
+  const b = iconButton(
+    'copy',
+    label,
+    async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('Copied.');
+        b.querySelector('.icon').replaceWith(icon('check'));
+        clearTimeout(back);
+        back = setTimeout(() => b.querySelector('.icon').replaceWith(icon('copy')), 1500);
+      } catch {
+        const r = document.createRange();
+        r.selectNodeContents(shown);
+        getSelection().removeAllRanges();
+        getSelection().addRange(r);
+        toast('Press Ctrl+C to copy.');
+      }
+    },
+    cls,
+  );
+  return b;
+}
 function code(pre) {
   const text = pre.textContent.replace(/\n$/, ''),
     lang = /language-(\S+)/.exec(pre.firstElementChild?.className || '')?.[1],
     d = el('div', 'codebox'),
     h = el('div', 'codehead'),
     p = el('pre');
-  const b = iconButton('copy', 'Copy', async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('Copied.');
-    } catch {
-      const r = document.createRange();
-      r.selectNodeContents(p);
-      getSelection().removeAllRanges();
-      getSelection().addRange(r);
-      toast('Press Ctrl+C to copy.');
-    }
-  });
+  const b = copyButton('Copy', text, p);
   h.append(el('span', '', lang || 'Text'), b);
   p.append(el('code', '', text));
   d.append(h, p);

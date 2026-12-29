@@ -66,6 +66,11 @@ export function icon(n) {
   s.append(p);
   return s;
 }
+// Load a page into a frame without a step in the browser's history, which Back would go to first
+export function load(frame, url) {
+  if (frame.contentWindow) frame.contentWindow.location.replace(new URL(url, location.href));
+  else frame.src = url;
+}
 export const iconButton = (n, label, f, cls = '') => {
   const b = el('button', 'iconbtn ' + cls);
   b.type = 'button';

@@ -2,7 +2,7 @@
 import { recent } from '/engine/dates.mjs';
 import { css, el, ask, chooser, icon, iconButton, menu, toast } from '/studio/ui.js';
 import { LONGEST, listenTo, speechFile } from '/studio/mic.js';
-import { markdown } from '/studio/markdown.js';
+import { copyButton, markdown } from '/studio/markdown.js';
 const TOOLS = {
   Bash: 'Ran',
   shell: 'Ran',
@@ -78,7 +78,29 @@ function answers(m) {
     ? ['Yes', 'No']
     : [];
 }
-export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
+// Text that was not sent yet, by project. It is kept in this browser, so that it survives a reload.
+function kept(user) {
+  const key = () => 'drafts' + (user() ? ':' + user() : ''),
+    all = () => {
+      try {
+        return JSON.parse(localStorage[key()] || '{}');
+      } catch {
+        return {};
+      }
+    };
+  return {
+    get: n => all()[n],
+    set(n, x) {
+      const l = all();
+      delete l[n]; // the newest stands last, and only so many are kept
+      if (x && (x[0].trim() || x[1].length || x[2])) l[n] = x;
+      try {
+        localStorage[key()] = JSON.stringify(Object.fromEntries(Object.entries(l).slice(-50)));
+      } catch {}
+    },
+  };
+}
+export function chat({ $, act, api, get, reload, chosen, goBack, recording, user }) {
   const box = $('chat'),
     talk = el('div'),
     form = el('form'),
@@ -101,7 +123,8 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
     editing = null, // the earlier message that is being changed
     missing = null, // the assistant of this project, when it cannot work yet
     saving = Promise.resolve();
-  const drafts = new Map();
+  const drafts = kept(user);
+  let wrote = '';
   let half, // a message that was being changed when another project was opened
     queue = [],
     held = '', // why the queue does not go on by itself
@@ -267,6 +290,27 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
       g.fillRect(W - (l.length - i) * 4, (H - h) / 2, 2, h);
     });
   }
+  // What is typed now, as it is kept
+  const typed = () => {
+    const e = editing;
+    return [
+      t.value,
+      files,
+      e && !e.sending
+        ? { id: e.id, queued: e.queued, was: e.was, text: e.t.value, files: e.files, restore: e.box?.checked }
+        : half || null,
+    ];
+  };
+  function remember() {
+    if (!name) return;
+    const x = typed(),
+      s = JSON.stringify(x);
+    if (s === wrote) return;
+    wrote = s;
+    drafts.set(name, x);
+  }
+  box.addEventListener('input', remember);
+  addEventListener('pagehide', remember);
   // The words go where the cursor was, in the project they were spoken in
   function put(n, text) {
     if (n !== name) {
@@ -371,6 +415,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
       const e = iconButton('pen', 'Edit message', () => change(m), 'edit');
       head.append(e);
     }
+    const words = mine ? m.text : m.state === 'working' ? '' : m.answer || m.text;
     head.append(
       el('b', '', mine ? 'You' : [label(m.tool), modelName(m.ran || m.model)].filter(Boolean).join(' · ')),
       el('time', '', recent(m.at)),
@@ -378,6 +423,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
     b.append(head);
     d.append(face, b);
     const body = el('div', 'body');
+    if (words) head.append(copyButton('Copy message', words, body, 'copy'));
     if (mine) {
       body.append(el('p', '', m.text));
       if (m.files?.length) {
@@ -577,7 +623,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
     };
     n.d.classList.add('changing');
     n.d.querySelector('.body').replaceChildren(e.f);
-    n.d.querySelector('.edit')?.remove();
+    n.d.querySelectorAll('.edit, .copy').forEach(b => b.remove());
     n.sig = '';
     editing = e;
     e.look(m);
@@ -589,6 +635,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
     editing = null;
     if (queued) return line(focus && [id, 'Edit']);
     draw(last);
+    remember();
     if (focus) nodes.get(id)?.d.querySelector('.edit')?.focus();
   }
   // ---- messages that wait above the field, in order
@@ -889,6 +936,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
           label: 'Search the models',
           items: l,
           value: a.model,
+          free: true,
           take: model => pickOne({ with: a.id, model }),
         });
     } catch (e) {
@@ -977,24 +1025,12 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
     let wait = 4000;
     // At once, so that nothing typed while the conversation loads is lost
     if (n !== name) {
-      const e = editing;
+      remember();
       editing = null;
-      if (name)
-        drafts.set(name, [
-          t.value,
-          files,
-          e &&
-            !e.sending && {
-              id: e.id,
-              queued: e.queued,
-              was: e.was,
-              text: e.t.value,
-              files: e.files,
-              restore: e.box?.checked,
-            },
-        ]);
-      [t.value, files, half] = drafts.get(n) || (name ? ['', []] : [t.value, files]);
+      const old = drafts.get(n);
+      if (name || old) [t.value, files, half] = old || ['', []];
       name = n;
+      wrote = JSON.stringify(typed());
       last = [];
       takes({});
       nodes.clear();
@@ -1022,6 +1058,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
       const m = half && messages.find(m => m.id === half.id && m.edit);
       if (m) change(m, half);
       half = null;
+      remember();
       if (open()) wait = 900;
     } catch (e) {
       say.textContent = e.message;
@@ -1061,12 +1098,14 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
     files = [];
     attached();
     grow();
+    remember();
     if (!(await send(v, f))) {
       if (get()?.name !== n) return drafts.set(n, [v, f]);
       t.value = v + (t.value ? '\n' + t.value : '');
       files = [...f, ...files];
       attached();
       grow();
+      remember();
       go.disabled = false;
     }
   };
