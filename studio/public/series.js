@@ -1,6 +1,7 @@
 // Series on the Jobs page: the plan that waits for the user, the videos one after another, and what does not fit together
 import { recent } from '/engine/dates.mjs';
-import { ask, el, icon, iconButton, make } from '/studio/ui.js';
+import { ask, el, iconButton, make } from '/studio/ui.js';
+import { cover, jobRow, worker } from '/studio/job-row.js';
 const STATE = {
   planned: 'Planned',
   waiting: 'Next in line',
@@ -14,7 +15,7 @@ const STATE = {
   removed: 'Deleted',
 };
 // btn, row, question and record come from the Jobs page; does(action, values) runs an action and draws again
-export function seriesCards({ btn, row, question, record, does, correct, log }) {
+export function seriesCards({ btn, row, question, record, info, does, correct, log }) {
   const editors = new Map(), // series -> the plan as it is being changed
     open = new Set(); // videos whose description is shown
   const link = (name, project) => {
@@ -180,7 +181,13 @@ export function seriesCards({ btn, row, question, record, does, correct, log }) 
       const how = v.stage
         ? `${STATE[v.state]}: ${v.stage}${v.attempt ? `, attempt ${v.attempt}` : ''} (${v.step} of ${v.steps})`
         : STATE[v.state];
-      h.append(el('b', 'n', String(s.before.length + i + 1)), name, el('span', 'state', how), el('span', 'grow'));
+      h.append(
+        el('b', 'n', String(s.before.length + i + 1)),
+        cover(v, 'text'),
+        name,
+        el('span', 'state', how),
+        el('span', 'grow'),
+      );
       if (v.state === 'to record') h.append(record({ id: v.run }));
       li.append(h);
       if (v.changed && v.state === 'planned') li.append(el('p', 'dim', 'The AI changed the plan: ' + v.changed));
@@ -231,66 +238,19 @@ export function seriesCards({ btn, row, question, record, does, correct, log }) 
     });
   }
   function card(s) {
-    const c = el('section', `run series is-${s.group} phase-${s.phase}`),
-      h = el('div', 'row');
-    c.dataset.id = s.id;
-    const folder = el('a', 'folder');
-    folder.append(icon('folder'), s.folder);
-    folder.href = '#in/' + encodeURIComponent(s.folder);
-    h.append(el('h3', '', s.title), folder, el('span', 'grow'));
-    const editing = editors.has(s.id) || s.phase === 'review';
-    if (['work', 'final', 'done'].includes(s.phase)) {
-      if (s.videos.some(v => !v.run) && !editing) h.append(btn('Change plan', () => (editor(s), does())));
-      h.append(
-        btn('Add videos', async () => {
-          const x = await more(s);
-          if (x) await does('series.extend', { id: s.id, ...x });
-        }),
-      );
-    }
-    if (
-      s.phase === 'stopped' ||
-      s.questions.some(q => q.state === 'failed') ||
-      s.videos.some(v => v.state === 'stopped')
-    )
-      h.append(btn('Continue', () => does('series.continue', { id: s.id }), 'primary'));
-    if (s.now || !['done', 'stopped', 'review'].includes(s.phase))
-      h.append(btn('Stop', () => does('series.stop', { id: s.id })));
-    if (!s.now && ['done', 'stopped', 'review'].includes(s.phase))
-      h.append(
-        btn('Remove', async () => {
-          if (
-            await ask(`"${s.title}" is taken off this page. Its videos and their folder stay.`, {
-              yes: 'Remove',
-              danger: true,
-            })
-          )
-            await does('series.forget', { id: s.id });
-        }),
-      );
-    c.append(h);
-    const st = el('p', 'status');
-    st.append(el('b', '', s.status));
-    if (s.videos.length)
-      st.append(
-        el(
-          'span',
-          'dim',
-          `${s.ready} of ${s.total} ready${s.rule ? `. ${s.rule}` : ''}${s.spent ? `. $${s.spent.toFixed(2)} spent` : ''}`,
-        ),
-      );
-    c.append(st);
-    if (s.videos.length) {
-      const m = el('div', 'meterbar'),
-        i = el('i');
-      i.style.width = `${(100 * (s.ready + s.record)) / Math.max(1, s.total)}%`;
-      m.append(i);
-      c.append(m);
-    }
+    const editing = editors.has(s.id) || s.phase === 'review',
+      stopped =
+        s.phase === 'stopped' ||
+        s.questions.some(q => q.state === 'failed') ||
+        s.videos.some(v => v.state === 'stopped'),
+      over = !s.now && ['done', 'stopped', 'review'].includes(s.phase),
+      going = s.now || !['done', 'stopped', 'review'].includes(s.phase),
+      stop = () => btn('Stop', () => does('series.stop', { id: s.id })),
+      needs = [];
     if (s.gone) {
       const f = make('input', 'answer', { value: s.folder });
       f.setAttribute('aria-label', 'Folder');
-      c.append(
+      needs.push(
         el('p', 'ask', `The folder "${s.folder}" was removed. In which folder should the series go on?`),
         row(
           f,
@@ -320,37 +280,98 @@ export function seriesCards({ btn, row, question, record, does, correct, log }) 
             }),
           ),
         );
-      c.append(w);
+      needs.push(w);
     }
-    if (s.report && s.phase === 'done') c.append(el('p', 'report', s.report));
-    if (s.notes.length) {
-      const l = el('ul', 'notes');
-      for (const n of s.notes) {
-        const li = el('li');
-        li.append(link(n.name, n.project), el('p', '', n.problem), el('p', 'dim', n.change));
-        li.append(
-          row(
-            btn('Correct with AI', () =>
-              correct(
-                n.project,
-                `This does not fit the other videos of the series: ${n.problem}\nChange it like this: ${n.change}`,
-              ),
+    // Recordings can be made at any time, so the next ones are named here and not only in the list
+    const voice = s.videos.filter(v => v.state === 'to record');
+    needs.push(...voice.slice(0, 3).map(recording));
+    if (voice.length > 3) needs.push(el('p', 'dim', `And ${voice.length - 3} more to record, in the list of videos.`));
+    if (editing && s.videos.length) needs.push(editor(s).root);
+    return jobRow({
+      id: s.id,
+      cls: `series is-${s.group} phase-${s.phase}`,
+      picture: cover(
+        s.videos.findLast(v => v.cover),
+        'folder',
+      ),
+      name: s.title,
+      href: '#in/' + encodeURIComponent(s.folder),
+      kind: `Series in "${s.folder}"`,
+      status: s.status,
+      part: s.videos.length && s.phase !== 'done' ? (s.ready + s.record) / Math.max(1, s.total) : undefined,
+      facts: [
+        s.videos.length && `${s.ready} of ${s.total} ready`,
+        s.rule,
+        s.notes.length && `${s.notes.length} suggestion${s.notes.length === 1 ? '' : 's'}`,
+        (s.phase !== 'done' || s.assistant) && worker(s.uses),
+        s.spent && `$${s.spent.toFixed(2)} spent`,
+      ],
+      say: s.now?.say,
+      info: info(s),
+      main: stopped ? btn('Continue', () => does('series.continue', { id: s.id }), 'primary') : going && stop(),
+      needs,
+      more() {
+        const b = row(),
+          l = [b];
+        if (['work', 'final', 'done'].includes(s.phase)) {
+          if (s.videos.some(v => !v.run) && !editing) b.append(btn('Change plan', () => (editor(s), does())));
+          b.append(
+            btn('Add videos', async () => {
+              const x = await more(s);
+              if (x) await does('series.extend', { id: s.id, ...x });
+            }),
+          );
+        }
+        if (stopped && going) b.append(stop());
+        if (over)
+          b.append(
+            btn('Remove', async () => {
+              if (
+                await ask(`"${s.title}" is taken off this page. Its videos and their folder stay.`, {
+                  yes: 'Remove',
+                  danger: true,
+                })
+              )
+                await does('series.forget', { id: s.id });
+            }),
+          );
+        if (s.report && s.phase === 'done') l.push(el('h4', '', 'The last check'), el('p', 'report', s.report));
+        if (s.notes.length) l.push(suggestions(s));
+        if (s.thread && !editing) l.push(el('h4', '', 'The thread'), el('p', 'thread', s.thread));
+        const seen = editing ? s.videos.filter(v => v.run) : s.videos;
+        if (seen.length) l.push(el('h4', '', 'Videos'), videos({ ...s, videos: seen }));
+        l.push(log(s.log));
+        return l;
+      },
+    });
+  }
+  function recording(v) {
+    const r = row(record({ id: v.run }));
+    r.classList.add('torecord');
+    r.prepend(link(v.name || v.title, v.project), el('span', 'dim grow', 'waits for your recordings'));
+    return r;
+  }
+  function suggestions(s) {
+    const d = el('div'),
+      l = el('ul', 'notes');
+    for (const n of s.notes) {
+      const li = el('li');
+      li.append(link(n.name, n.project), el('p', '', n.problem), el('p', 'dim', n.change));
+      li.append(
+        row(
+          btn('Correct with AI', () =>
+            correct(
+              n.project,
+              `This does not fit the other videos of the series: ${n.problem}\nChange it like this: ${n.change}`,
             ),
-            btn('Done', () => does('series.settle', { id: s.id, note: n.id })),
           ),
-        );
-        l.append(li);
-      }
-      c.append(el('h4', '', 'Suggestions for videos you recorded or made yourself'), l);
+          btn('Done', () => does('series.settle', { id: s.id, note: n.id })),
+        ),
+      );
+      l.append(li);
     }
-    if (s.thread && !editing) c.append(el('p', 'thread', s.thread));
-    if (editing && s.videos.length) {
-      const begun = { ...s, videos: s.videos.filter(v => v.run) };
-      if (begun.videos.length) c.append(videos(begun));
-      c.append(editor(s).root);
-    } else if (s.videos.length) c.append(videos(s));
-    c.append(log(s.id, s.log, s.now?.say || 'What happened'));
-    return c;
+    d.append(el('h4', '', 'Suggestions for videos you recorded or made yourself'), l);
+    return d;
   }
   return {
     card,

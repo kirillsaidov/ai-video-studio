@@ -101,6 +101,8 @@ for (const [name, opt] of [
       await sleep(400);
       assert.deepEqual(await titles(), ['Green leaves', 'Water']);
       await p.click('.plan >> text="Start making the videos"');
+      await p.waitForSelector('.plan', { state: 'detached' });
+      await p.click('.series .arrow');
       await p.waitForSelector('.series .videos >> text=Green leaves');
       assert.deepEqual(
         (await s.act('series.list')).series.map(x => [x.voice, x.options['voice.model']]),
@@ -119,7 +121,8 @@ for (const [name, opt] of [
       await p.click('.series >> text="Continue"');
       await shot('work');
       await p.waitForSelector('.series.phase-done', { timeout: 60000 });
-      assert.match(await p.textContent('.series .status'), /has finished\. 2 to record.*0 of 2 ready/);
+      assert.match(await p.textContent('.series .status'), /has finished\. 2 to record/);
+      assert.match(await p.textContent('.series .facts'), /0 of 2 ready/);
       assert.ok(await p.isVisible('text=The second one is the weakest'));
       await shot('done');
       // A suggestion goes into the chat of that video, and is not sent
@@ -130,6 +133,14 @@ for (const [name, opt] of [
       await shot('correct');
       await p.goto(s.url + '/#jobs');
       await p.waitForSelector('.notes');
+      // Closed, a row still says what waits
+      await p.click('.series .arrow');
+      assert.equal(await p.locator('.notes').count(), 0);
+      assert.equal(await p.locator('.series .torecord >> text=It is recorded').count(), 2);
+      await p.reload();
+      await p.waitForSelector('.series');
+      assert.equal(await p.locator('.notes').count(), 0, 'as it was left');
+      await p.click('.series .arrow');
       while (await p.locator('.notes >> text="Done"').count()) {
         const n = await p.locator('.notes li').count();
         await p.locator('.notes >> text="Done"').first().click();

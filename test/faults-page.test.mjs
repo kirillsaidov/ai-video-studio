@@ -329,6 +329,7 @@ test('unsaved texts stay', async () => {
   await s.api('do/schedule.add', {
     order: { title: 'Later', brief: 'Something', when: { type: 'daily', time: '03:00' } },
   });
+  await p.click('.job .arrow');
   await p.waitForSelector('#jobs button >> text="Edit"');
   await p.click('text="New job"');
   await p.click('[data-kind=one]');

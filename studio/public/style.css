@@ -1200,7 +1200,7 @@ details > summary {
 .meterbar.full i {
   background: var(--red);
 }
-.sched {
+.sched > :is(.order, .allow) {
   max-width: 860px;
 }
 .sched h2 {
@@ -1220,7 +1220,9 @@ details > summary {
 .run .state {
   color: var(--mute);
 }
-.run.waiting .state,
+.ask {
+  color: var(--accent-ink);
+}
 .ask {
   color: var(--accent-ink);
 }
@@ -1264,10 +1266,6 @@ details > summary {
 .log li {
   padding: 2px 0;
 }
-.run > .row h3 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .order > h2 {
   margin-top: 0;
 }
@@ -1297,26 +1295,174 @@ details > summary {
 .kindlist .dim {
   font-weight: 400;
 }
-.series .folder {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.jobinfo {
+  width: min(760px, calc(100vw - 24px));
+}
+.jobinfo .scroll {
+  max-height: min(66vh, 720px);
+  overflow: auto;
+  padding-right: 6px;
+}
+.jobinfo h2 {
+  overflow-wrap: anywhere;
+}
+.jobinfo h3 {
+  font-size: 16px;
+}
+.jobinfo .written > p,
+.jobinfo .answered > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.jobinfo .written {
+  background: var(--raise);
+  border-radius: var(--r);
+  padding: 8px 14px 12px;
+  margin-bottom: 12px;
+}
+.jobinfo .written .row {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+.jobinfo dl {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) minmax(0, 1fr);
+  gap: 8px 18px;
+  align-items: baseline;
+}
+.jobinfo dt {
   color: var(--mute);
 }
-.series .status {
+.jobinfo dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.jobinfo dd .row {
+  margin: 0;
+}
+.jobinfo .answered {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+@media (max-width: 600px) {
+  .jobinfo dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .jobinfo dd {
+    margin-bottom: 8px;
+  }
+}
+.jobhead {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: start;
+}
+.job .cover {
+  aspect-ratio: 16/9;
+  width: 100%;
+  object-fit: cover;
+  border-radius: calc(var(--r) * 0.6);
+  background: var(--raise);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  color: var(--mute);
+}
+.jobname {
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
   gap: 2px 12px;
-  margin: 4px 0 8px;
 }
-.series.is-needs .status b {
+.jobname h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.jobname a {
+  color: inherit;
+  text-decoration: none;
+}
+.jobname a:hover {
+  text-decoration: underline;
+}
+.jobname .kind,
+.job :is(.facts, .say) {
+  font-size: 14px;
+}
+.job .kind {
+  overflow-wrap: anywhere;
+}
+.job :is(.status, .facts, .say) {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+.job .say {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.job .meterbar {
+  margin: 6px 0;
+  max-width: 420px;
+}
+.job .do {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.job .arrow .icon {
+  transition: transform 0.15s;
+}
+.job.open .arrow .icon {
+  transform: rotate(180deg);
+}
+.job :is(.needs, .jobmore) {
+  margin-left: 128px;
+}
+.job .needs {
+  margin-top: 8px;
+}
+.job .jobmore {
+  padding: 6px 0 4px;
+}
+.job h4 {
+  margin: 16px 0 4px;
+}
+.job:is(.waiting, .is-needs) .status {
   color: var(--accent-ink);
+  font-weight: 600;
 }
-.series.phase-done .status b {
+.job:is(.done, .phase-done:not(.is-needs)) .status {
   color: var(--green);
 }
-.series .meterbar {
-  margin-bottom: 12px;
+.job.failed .status {
+  color: var(--bad);
+}
+.job .torecord {
+  margin: 4px 0;
+}
+.series .videos .cover {
+  width: 64px;
+  flex: none;
+}
+.series .videos .cover .icon {
+  width: 16px;
+  height: 16px;
+}
+@media (max-width: 600px) {
+  .jobhead {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .job .do {
+    grid-column: 1 / -1;
+  }
+  .job :is(.needs, .jobmore) {
+    margin-left: 0;
+  }
 }
 .series .thread,
 .series .report,

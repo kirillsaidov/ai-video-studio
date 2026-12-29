@@ -116,7 +116,14 @@ export function uses(x) {
   const id = x.assistant || usualTool(),
     model = A.modelFor(id, x.model),
     mode = A.jobMode(id, x.mode);
-  return { assistant: id, label: A.ASSISTANTS[id].label, model, modelText: A.modelText(id, model), mode };
+  return {
+    assistant: id,
+    label: A.ASSISTANTS[id].label,
+    model,
+    modelText: A.modelText(id, model),
+    mode,
+    modeText: C.MODES[mode][0],
+  };
 }
 export function clean(x, zone) {
   // what describes the video may stand beside the rest; anything unknown is an error instead of being lost

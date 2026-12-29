@@ -277,6 +277,7 @@ for (const [name, open] of [
       await p.waitForSelector('.says >> text=Every Monday at 07:00');
       await p.click('.order >> text="Add"');
       await p.waitForSelector(`.run:has-text("Tips ${name}") >> text=Every Monday at 07:00, 10 videos in all`);
+      await p.click(`.run:has-text("Tips ${name}") .arrow`);
       await p.click(`.run:has-text("Tips ${name}") >> text="Edit"`);
       assert.equal(await p.inputValue('.repeat .mono'), '0 7 * * mon');
       assert.deepEqual(errors, []);
@@ -315,6 +316,7 @@ test('dates and time zones on the page: 24 hours, dd/mm/yyyy, and the zone of th
       ),
     );
     await p.reload();
+    await p.click('.run:has-text("Older") .arrow');
     await p.click('.run:has-text("Older") >> text="Edit"');
     await p.waitForSelector('.says >> text=This rule follows the time zone Europe/Berlin');
     assert.match(await p.textContent('.nexts li'), / 1[23]:00$/);

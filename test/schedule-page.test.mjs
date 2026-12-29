@@ -125,11 +125,13 @@ test('the Jobs page', async () => {
     await p.shot('schedule-form');
     await p.click('.order >> text="Add"');
     await p.waitForSelector('h3:text("Weekly D tip")');
+    await p.click('.job.planned .arrow');
     await p.click('text="Edit"');
     assert.equal(await p.inputValue('#ssize'), '720');
     await p.fill('.order input', 'Weekly tip about D');
     await p.click('.order >> text="Save"');
     await p.waitForSelector('h3:text("Weekly tip about D")');
+    assert.ok(await p.isVisible('text="Edit"'), 'what was opened stays open');
     await sleep(500);
     await p.shot('schedule');
     assert.deepEqual(errors, []);

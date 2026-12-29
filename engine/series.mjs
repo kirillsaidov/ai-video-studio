@@ -25,6 +25,8 @@ const DIR = () => C.home() + '/series',
 export const MOST = 50;
 // Where the plan is made, before there is any video
 const workspace = id => `.series-${id}`;
+// What the user wrote after the first instructions, kept to be read again
+const asked = (s, x) => (s.wishes = [...(s.wishes || []), { at: Date.now(), ...x }].slice(-50));
 export const load = id => {
   const s = C.readJson(file(id), null);
   if (!s) throw Error('There is no such series.');
@@ -167,6 +169,7 @@ export const plan = (id, { thread, videos, wish }) =>
     if (wish !== undefined && String(wish).trim()) {
       if (s.phase !== 'review') throw Error('The AI can be asked for another plan while the plan waits for you.');
       s.wish = text(wish, 'What should be different', 3, 4000);
+      asked(s, { text: s.wish });
       s.count = Math.max(1, s.videos.filter(v => !begun(v)).length);
       s.phase = 'plan';
       s.next = Date.now();
@@ -215,6 +218,7 @@ export const extend = (id, { count: n, brief }) =>
     if (!['review', 'work', 'final', 'done'].includes(s.phase)) throw Error('Continue this series first.');
     s.count = count(n);
     if (brief) s.wish = text(brief, 'What the new videos are about', 3, 4000);
+    asked(s, { text: brief ? s.wish : '', more: s.count });
     s.more = true;
     delete s.before;
     s.phase = 'plan';
@@ -743,7 +747,7 @@ export function view(s, { log = 5, runs = runsOf(s.id) } = {}) {
       there = !!v.project && L.exists(v.project);
     return {
       ...v,
-      ...(there ? { name: L.title(v.project) } : { project: undefined }),
+      ...(there ? { name: L.title(v.project), cover: Lib.cover(v.project) } : { project: undefined }),
       state: v.skipped
         ? 'left out'
         : !v.run
@@ -800,6 +804,9 @@ export function view(s, { log = 5, runs = runsOf(s.id) } = {}) {
   return {
     ...rest,
     uses: R.uses(s),
+    answers: [...runs]
+      .sort((a, b) => a.created - b.created)
+      .flatMap(r => (r.answers || []).map(a => ({ title: r.title, ...a }))),
     log: s.log.slice(-Math.min(200, log)),
     videos,
     group,

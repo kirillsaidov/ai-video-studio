@@ -4,11 +4,11 @@ import { el, ask, icon, iconButton } from '/studio/ui.js';
 import { optionForm } from '/studio/options.js';
 import { repeatForm } from '/studio/repeat.js';
 import { seriesCards } from '/studio/series.js';
-import { workerFields } from '/studio/job-info.js';
+import { cover, jobRow, worker } from '/studio/job-row.js';
+import { infoButton, jobInfo, workerFields } from '/studio/job-info.js';
 export function jobsPage({ $, api, post, correct }) {
   const run1 = (a, x) => post('do/' + a, x);
   const box = $('jobs');
-  const opened = new Set();
   let X = null,
     timer = 0,
     shown = '',
@@ -92,15 +92,13 @@ export function jobsPage({ $, api, post, correct }) {
     }
     return s;
   }
-  function log(id, l, says) {
-    const d = el('details'),
+  // What happened, the newest first
+  function log(l) {
+    const d = el('div'),
       o = el('ol', 'log');
-    d.append(el('summary', '', says.slice(0, 130)));
     for (const x of l.slice().reverse()) o.append(el('li', '', `${recent(x.at)}  ${x.text}`));
-    d.append(o);
-    d.open = opened.has(id);
-    d.ontoggle = () => (d.open ? opened.add(id) : opened.delete(id));
-    return d;
+    d.append(el('h4', '', 'What happened'), o);
+    return l.length ? d : null;
   }
   const again = async () => {
     X = await api('schedule');
@@ -112,6 +110,7 @@ export function jobsPage({ $, api, post, correct }) {
     row,
     question,
     record,
+    info: s => info(s, 'series'),
     correct,
     log,
     async does(a, x, then) {
@@ -120,41 +119,101 @@ export function jobsPage({ $, api, post, correct }) {
       await again();
     },
   });
-  function run(r) {
-    const s = el('section', 'run ' + r.state),
-      h = el('div', 'row');
-    h.append(el('h3', '', r.title), el('span', 'state', STATE[r.state]), el('span', 'grow'));
-    if (r.exists) {
-      if (r.name !== r.title) h.children[1].before(el('span', 'dim', r.name));
-      const a = el('a', 'button', r.state === 'done' ? 'Open and publish' : 'Open');
-      a.href = '#/' + r.project;
-      h.append(a);
-    }
-    if (['queued', 'running'].includes(r.state)) h.append(btn('Stop', act('stop', { id: r.id })));
-    if (['stopped', 'failed'].includes(r.state)) h.append(btn('Continue', act('continue', { id: r.id })));
-    if (['done', 'stopped', 'failed'].includes(r.state)) h.append(btn('Remove from list', act('forget', { id: r.id })));
-    s.append(h);
-    if (r.state !== 'done') {
-      const o = el('ol', 'stages');
-      r.stages.forEach((t, i) => {
-        const l = el('li', i < r.stage ? 'done' : i === r.stage ? 'at' : '', t);
-        if (i === r.stage) l.setAttribute('aria-current', 'step');
-        o.append(l);
-      });
-      s.append(o);
-    }
-    if (r.question) s.append(...question(r));
-    if (r.error) s.append(el('p', 'bad', r.error));
-    const last = r.log.at(-1);
-    s.append(
-      log(
-        r.id,
-        r.log,
-        `${last && r.state === 'running' ? last.text.slice(0, 110) : 'What happened'}${r.spent ? `  ($${r.spent.toFixed(2)} spent)` : ''}`,
-      ),
+  const repeats = i => !['now', 'once'].includes(i.when.type);
+  // kind: planned, run or series
+  const info = (x, kind) =>
+    infoButton(x.title, () =>
+      jobInfo({
+        x: { ...x },
+        kind,
+        X,
+        act: run1,
+        changed: again,
+        like: () =>
+          show(order(null, kind === 'series' ? 'series' : kind === 'planned' && repeats(x) ? 'again' : 'one', x)),
+      }),
     );
-    return s;
+  const money = x => (x ? `$${x.toFixed(2)} spent` : '');
+  function run(r) {
+    const step = r.stages[r.stage] || '',
+      last = r.log.at(-1)?.text || '',
+      record = r.question?.need === 'recordings',
+      open = t => {
+        const a = el('a', 'button', t);
+        a.href = '#/' + r.project;
+        return a;
+      },
+      continues = btn('Continue', act('continue', { id: r.id }), 'primary');
+    return jobRow({
+      id: r.id,
+      cls: r.state,
+      picture: cover(r.exists && r, r.kind === 'footage' ? 'video' : 'text'),
+      name: r.name || r.title,
+      href: r.exists && '#/' + r.project,
+      kind: r.repeats ? 'Repeating' : 'One video',
+      status:
+        r.state === 'running'
+          ? r.paused
+            ? `${r.paused.why} It goes on by itself at ${recent(r.paused.until)}.`
+            : `Working: ${step}, step ${r.stage + 1} of ${r.stages.length}${r.tries > 1 ? `, attempt ${r.tries}` : ''}`
+          : record
+            ? 'Waits for your recordings'
+            : STATE[r.state],
+      part: r.state === 'done' ? undefined : r.stage / r.stages.length,
+      facts: [
+        r.state !== 'done' || r.assistant ? worker(r.uses) : '',
+        money(r.spent),
+        r.state === 'done' && r.finished ? `Finished ${recent(r.finished)}` : '',
+      ],
+      say: r.state === 'running' && !r.paused && last !== step ? last : '',
+      info: info(r, 'run'),
+      main: ['queued', 'running'].includes(r.state)
+        ? btn('Stop', act('stop', { id: r.id }))
+        : ['stopped', 'failed'].includes(r.state)
+          ? continues
+          : r.exists && open(r.state === 'done' ? 'Open and publish' : 'Open'),
+      needs: [...(r.question ? question(r) : []), ...(r.error ? [el('p', 'bad', r.error)] : [])],
+      more() {
+        const o = el('ol', 'stages'),
+          b = row();
+        r.stages.forEach((t, i) => {
+          const l = el('li', i < r.stage ? 'done' : i === r.stage ? 'at' : '', t);
+          if (i === r.stage) l.setAttribute('aria-current', 'step');
+          o.append(l);
+        });
+        if (r.exists && !['done', 'waiting'].includes(r.state)) b.append(open('Open'));
+        if (['done', 'stopped', 'failed'].includes(r.state))
+          b.append(btn('Remove from list', act('forget', { id: r.id })));
+        return [
+          r.name && r.name !== r.title && el('p', 'dim', `Ordered as "${r.title}"`),
+          b.childNodes.length && b,
+          r.state !== 'done' && o,
+          log(r.log),
+        ];
+      },
+    });
   }
+  const planned = i =>
+    jobRow({
+      id: i.id,
+      cls: 'planned',
+      picture: cover(null, repeats(i) ? 'calendar' : 'video'),
+      name: i.title,
+      kind: repeats(i) ? 'Repeating' : 'One video',
+      status: `Next: ${when(i.next)}`,
+      facts: [repeats(i) && i.words, i.made && `${i.made} made so far`, worker(i.uses)],
+      info: info(i, 'planned'),
+      main: btn('Start now', act('run', { id: i.id })),
+      more: () => [
+        row(
+          btn('Edit', () => show(order(i))),
+          btn('Remove', async () => {
+            if (await ask(`"${i.title}" is taken off the plan.`, { yes: 'Remove', danger: true }))
+              await act('remove', { id: i.id })();
+          }),
+        ),
+      ],
+    });
   // What is to be made: one video, one again and again, or several that build on each other
   const KINDS = [
     ['one', 'video', 'One video', 'Now, or at a time you choose.'],
@@ -193,7 +252,8 @@ export function jobsPage({ $, api, post, correct }) {
       f.querySelector('input,button').focus();
       f.scrollIntoView({ block: 'nearest' });
     };
-  function order(i, job) {
+  // i: the job that is changed; like: a job whose instructions and choices a new one starts with
+  function order(i, job, like) {
     const many = job === 'series';
     job ||= ['now', 'once'].includes(i.when.type) ? 'one' : 'again';
     const f = el('form', 'order'),
@@ -210,7 +270,7 @@ export function jobsPage({ $, api, post, correct }) {
         s.value = v ?? '';
         return s;
       },
-      o = i || {};
+      o = i || like || {};
     f.append(el('h2', '', i ? 'Change the job' : KINDS.find(k => k[0] === job)[2]));
     const title = inp('Title', el('input')),
       brief = inp(
@@ -231,7 +291,14 @@ export function jobsPage({ $, api, post, correct }) {
       was.hidden = true;
       f.append(was);
       number = inp('How many videos to make now', el('input'), 'You can add more later.');
-      Object.assign(number, { type: 'number', min: 1, max: 50, step: 1, value: '5', required: true });
+      Object.assign(number, {
+        type: 'number',
+        min: 1,
+        max: 50,
+        step: 1,
+        value: String(like ? like.videos.length || like.count : 5),
+        required: true,
+      });
     }
     brief.rows = 6;
     title.required = brief.required = true;
@@ -318,7 +385,7 @@ export function jobsPage({ $, api, post, correct }) {
     const ai = workerFields({
       assistants: X.assistants,
       act: run1,
-      values: i ? { assistant: o.assistant, model: o.model, mode: o.uses.mode } : {},
+      values: i || like ? { assistant: o.assistant, model: o.model, mode: o.uses.mode } : {},
     });
     f.append(
       ai.node,
@@ -330,14 +397,14 @@ export function jobsPage({ $, api, post, correct }) {
           : 'No spending limit is set in Settings, so nothing paid is used.',
       ),
     );
-    const w0 = o.when || { type: 'now' },
+    const w0 = (i || job === 'again' ? o.when : many && o.pace) || { type: 'now' },
       type = inp(
         'When',
         sel(
           job === 'again'
             ? [['again', 'Again and again']]
             : [['now', 'Now'], ['once', many ? 'At a time' : 'Once, at'], ...(i ? [['again', 'Again and again']] : [])],
-          job === 'again' ? 'again' : w0.type,
+          job === 'again' ? 'again' : many ? 'now' : w0.type,
         ),
       ),
       at = el('input'),
@@ -367,6 +434,7 @@ export function jobsPage({ $, api, post, correct }) {
         'With your own voice, the next video does not wait for your recordings.',
       );
       pace.id = 'pace';
+      if (o.pace) pace.value = 'rule';
     }
     f.append(rule.node);
     const fit = () => {
@@ -478,8 +546,7 @@ export function jobsPage({ $, api, post, correct }) {
     series.forget(X.series);
     const h = el('header', 'homehead');
     h.append(el('h1', '', 'Jobs'), el('span', 'grow'));
-    const w = el('div', 'sched'),
-      open = i => show(order(i));
+    const w = el('div', 'sched');
     if (X.on)
       h.append(
         btn(
@@ -535,31 +602,10 @@ export function jobsPage({ $, api, post, correct }) {
       };
     part(
       'Series',
-      X.series.map(s => series.card(s)),
+      [...X.series].sort((a, b) => (b.group === 'needs') - (a.group === 'needs')).map(s => series.card(s)),
     );
     part('In progress', now.sort((a, b) => (b.state === 'waiting') - (a.state === 'waiting')).map(run));
-    part(
-      'Planned',
-      X.items.map(i => {
-        const s = el('section', 'run'),
-          h = el('div', 'row');
-        h.append(
-          el('h3', '', i.title),
-          el('span', 'dim', `Next: ${when(i.next)}`),
-          el('span', 'grow'),
-          btn('Start now', act('run', { id: i.id })),
-          btn('Edit', () => open(i)),
-          btn('Remove', async () => {
-            if (await ask(`"${i.title}" is taken off the plan.`, { yes: 'Remove', danger: true }))
-              await act('remove', { id: i.id })();
-          }),
-        );
-        s.append(h);
-        if (!['now', 'once'].includes(i.when.type))
-          s.append(el('p', 'dim', i.words + (i.made ? `. ${i.made} made so far` : '')));
-        return s;
-      }),
-    );
+    part('Planned', X.items.map(planned));
     part('Ready', done.map(run));
     if (X.on && !X.runs.length && !X.items.length && !X.series.length)
       w.append(
@@ -570,9 +616,16 @@ export function jobsPage({ $, api, post, correct }) {
         ),
       );
     // A plan that is being changed is the same as before, so the focus stays in it
-    const at = document.activeElement;
+    const at = document.activeElement,
+      job = e => e?.closest('.job')?.dataset.id,
+      named = e => (e.getAttribute('aria-label') || e.textContent).replace(/^(More|Less) about/, ''),
+      mine = box.contains(at) && job(at) && { id: job(at), tag: at.tagName, name: named(at) },
+      far = new Map([...box.querySelectorAll('.job .log')].map(l => [job(l), l.scrollTop]));
     box.replaceChildren(h, w);
     if (at?.isConnected && box.contains(at)) at.focus();
+    // Everything else is new: the same button of the same job gets the focus
+    else if (mine) [...box.querySelectorAll(mine.tag)].find(e => job(e) === mine.id && named(e) === mine.name)?.focus();
+    for (const l of box.querySelectorAll('.job .log')) l.scrollTop = far.get(job(l)) || 0;
   }
   async function poll() {
     clearTimeout(timer);

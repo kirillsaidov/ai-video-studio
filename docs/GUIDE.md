@@ -153,7 +153,10 @@ For an AI or a script: `node video.mjs do work.list`, `work.seen`, `assistant.co
 
 ## Jobs and series
 
-**Jobs** holds the work that the AI does alone. **New job** asks what should be made:
+**Jobs** holds the work that the AI does alone. Each job is a row: its state and step, how far it is, assistant, model and permissions, and money spent. The arrow opens the rest: stages or videos, what happened, and the other buttons. Questions, problems, plans and recordings that wait for you are always shown.
+The **i** shows what a job was given: your instructions, with a button to copy them, what you wrote later, all choices and your answers. **Change** gives it another assistant, model or permissions, and **New job like this** starts a new one with the same instructions and choices.
+
+**New job** asks what should be made:
 
 - **One video**, now or at a time.
 - **Repeating videos**, by a rule. Each one stands alone.
@@ -175,7 +178,7 @@ A folder is a series. Choose one to continue, or name a new one, and say what th
 2. **The videos**, one after another, or one at each time of a rule, until all are made. Each goes through the usual stages, and after the script it is compared with the earlier ones: nothing explained twice, contradicted, or used before it was explained. When a video is done, the AI writes notes for the next ones and changes their plan if needed; you see what and why. What you wrote yourself stays, and the AI only suggests a change.
 3. **The last check** reads the whole series and leaves a short report.
 
-- The card shows every video with its stage, what was spent, and what waits for you. **Stop**, **Continue**, **Change plan** for videos that have not begun, and **Add videos** later.
+- Opened, the row shows every video with its stage. **Stop** and **Continue** are in the row; **Change plan** for videos that have not begun, **Add videos** and **Remove** are below it.
 - With your own voice, the next video does not wait for your recordings. Record when you like, then press **It is recorded** and that video is finished. A question or a problem does hold up the others, because they build on it; **Leave this video out** goes on without it.
 - When something in an earlier video does not fit, the studio corrects it in a step of its own and keeps the version before. It does that only in videos of this job in which you have not recorded anything. For all others you see a suggestion: **Correct with AI** puts it into the chat of that video, where you send it.
 - **Remove** takes a series off the page. The videos and the folder stay.

@@ -339,6 +339,30 @@ test('a video of the job stays as it is once the user has recorded in it', async
   assert.match(fs.readFileSync(s.video(n) + '/SCRIPT.md', 'utf8'), /calm/);
 });
 
+test('what the user wrote later is kept, and their answers', async () => {
+  const s = await studio({ 'Plan of the series': [plan('Alpha', 'Beta'), plan('Alpha', 'Beta'), plan('Gamma')] });
+  const id = await s.add({});
+  await s.at(id, review, 'the plan');
+  await s.act('series.plan', { id, wish: 'Start slower, please' });
+  await s.at(id, review, 'the second plan');
+  await s.act('series.extend', { id, count: 1 });
+  const x = await s.at(id, review, 'one more');
+  assert.equal(x.wish, undefined, 'it is done');
+  assert.deepEqual(
+    x.wishes.map(w => [w.text, w.more]),
+    [
+      ['Start slower, please', undefined],
+      ['', 1],
+    ],
+  );
+  const f = s.dir + '/data/runs/',
+    r = JSON.parse(fs.readFileSync(f + fs.readdirSync(f)[0]));
+  fs.writeFileSync(
+    f + r.id + '.json',
+    JSON.stringify({ ...r, answers: [{ question: 'Which tea?', answer: 'Green' }] }),
+  );
+  assert.deepEqual((await s.get(id)).answers, [{ title: 'Tea', question: 'Which tea?', answer: 'Green' }]);
+});
 test('what is emptied stays empty, and a model is not taken to another voice service', async () => {
   const s = await studio();
   await s.act('projects.create', {
