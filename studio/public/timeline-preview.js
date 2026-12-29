@@ -6,11 +6,15 @@ import {
   box,
   captionHtml,
   clock,
+  closer,
   drawHtml,
+  fadeAt,
+  HEARD,
   inset,
   layout,
   moveAt,
   stacked,
+  windowOf,
 } from '/engine/layout.mjs';
 import { handles } from '/studio/handles.js';
 export function preview(tl) {
@@ -114,7 +118,7 @@ export function preview(tl) {
       n.sound = true;
     } else if (DRAWN.includes(o.type) || o.type === 'captions' || o.type === 'blur') {
       n.e = el('div', 'layer');
-    } else if (o.type === 'voice' || o.type === 'sound' || m.kind === 'audio') {
+    } else if (HEARD.includes(o.type) || m.kind === 'audio') {
       n.e = new Audio(
         o.file ? `/videos/${A.P.name}/${o.file}` : file(o.src, m.kind === 'video' ? 'proxy.mp4' : 'proxy.m4a'),
       );
@@ -155,6 +159,13 @@ export function preview(tl) {
       if (Math.abs(v.currentTime - want) > 0.02) v.currentTime = want;
     }
   };
+  // While a track is heard alone, the others are quiet
+  const quiet = id => tl.solo.size > 0 && !tl.solo.has(id);
+  // Volume in dB with what fades in and out
+  const loud = (o, k, usual = 0) => {
+    const f = fadeAt(o, k);
+    return f > 0.001 ? Math.max(-60, (o.volume ?? usual) + 20 * Math.log10(f)) : -60;
+  };
   function paint() {
     const S = SIZES[tl.size],
       live = new Set();
@@ -169,20 +180,36 @@ export function preview(tl) {
         }
         return n;
       };
+    // The main row lies between the tracks above and below it, smaller or transparent if it was made so
+    const floor = tl.L.main * 1000,
+      row = base('video'),
+      within = (e, c, m, more = 1) => {
+        const w = windowOf(c, row, m, S);
+        e.style.zIndex = floor;
+        e.style.opacity = w.opacity * more;
+        e.style.transformOrigin = '0 0';
+        e.style.transform = w.plain ? '' : `translate(${w.left}px,${w.top}px) scale(${w.w / S[0]})`;
+        e.style.visibility = row.hidden ? 'hidden' : '';
+      };
     tl.L.clips.forEach((c, i) => {
       if (now >= c.end || now < c.start - 1.5) return;
-      const n = use(c, i + 1),
+      const n = use(c, floor + i),
         on = now >= c.start;
       if (c.src === 'scene') {
         if (on) drawn(i, now - c.start);
-        return sync(n.e, Math.max(0, now - c.start), 1, 0, tl.playing && on, base('voice').muted);
+        if (on && stage) {
+          within(stage, c);
+          stage.style.clipPath = `inset(0 0 ${1380 - S[1]}px 0)`;
+        }
+        return sync(n.e, Math.max(0, now - c.start), 1, 0, tl.playing && on, base('voice').muted || quiet('voice'));
       }
       const m = media(c.src),
         s = c.in + Math.max(0, now - c.start) * (c.speed || 1),
         p = c.fade && now < c.start + c.fade ? (now - c.start) / c.fade : 1,
         nx = tl.L.clips[i + 1],
         out = nx?.fade && now > nx.start ? 1 - (now - nx.start) / nx.fade : 1;
-      n.e.style.opacity = on ? p : 0;
+      within(n.e, c, m, on ? p : 0);
+      n.e.style.zIndex = floor + i;
       put(n.v, box(c, m, S));
       n.v.style.transform =
         m.kind === 'image' && c.motion && c.motion !== 'none'
@@ -195,7 +222,7 @@ export function preview(tl) {
           c.speed || 1,
           Math.max(-60, (c.volume ?? 0) + 20 * Math.log10(Math.max(0.001, on ? p * out : 0.001))),
           tl.playing && on,
-          base('video').muted,
+          base('video').muted || quiet('main'),
         );
       n.b.hidden = c.fit !== 'blur';
       if (c.fit === 'blur')
@@ -209,13 +236,24 @@ export function preview(tl) {
         } catch {}
     });
     for (const o of tl.L.over)
-      if (['voice', 'sound'].includes(o.type) && !o.hidden && now >= o.start && now < o.end) {
-        const n = use(o);
-        if (o.type !== 'voice' || o.file) sync(n.e, (o.in || 0) + now - o.start, 1, o.volume || 0, tl.playing, o.muted);
+      if (HEARD.includes(o.type) && !o.hidden && now >= o.start && now < o.end) {
+        const n = use(o),
+          k = now - o.start;
+        if (o.type === 'voice' && !o.file) continue;
+        let s = (o.in || 0) + k;
+        if (o.type === 'music' && o.loop !== false && n.e.duration > 0) s %= n.e.duration;
+        sync(
+          n.e,
+          s,
+          1,
+          loud(o, k) + (o.type === 'music' ? (A.P.music?.level ?? -14) - 4 : 0),
+          tl.playing,
+          o.muted || quiet(o.track),
+        );
       }
     stacked(tl.L.over).forEach((o, i) => {
       if (now < o.start || now >= o.end) return;
-      const n = use(o, 100 + i),
+      const n = use(o, o.z * 1000 + i),
         k = now - o.start,
         mv = tl.playing ? moveAt(o, k, S) : { opacity: 1, x: 0, y: 0 };
       if (o.type === 'blur') {
@@ -234,21 +272,30 @@ export function preview(tl) {
       }
       const m = media(o.src),
         b = inset(o, m, S);
-      put(n.v, b.cover ? box({}, m, S) : b);
+      const near = closer(o, b);
+      put(
+        n.v,
+        b.cover
+          ? box({ zoom: o.zoom, x: o.cropX, y: o.cropY }, m, S)
+          : { left: b.left - near.x, top: b.top - near.y, w: near.w, h: near.h },
+      );
+      const open = !b.cover && o.zoom > 1;
+      n.v.style.clipPath = open
+        ? `inset(${near.y}px ${near.w - b.w - near.x}px ${near.h - b.h - near.y}px ${near.x}px)`
+        : '';
+      n.v.style.transformOrigin = open ? `${near.x + b.w / 2}px ${near.y + b.h / 2}px` : '';
       n.v.style.transform = o.rotate ? `rotate(${o.rotate}deg)` : '';
       n.v.style.opacity = o.opacity ?? 1;
-      if (m.kind !== 'image') sync(n.v, (o.in || 0) + k, 1, o.volume ?? -60, tl.playing, o.muted);
+      if (m.kind !== 'image')
+        sync(
+          n.v,
+          (o.in || 0) + k * (o.speed || 1),
+          o.speed || 1,
+          loud(o, k, -60),
+          tl.playing,
+          o.muted || quiet(o.track),
+        );
     });
-    if (A.P.music?.file) {
-      let n = nodes.get('music');
-      if (!n) {
-        n = { sig: A.P.music.file, sound: true, e: new Audio(`/videos/${A.P.name}/${A.P.music.file}`) };
-        nodes.set('music', n);
-      }
-      live.add('music');
-      const d = n.e.duration;
-      if (d > 0) sync(n.e, now % d, 1, (A.P.music.level ?? -14) - 4, tl.playing, base('music').muted);
-    }
     for (const [id, n] of nodes)
       if (!live.has(id)) {
         if (n.sound) n.e.pause();

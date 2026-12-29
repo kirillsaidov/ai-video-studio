@@ -561,15 +561,7 @@ addEventListener('keydown', e => {
     !document.querySelector('dialog[open]') &&
     !e.target.closest('#term,#side,.pop,.pickbtn,select,textarea,input:not([type=range])')
   ) {
-    if ((e.ctrlKey || e.metaKey) && !e.altKey) return film.chord(e);
-    if (
-      !presses(e) &&
-      !e.ctrlKey &&
-      !e.metaKey &&
-      !e.altKey &&
-      !(e.target.matches('input') && e.code.startsWith('Arrow'))
-    )
-      film.key(e);
+    if (!presses(e) && !(e.target.matches('input') && /^(Arrow|Home|End)/.test(e.code))) film.key(e);
     return;
   }
   if (
@@ -679,6 +671,8 @@ const ui = panels({
   hint,
   mmss,
   refresh,
+  view: v => view(v),
+  cursor: () => film.time,
   keep(x) {
     if (x.name !== app.P?.name) return;
     app.P = { ...x, saved: app.P.saved };

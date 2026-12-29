@@ -33,7 +33,11 @@ For a trip: where and with whom, setting off, what happened, the high point, the
 The same `edit` works there for everything placed over the clips; the scenes themselves follow SCRIPT.md. See `edit <video>` without operations.
 
 ## Tracks and elements
-- The first track lies on top. Make a track for things that belong together, such as notes or subtitles, with a name the user understands. Hide or lock with `track-set`.
+- The first track lies on top and covers those below. Make as many as needed, for things that belong together, with names the user understands. Hide, mute, lock and reorder with `track-set`.
+- Videos can lie on any visual track (`"op":"picture"`): `width`, `x`, `y`, `speed`, `zoom` with `cropX`, `cropY`, own sound with `volume` (-60 = silent), `fadeIn`, `fadeOut`.
+- The main row (`main`: joined clips, or the scenes) is a track too. What lies below it shows where the main row is smaller (`scale`, `atX`, `atY`), transparent (`opacity`) or hidden:
+  a clip beside a background, two videos side by side. For scenes these belong to the whole row: `track-set main`.
+- `move` with `"track"` lifts a clip out of the main row, `"track":"main"` puts one in. `split` with `"all":true`, `remove` with `"close":true`, and `mark` for places you want to find again.
 - `lower` names a person or place, `callout` and `shape` arrow point at something, `highlight` darkens the rest, `blur` hides passwords and faces,
   `captions` writes what is said into the picture. One at a time is usually enough.
 - Fade in and out (`enter`, `leave`) quietly and the same way in the whole video.

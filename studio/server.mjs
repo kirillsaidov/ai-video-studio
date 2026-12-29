@@ -16,6 +16,7 @@ import * as A from '../engine/assistants.mjs';
 import * as Spend from '../engine/spend.mjs';
 import * as S from '../engine/services.mjs';
 import * as E from '../engine/edit.mjs';
+import * as Tunes from '../engine/tunes.mjs';
 import * as Chat from '../engine/chat.mjs';
 import * as M from '../engine/media.mjs';
 import * as F from '../engine/film.mjs';
@@ -462,6 +463,7 @@ const chapters = (T, fps = 30) => {
   }).join('\n');
 };
 const common = n => ({
+  music: E.musicOf(n),
   saved: Ver.status(n),
   options: O.values(n),
   extra: extra(n),
@@ -851,7 +853,7 @@ async function api(req, res, url, me) {
         };
       }
       if ('level' in x) set.music = { ...L.settings(n).music, level: Math.max(-40, Math.min(0, +x.level || 0)) };
-      if (x.music === null) set.music = undefined;
+      if (x.music === null) await E.useMusic(n, '');
       L.setSettings(n, set);
       return send(res, 200, project(n));
     }
@@ -957,8 +959,9 @@ async function api(req, res, url, me) {
           .match(/^(mp3|wav|m4a|ogg|opus|flac)$/) || [])[0];
       const b = await body(req, 3e8);
       if (!ext) throw Error('Use an mp3, wav, m4a, ogg, opus or flac file.');
-      const f = `audio/music-uploaded.${ext}`,
-        tmp = `${L.dir(n)}/build/music.${ext}`;
+      let f = `audio/music-uploaded.${ext}`;
+      for (let k = 2; fs.existsSync(`${L.dir(n)}/${f}`); k++) f = `audio/music-uploaded-${k}.${ext}`;
+      const tmp = `${L.dir(n)}/build/music.${ext}`;
       fs.mkdirSync(L.dir(n) + '/audio', { recursive: true });
       fs.mkdirSync(L.dir(n) + '/build', { recursive: true });
       fs.writeFileSync(tmp, b);
@@ -969,7 +972,8 @@ async function api(req, res, url, me) {
         throw e;
       }
       fs.renameSync(tmp, `${L.dir(n)}/${f}`);
-      L.setSettings(n, { music: { level: -14, ...L.settings(n).music, file: f, about: path.basename(x) } });
+      Tunes.record(n, { file: f, about: path.basename(x), seconds: Tunes.secondsOf(`${L.dir(n)}/${f}`) });
+      await Tunes.use(n, { file: f, about: path.basename(x) });
       return send(res, 200, project(n));
     }
     if (p[2] === 'upload' && POST) {
@@ -1071,8 +1075,17 @@ async function api(req, res, url, me) {
       const a = arg === undefined ? [] : [String(arg)];
       if (cmd === 'speak' && a[0] && !/^(all|\d+(:\d+)?)$/.test(a[0])) throw Error('Unknown sentence.');
       if (cmd === 'music') {
-        if (!/^(ambient|lofi|calm|energetic)$/.test(a[0])) throw Error('Choose a style.');
-        a.push(String(crypto.randomInt(1, 1e6)));
+        return send(
+          res,
+          200,
+          (
+            await Act.run(
+              'music.make',
+              { project: n, ...(arg && typeof arg === 'object' ? arg : { style: a[0] }) },
+              context(req, 'page'),
+            )
+          ).job,
+        );
       }
       if (cmd === 'compose' && !(a[0]?.trim().length > 3)) throw Error('Describe the music.');
       start(n, cmd, a);

@@ -5,7 +5,7 @@ import * as C from './config.mjs';
 import * as L from './lib.mjs';
 import * as E from './edit.mjs';
 import * as M from './media.mjs';
-import { TIDY, master } from './mix.mjs';
+import { TIDY, master, loudness } from './mix.mjs';
 import {
   SIZES,
   dims,
@@ -20,6 +20,8 @@ import {
   stacked,
   moves,
   blurBox,
+  windowOf,
+  closer,
 } from './layout.mjs';
 import * as Out from './output.mjs';
 const RATE = L.RATE;
@@ -39,9 +41,10 @@ function framed(c, m, [W, H]) {
   if (fit !== 'blur') return `${main},pad=${W}:${H}:${x}:${y}:black`;
   return `split[a][b];[b]scale=${W / 8}:${H / 8}:force_original_aspect_ratio=increase:${M.colors(m)},format=${m.kind === 'image' ? 'yuv444p' : 'yuv420p'},crop=${W / 8}:${H / 8},gblur=sigma=6,eq=brightness=-0.12,scale=${W}:${H}:flags=bicubic,setsar=1[bg];[a]${main}[fg];[bg][fg]overlay=${x}:${y}`;
 }
+// Two equal clips are one file, so the second waits for the first
+const making = new Map();
 async function segment(n, c, m, size, dir, o) {
   const FPS = o.fps,
-    ENC = Out.encoder(o),
     N = frames(c.length, FPS),
     S = dims(size, o.size),
     src = M.source(n, m),
@@ -66,8 +69,16 @@ async function segment(n, c, m, size, dir, o) {
       String(fs.statSync(src).mtimeMs),
     ),
     out = `${dir}/${key}.mp4`;
+  if (making.has(out)) return making.get(out);
   if (fs.existsSync(out)) return out;
-  const tmp = `${dir}/${key}.part.mp4`,
+  const p = piece(c, m, S, N, src, dir, key, out, o);
+  making.set(out, p);
+  return p.finally(() => making.delete(out));
+}
+async function piece(c, m, S, N, src, dir, key, out, o) {
+  const FPS = o.fps,
+    ENC = Out.encoder(o),
+    tmp = `${dir}/${key}.part.mp4`,
     sp = c.speed || 1;
   let vf = pre(m) + framed(c, m, S);
   if (m.kind === 'image') {
@@ -162,18 +173,75 @@ async function titles(n, e, l, size, dir, px = 1080) {
   return out;
 }
 // Things placed over the clips, the lowest track first: inputs and filters for one ffmpeg command
-function placed(n, l, media, pngs, size, only, o0, dir) {
+function placed(n, l, media, pngs, size, only, o0, dir, row = {}) {
   const FPS = o0.fps,
     S = dims(size, o0.size),
     [W, H] = S,
     inputs = [],
     chain = [],
-    still = only !== undefined;
-  let last = still ? 'base' : '0:v',
+    still = only !== undefined,
+    on = o => !still || (only >= o.start && only < o.end),
+    all = stacked(l.over).filter(on),
+    under = all.filter(o => o.z < l.main),
+    // The main row as it is seen: one piece for as long as its place stays the same
+    seen = [];
+  for (const c of l.clips) {
+    if (still ? c !== l.clips.findLast(x => only >= x.start - 1e-6) && l.clips.length > 1 : false) continue;
+    const w = windowOf(c, row, media[c.src], S),
+      p = seen.at(-1);
+    if (p && JSON.stringify(p.w) === JSON.stringify(w)) p.end = c.end;
+    else {
+      if (p) p.end = c.start;
+      seen.push({ w, start: c.start, end: c.end });
+    }
+  }
+  const main = still ? 'base' : '0:v',
+    open = row.hidden || under.length > 0 || seen.some(x => !x.w.plain);
+  let last = main,
     k = 1,
     j = 0;
-  for (const o of stacked(l.over)) {
-    if (still && !(only >= o.start && only < o.end)) continue;
+  if (open) {
+    chain.push(
+      `color=c=black:s=${W}x${H}:r=${FPS}:d=${still ? 1 : (l.duration + 1).toFixed(3)},format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[ground]`,
+    );
+    last = 'ground';
+  }
+  const theMain = () => {
+    if (!open) return;
+    // A still has a labelled input, and every label must be used
+    if (row.hidden) return void (still && chain.push(`[${main}]nullsink`));
+    const from = seen.length > 1 ? seen.map((_, i) => `[m${i}]`) : [`[${main}]`];
+    if (seen.length > 1) chain.push(`[${main}]split=${seen.length}${from.join('')}`);
+    seen.forEach(({ w, start, end }, i) => {
+      const c = w.crop,
+        kx = w.w / W,
+        ky = w.h / H,
+        cut = c.w < W || c.h < H,
+        when =
+          still || (seen.length < 2 && !i)
+            ? ''
+            : `:enable='between(t,${(start - 0.001).toFixed(4)},${(end - 0.001).toFixed(4)})'`;
+      chain.push(
+        `${from[i]}${[
+          cut && `crop=${c.w}:${c.h}:${c.left}:${c.top}`,
+          (kx < 1 || ky < 1) &&
+            `scale=${Math.round((c.w * kx) / 2) * 2}:${Math.round((c.h * ky) / 2) * 2}:flags=lanczos`,
+          w.opacity < 1 ? `format=yuva444p,colorchannelmixer=aa=${w.opacity}` : 'null',
+        ]
+          .filter(Boolean)
+          .join(',')}[w${i}]`,
+        `[${last}][w${i}]overlay=${w.left + Math.round((c.left * kx) / 2) * 2}:${w.top + Math.round((c.top * ky) / 2) * 2}:eof_action=pass:format=yuv420${when}[g${i}]`,
+      );
+      last = `g${i}`;
+    });
+  };
+  let done = false;
+  for (const o of [...all, null]) {
+    if (!done && (!o || o.z >= l.main)) {
+      theMain();
+      done = true;
+    }
+    if (!o) break;
     const s = o.start,
       d = Math.min(o.end, l.duration) - s;
     if (d <= 0) continue;
@@ -230,7 +298,8 @@ function placed(n, l, media, pngs, size, only, o0, dir) {
       f = `scale=out_color_matrix=bt709:out_range=tv,format=yuva444p${fades}`;
     } else {
       const q = media[o.src],
-        b = inset(o, q, S);
+        b = inset(o, q, S),
+        near = closer(o, b);
       x = b.left;
       y = b.top;
       const phone = q.kind === 'image' && /\.(avif|hei[cf])$/i.test(q.file);
@@ -240,16 +309,19 @@ function placed(n, l, media, pngs, size, only, o0, dir) {
       else
         inputs.push(
           '-ss',
-          String((o.in || 0) + (still ? only - s : 0)),
+          String((o.in || 0) + (still ? (only - s) * (o.speed || 1) : 0)),
           '-t',
-          still ? '1' : d.toFixed(3),
+          still ? '1' : (d * (o.speed || 1)).toFixed(3),
           '-i',
           M.source(n, q),
         );
       f =
         (phone ? `loop=${still ? 0 : Math.ceil(d * FPS)}:1:0,setpts=N/${FPS}/TB,` : '') +
         pre(q) +
-        (b.cover ? framed({}, q, S) : `scale=${b.w}:${b.h}:flags=lanczos:${M.colors(q)},setsar=1`) +
+        (b.cover
+          ? framed({ zoom: o.zoom, x: o.cropX, y: o.cropY }, q, S)
+          : `scale=${near.w}:${near.h}:flags=lanczos:${M.colors(q)},setsar=1${o.zoom > 1 ? `,crop=${b.w}:${b.h}:${near.x}:${near.y}` : ''}`) +
+        (o.speed && o.speed !== 1 && q.kind !== 'image' ? `,setpts=(PTS-STARTPTS)/${o.speed}` : '') +
         `,fps=${FPS}`;
       const a = ((o.rotate || 0) * Math.PI) / 180,
         op = o.opacity ?? 1;
@@ -365,9 +437,9 @@ async function picture(n, e, size, progress, o) {
 // Pictures of drawn scenes, with what lies over them on the tracks. Below 1080 lines there may be the narration, which stays.
 export async function cover(n, shots) {
   const e = E.load(n);
-  if (!e.over.length || !shots.length) return;
-  const l = layout(e),
-    media = E.media(n),
+  const l = layout(e);
+  if (!shots.length || !covered(e, l)) return;
+  const media = E.media(n),
     dir = `${L.dir(n)}/build/film`;
   fs.mkdirSync(dir, { recursive: true });
   const png = await titles(n, e, l, 'wide', dir);
@@ -381,6 +453,7 @@ export async function cover(n, shots) {
       Math.min(Math.max(0, s.time), l.duration - 1 / 30),
       { fps: 30, size: 1080 },
       dir,
+      e.base.video,
     );
     if (!p.chain.length) return;
     const out = s.file + '.over.png';
@@ -403,11 +476,14 @@ export async function cover(n, shots) {
     fs.renameSync(out, s.file);
   });
 }
+// Whether anything on the tracks changes the picture of the main row
+export const covered = (e, l) =>
+  stacked(l.over).length > 0 || ['hidden', 'scale', 'opacity'].some(k => e.base?.video?.[k] !== undefined);
 export async function overlay(n, e, l, media, size, dir, base, list, o, progress = () => {}) {
   const FPS = o.fps,
     ENC = Out.encoder(o),
     tag = tagOf(o),
-    p = placed(n, l, media, await titles(n, e, l, size, dir, o.size), size, undefined, o, dir);
+    p = placed(n, l, media, await titles(n, e, l, size, dir, o.size), size, undefined, o, dir, e.base?.video);
   if (!p.chain.length) return base;
   progress(0.8, 'Adding titles');
   const out = `${dir}/f-${L.hash('3', size, tag, ...list, JSON.stringify(p), ...p.inputs.filter(x => x.startsWith?.('/')).map(x => String(fs.statSync(x).mtimeMs)))}.mp4`;
@@ -469,6 +545,45 @@ async function stereo(file, from, len, filters = []) {
   const x = new Int16Array(b.length >> 1);
   for (let i = 0; i < x.length; i++) x[i] = b.readInt16LE(i * 2);
   return x;
+}
+// The sound of a thing on a track, with its speed, volume and fades
+const heardOf = (n, o, m, len) =>
+  stereo(M.source(n, m), o.in || 0, (len / RATE) * (o.speed || 1), [
+    ...tempo(o.speed || 1),
+    ...(o.volume ? [`volume=${o.volume}dB`] : []),
+  ]);
+// All music as one file, every piece as loud as the others, for master() to put under the voice
+export async function tune(n, l, dir) {
+  const S = l.over.filter(
+    o => o.type === 'music' && !o.muted && !o.hidden && o.start < l.duration && (o.volume ?? 0) > -60,
+  );
+  if (!S.length) return null;
+  const V = L.dir(n),
+    level = new Map();
+  for (const f of new Set(S.map(o => o.file))) {
+    if (!fs.existsSync(`${V}/${f}`)) throw Error(`The music ${f} is missing.`);
+    const i = +(await loudness(`${V}/${f}`)).input_i;
+    level.set(f, i > -70 ? i : -16);
+  }
+  const out = dir + '/music.wav',
+    parts = S.map((o, i) => {
+      const d = Math.min(o.end, l.duration) - o.start,
+        a = o.in || 0,
+        z = Math.min(o.fadeOut || 0, d),
+        ms = Math.round(o.start * 1000);
+      return `[${i}:a]aresample=${RATE},aformat=channel_layouts=stereo,atrim=${a.toFixed(3)}:${(a + d).toFixed(3)},asetpts=PTS-STARTPTS,volume=${(-20 - level.get(o.file) + (o.volume || 0)).toFixed(2)}dB${o.fadeIn ? `,afade=t=in:d=${Math.min(o.fadeIn, d)}` : ''}${z ? `,afade=t=out:st=${(d - z).toFixed(3)}:d=${z}` : ''}${ms ? `,adelay=${ms}:all=1` : ''}[p${i}]`;
+    });
+  await ff([
+    ...S.flatMap(o => [...(o.loop === false ? [] : ['-stream_loop', '-1']), '-i', `${V}/${o.file}`]),
+    '-filter_complex',
+    `${parts.join(';')};${S.map((_, i) => `[p${i}]`).join('')}amix=inputs=${S.length}:normalize=0:duration=longest,aresample=${RATE}:async=1:first_pts=0,apad,atrim=0:${l.duration.toFixed(3)}[a]`,
+    '-map',
+    '[a]',
+    '-c:a',
+    'pcm_f32le',
+    out,
+  ]);
+  return out;
 }
 function lay(bus, x, start, count, fadeIn, fadeOut) {
   const o = Math.round(start * RATE),
@@ -534,17 +649,14 @@ async function sound(n, e, FPS) {
         g = 10 ** ((o.volume || 0) / 20),
         x = new Int16Array(y.length * 2);
       for (let i = 0; i < y.length; i++) x[i * 2] = x[i * 2 + 1] = Math.max(-32768, Math.min(32767, y[i] * g));
-      lay(talk, x, o.start, len, 0, 0);
+      lay(talk, x, o.start, len, o.fadeIn || 0, o.fadeOut || 0);
       voices++;
-    } else if ((o.type === 'sound' || (o.type === 'picture' && o.volume !== undefined)) && media[o.src].audio)
-      lay(
-        cam,
-        await stereo(M.source(n, media[o.src]), o.in || 0, len / RATE, o.volume ? [`volume=${o.volume}dB`] : []),
-        o.start,
-        len,
-        0.05,
-        0.3,
-      );
+    } else if (
+      (o.type === 'sound' || (o.type === 'picture' && o.volume !== undefined)) &&
+      media[o.src].audio &&
+      (o.volume ?? 0) > -60
+    )
+      lay(cam, await heardOf(n, o, media[o.src], len), o.start, len, o.fadeIn ?? 0.05, o.fadeOut ?? 0.3);
   }
   const a = dir + '/camera.wav',
     v = dir + '/voice.wav',
@@ -654,7 +766,8 @@ export const problems = n => {
     if (o.hidden || o.muted) continue;
     if (o.type === 'voice' && !o.file) out.push(`Voice-over ${o.id} has no voice yet: "${o.text.slice(0, 50)}"`);
     if (o.start >= l.duration) out.push(`${o.id} starts after the end of the video.`);
-    else if (o.end > l.duration + 0.05 && o.type !== 'sound') out.push(`${o.id} is cut off by the end of the video.`);
+    else if (o.end > l.duration + 0.05 && !['sound', 'music'].includes(o.type))
+      out.push(`${o.id} is cut off by the end of the video.`);
   }
   const v = l.over.filter(o => o.type === 'voice' && !o.muted && !o.hidden);
   for (let i = 1; i < v.length; i++)
@@ -688,14 +801,7 @@ export async function withSounds(n, l, wav, seconds, dir) {
   for (const o of S) {
     const len = Math.round((Math.min(o.end, l.duration) - o.start) * RATE);
     if (len > 0 && (o.volume ?? 0) > -60)
-      lay(
-        bus,
-        await stereo(M.source(n, media[o.src]), o.in || 0, len / RATE, o.volume ? [`volume=${o.volume}dB`] : []),
-        o.start,
-        len,
-        0.05,
-        0.3,
-      );
+      lay(bus, await heardOf(n, o, media[o.src], len), o.start, len, o.fadeIn ?? 0.05, o.fadeOut ?? 0.3);
   }
   const a = dir + '/sounds.wav',
     out = dir + '/sound.wav';
@@ -722,11 +828,11 @@ export async function render(n, progress = () => {}, want = {}) {
   if (bad.length) throw Error(bad.slice(0, 5).join('\n'));
   const V = L.dir(n),
     l = layout(e),
-    sizes = sizesOf(e),
-    mu = L.settings(n).music;
+    sizes = sizesOf(e);
   fs.mkdirSync(V + '/output', { recursive: true });
   fs.mkdirSync(V + '/build/film', { recursive: true });
-  const wav = await sound(n, e, o.fps);
+  const wav = await sound(n, e, o.fps),
+    music = await tune(n, l, V + '/build/film');
   let main;
   for (const [i, size] of sizes.entries()) {
     const p = (x, t) => progress(((i + x) / sizes.length) * 0.97, sizes.length > 1 ? `${t} (${size})` : t),
@@ -739,8 +845,8 @@ export async function render(n, progress = () => {}, want = {}) {
       picture: pic,
       sound: wav,
       seconds: l.duration,
-      music: mu?.file && !e.base?.music?.muted && `${V}/${mu.file}`,
-      level: mu?.level ?? -14,
+      music,
+      level: L.settings(n).music?.level ?? -14,
       out: tmp,
       quiet: true,
     });
@@ -781,7 +887,7 @@ export async function stills(n, times, size) {
     const t = Math.min(Math.max(0, t0), l.duration - 1 / (e.fps || 30)),
       { clip: c, source } = at(l, t),
       m = media[c.src],
-      p = placed(n, l, media, png, S, t, { fps: e.fps || 30, size: 1080 }, film),
+      p = placed(n, l, media, png, S, t, { fps: e.fps || 30, size: 1080 }, film, e.base?.video),
       f = `${dir}/${t.toFixed(2).padStart(7, '0')}.jpg`;
     await ff([
       ...(m.kind === 'image' ? [] : ['-ss', Math.min(source, Math.max(0, m.duration - 0.1)).toFixed(3)]),

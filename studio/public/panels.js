@@ -1,5 +1,5 @@
 // Editing a sentence, uploads, generated voice, music and publishing. A is what app.js shares.
-import { css } from '/studio/ui.js';
+import { ask, css, iconButton, menu, toast } from '/studio/ui.js';
 const RATE = 48000;
 export function panels(A) {
   const { $, el, api, post } = A,
@@ -420,82 +420,351 @@ export function panels(A) {
     await post(url('render'), { cmd, ...(arg === undefined ? {} : { arg }) });
     A.pollJob();
   };
-  function music() {
+  // ---- music: what lies under the video, making pieces, and all pieces of the project
+  const AUTO = 'Let the number decide',
+    wishes = {
+      style: 'ambient',
+      seed: '',
+      keep: false,
+      bpm: '',
+      key: '',
+      mood: '',
+      energy: '',
+      busy: '',
+      length: '90',
+      off: [],
+    },
+    GROUPS = [
+      ['Quiet', ['ambient', 'calm', 'piano', 'meditation', 'acoustic']],
+      ['With a beat', ['lofi', 'hip-hop', 'jazz', 'funk', 'corporate', 'energetic']],
+      ['Electronic', ['synthwave', 'house', 'techno', 'drum-and-bass', '8-bit']],
+      ['Film', ['cinematic', 'suspense']],
+    ],
+    PLAYS = [
+      ['pad', 'Background'],
+      ['chords', 'Chords'],
+      ['melody', 'Melody'],
+      ['bass', 'Bass'],
+      ['drums', 'Drums'],
+    ];
+  let tunes = null,
+    fresh = ''; // the piece just made
+  const say = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`,
+    seen = () => !$('music').hidden && !!A.P;
+  async function music() {
+    const box = $('music'),
+      n = A.P.name;
+    if (tunes?.project !== n) {
+      box.replaceChildren(el('h2', '', 'Music'));
+      tunes = null;
+    }
+    let x;
+    try {
+      x = await A.act('music.list', { project: n });
+    } catch (e) {
+      box.replaceChildren(el('h2', '', 'Music'), el('p', 'bad', e.message));
+      return;
+    }
+    if (A.P?.name !== n) return;
+    // Nothing is drawn again while nothing changed, so what plays keeps playing and what is typed stays
+    const sig = JSON.stringify([n, x.pieces, A.P.music, A.P.speech]);
+    if (tunes?.sig === sig && box.childElementCount > 1) return;
+    tunes = { project: n, sig, ...x };
+    drawMusic(box);
+  }
+  const make = async x => {
+    const before = new Set(tunes.pieces.map(p => p.file));
+    await A.act('music.make', { project: A.P.name, ...x });
+    fresh = before;
+    A.pollJob();
+  };
+  function drawMusic(box) {
     const m = A.P.music,
-      box = $('music');
+      typed = box.querySelector('textarea')?.value || '',
+      names = Object.fromEntries(tunes.styles.map(s => [s.style, s]));
     err = el('p', 'bad');
-    box.replaceChildren(el('h2', '', 'Background music'));
-    if (m?.file) {
-      const au = el('audio');
-      au.controls = true;
-      au.src = `/videos/${A.P.name}/${m.file}?${A.P.version}`;
-      const lv = el('input');
+    const all = el('div', 'musicpage'),
+      left = el('div'),
+      right = el('div');
+    // what is used
+    left.append(el('h3', '', 'Under the video'));
+    if (m?.pieces?.length || m?.file) {
+      const one = m.pieces.length < 2,
+        p = tunes.pieces.find(p => p.file === m.file),
+        lv = el('input'),
+        o = el('output', '', (m.level ?? -14) + ' dB'),
+        l = el('label', 'prop', 'Level compared with your voice');
       lv.type = 'range';
       lv.min = -30;
       lv.max = -6;
       lv.value = m.level ?? -14;
-      const o = el('output', '', lv.value + ' dB');
       lv.oninput = () => (o.textContent = lv.value + ' dB');
       lv.onchange = () => busy(lv, err, async () => A.refresh(await post(url('settings'), { level: +lv.value })));
-      const l = el('label', '', 'Level compared with your voice ');
       l.append(lv, o);
-      box.append(
-        el('p', 'dim', m.about || m.file),
-        au,
+      left.append(
+        el('p', '', one ? (p?.about ?? m.about) : `${m.pieces.length} pieces on the tracks`),
         l,
-        el(
-          'p',
-          'dim',
-          'It repeats to the end of the video, fades in and out, and gets quieter while someone speaks. Play the video under Tracks to hear them together.',
+        el('p', 'dim', 'Music gets quieter while someone speaks. Move, split, trim and fade it under Tracks.'),
+        row(
+          btn('Show on the tracks', () => A.view(A.P.kind === 'footage' ? 'record' : 'tracks')),
+          btn('Use no music', async () => A.refresh(await post(url('settings'), { music: null }))),
         ),
-        row(btn('Use no music', async () => A.refresh(await post(url('settings'), { music: null })))),
       );
-    } else box.append(el('p', 'dim', 'No music. Add some, or leave the video with voice only.'));
-    const st = el('select');
-    for (const [v, t] of [
-      ['ambient', 'Ambient: slow, open chords'],
-      ['lofi', 'Lofi: soft beat'],
-      ['calm', 'Calm: gentle notes'],
-      ['energetic', 'Energetic: fast beat'],
-    ])
-      st.append(new Option(t, v));
-    st.setAttribute('aria-label', 'Style');
-    box.append(el('p', 'dim', 'The assistant can choose or make music that fits, if you ask it. Or do it here.'));
-    const f = el('input');
-    f.type = 'file';
-    f.accept = 'audio/*';
-    f.setAttribute('aria-label', 'Music file');
-    box.append(
-      el('h3', '', 'Upload a track'),
+    } else left.append(el('p', 'dim', 'No music yet.'));
+    // making one
+    const f = el('form', 'maker'),
+      field = (label, node, more) => {
+        const l = el('label', 'field', label);
+        l.append(node);
+        if (more) l.append(more);
+        f.append(l);
+        return node;
+      },
+      pick = (label, k, list) => {
+        const s = el('select');
+        for (const [v, t] of list) s.append(new Option(t, v));
+        s.value = wishes[k];
+        s.onchange = () => (wishes[k] = s.value);
+        return field(label, s);
+      },
+      st = el('select'),
+      hint = el('span', 'dim');
+    for (const [g, l] of GROUPS) {
+      const u = el('optgroup');
+      u.label = g;
+      for (const v of l) u.append(new Option(names[v].name, v));
+      st.append(u);
+    }
+    st.value = wishes.style;
+    const speed = el('input'),
+      told = () => {
+        const s = names[wishes.style];
+        hint.textContent = s.about;
+        speed.placeholder = `${s.bpm[0]} to ${s.bpm[1]}`;
+      };
+    st.onchange = () => {
+      wishes.style = st.value;
+      told();
+    };
+    field('Style', st, hint);
+    const seed = el('input'),
+      dice = el('button', '', 'New number'),
+      keep = el('input'),
+      lock = el('label', 'tick'),
+      line = el('span', 'row');
+    seed.inputMode = 'numeric';
+    seed.placeholder = 'A new one every time';
+    seed.value = wishes.seed;
+    seed.oninput = () => {
+      wishes.seed = seed.value = seed.value.replace(/\D/g, '').slice(0, 9);
+      wishes.keep = keep.checked = !!seed.value;
+    };
+    dice.type = 'button';
+    dice.onclick = () => {
+      wishes.seed = seed.value = String(1 + Math.floor(Math.random() * 999999));
+      wishes.keep = keep.checked = true;
+    };
+    keep.type = 'checkbox';
+    keep.checked = wishes.keep;
+    keep.onchange = () => {
+      wishes.keep = keep.checked;
+      if (!keep.checked) wishes.seed = seed.value = '';
+      else if (!seed.value) dice.click();
+    };
+    lock.append(keep, 'Keep this number');
+    line.append(seed, dice);
+    field('Number of the piece (seed)', line);
+    f.append(
+      lock,
+      el(
+        'p',
+        'dim wide',
+        'The same settings with the same number always give the same piece. Without a number, every press gives a new one.',
+      ),
+    );
+    speed.inputMode = 'numeric';
+    speed.value = wishes.bpm;
+    speed.oninput = () => (wishes.bpm = speed.value.trim());
+    field('Speed (beats a minute)', speed);
+    told();
+    pick('Length', 'length', [
+      ['30', '30 seconds, repeated'],
+      ['60', '1 minute, repeated'],
+      ['90', '1:30, repeated'],
+      ['180', '3 minutes, repeated'],
+      ['video', 'As long as the video'],
+    ]);
+    pick('Mood', 'mood', [
+      ['', AUTO],
+      ['bright', 'Bright (major)'],
+      ['dark', 'Dark (minor)'],
+    ]);
+    pick('Key', 'key', [
+      ['', AUTO],
+      ...['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'].map(k => [k, k]),
+    ]);
+    const usual = [
+      ['', 'Usual for the style'],
+      ['low', 'Low'],
+      ['medium', 'Medium'],
+      ['high', 'High'],
+    ];
+    pick('Energy of the drums', 'energy', usual);
+    pick('How many notes', 'busy', usual);
+    const parts = el('fieldset', 'wide row');
+    parts.append(el('legend', '', 'What plays'));
+    for (const [k, t] of PLAYS) {
+      const l = el('label', 'tick'),
+        i = el('input');
+      i.type = 'checkbox';
+      i.checked = !wishes.off.includes(k);
+      i.onchange = () => (wishes.off = i.checked ? wishes.off.filter(x => x !== k) : [...wishes.off, k]);
+      l.append(i, t);
+      parts.append(l);
+    }
+    const go = el('button', 'primary', 'Make music');
+    f.onsubmit = e => {
+      e.preventDefault();
+      busy(go, err, () => {
+        if (wishes.off.length === PLAYS.length) throw Error('Something has to play.');
+        const num = v => (v === '' ? undefined : +v);
+        return make({
+          style: wishes.style,
+          seed: num(wishes.seed),
+          bpm: num(wishes.bpm),
+          length: wishes.length,
+          ...Object.fromEntries(['key', 'mood', 'energy', 'busy'].filter(k => wishes[k]).map(k => [k, wishes[k]])),
+          ...(wishes.off.length ? { parts: PLAYS.map(p => p[0]).filter(k => !wishes.off.includes(k)) } : {}),
+        });
+      });
+    };
+    f.append(parts, row(go));
+    left.append(
+      el('h3', '', 'Make music here'),
+      el('p', 'dim', 'Free, made on this computer, and yours to publish. You can also ask the assistant.'),
+      f,
+    );
+    const up = el('input');
+    up.type = 'file';
+    up.accept = 'audio/*';
+    up.setAttribute('aria-label', 'Music file');
+    left.append(
+      el('h3', '', 'Upload music'),
       el('p', 'dim', 'Use music you have the right to publish.'),
       row(
-        f,
+        up,
         btn('Upload', async () => {
-          if (!f.files[0]) throw Error('Choose a file first.');
-          A.refresh(await send(url('music?name=' + encodeURIComponent(f.files[0].name)), f.files[0]));
+          if (!up.files[0]) throw Error('Choose a file first.');
+          const x = await send(url('music?name=' + encodeURIComponent(up.files[0].name)), up.files[0]);
+          A.refresh(x);
+          await music();
         }),
-      ),
-      el('h3', '', 'Make a simple track here'),
-      el('p', 'dim', 'Free and made on this computer. Every press gives a new piece.'),
-      row(
-        st,
-        btn('Make track', () => job('music', st.value)),
       ),
     );
     if (A.P.speech.includes('elevenlabs')) {
       const t = el('textarea');
       t.rows = 3;
+      t.value = typed;
       t.placeholder = 'Warm lofi with soft piano and light drums, relaxed, no big changes';
       t.setAttribute('aria-label', 'Description of the music');
-      box.append(
+      left.append(
         el('h3', '', 'Compose with ElevenLabs'),
         el('p', 'dim', 'Instrumental, as long as the video, up to 5 minutes. Charged to your account.'),
         t,
         row(btn('Compose', () => job('compose', t.value))),
       );
     }
-    box.append(err);
+    // all pieces
+    right.append(el('h3', '', 'Music in this project'));
+    if (!tunes.pieces.length)
+      right.append(el('p', 'dim', 'What you make or upload is listed here. Nothing is replaced.'));
+    const ul = el('ul', 'tunes');
+    for (const p of tunes.pieces) {
+      const li = el('li', fresh && !fresh.has(p.file) ? 'fresh' : ''),
+        au = el('audio'),
+        more = iconButton('more', 'More for ' + p.about, () =>
+          menu(more, [
+            p.style && { text: 'Make a variation', run: () => make({ like: p.file }).catch(wrong) },
+            p.style && {
+              text: 'Change its settings',
+              run() {
+                Object.assign(wishes, {
+                  style: p.style,
+                  seed: String(p.seed),
+                  keep: true,
+                  bpm: String(p.old ? '' : p.bpm || ''),
+                  key: p.key || '',
+                  mood: p.mood || '',
+                  energy: p.energy || '',
+                  busy: p.busy || '',
+                  length: ['30', '60', '90', '180'].includes(String(p.asked)) ? String(p.asked) : '90',
+                  off: p.parts ? PLAYS.map(x => x[0]).filter(k => !p.parts.includes(k)) : [],
+                });
+                drawMusic(box);
+                box.querySelector('.maker').scrollIntoView({ block: 'nearest' });
+              },
+            },
+            p.style && {
+              text: 'Copy its number',
+              run: () => navigator.clipboard.writeText(String(p.seed)).then(() => toast('Copied: ' + p.seed), wrong),
+            },
+            p.style && null,
+            {
+              text: 'Delete',
+              danger: true,
+              run: async () => {
+                try {
+                  const x = await A.act('files.delete', { project: A.P.name, file: p.file });
+                  if (x.confirm) {
+                    if (!(await ask(x.danger, { title: 'Delete the music?', yes: 'Delete', danger: true }))) return;
+                    await A.act('files.delete', { project: A.P.name, file: p.file, confirm: true });
+                  }
+                  A.refresh(await api('projects/' + A.P.name));
+                  await music();
+                } catch (e) {
+                  wrong(e);
+                }
+              },
+            },
+          ]),
+        );
+      au.controls = true;
+      au.preload = 'metadata';
+      au.src = `/videos/${A.P.name}/${p.file.split('/').map(encodeURIComponent).join('/')}?${p.at}`;
+      const head = el('div', 'row');
+      head.append(el('b', 'grow', p.about), el('span', 'dim num', p.seconds ? say(p.seconds) : ''), more);
+      const put = async (o, text) => {
+        await A.act('music.use', { project: A.P.name, file: p.file, ...o });
+        A.refresh(await api('projects/' + A.P.name));
+        await music();
+        toast(text);
+      };
+      const at = A.cursor();
+      li.append(
+        head,
+        au,
+        row(
+          p.used ? el('span', 'badge', 'Used in the video') : '',
+          btn(p.used ? 'Use only this' : 'Use for the whole video', () =>
+            put({}, 'This is the music of the video now.'),
+          ),
+          btn(`Put at the cursor (${say(at)})`, () =>
+            put(
+              { time: at, ...(p.seconds ? { seconds: p.seconds } : {}) },
+              'It lies on the music track. Move it there.',
+            ),
+          ),
+        ),
+      );
+      ul.append(li);
+    }
+    right.append(ul);
+    all.append(left, right);
+    box.replaceChildren(el('h2', '', 'Music'), err, all);
   }
+  const wrong = e => {
+    err.textContent = e.message;
+  };
 
   // ---- publish
   let dirty = new Set(),
@@ -619,7 +888,7 @@ export function panels(A) {
     },
     show() {
       if (!A.P) return;
-      if (!$('music').hidden && !$('music').querySelector('textarea')?.value) music();
+      if (seen()) music();
       if (!$('publish').hidden && !dirty.size) publish();
     },
     busy: () => !!dirty.size && !$('publish').hidden,

@@ -1,5 +1,5 @@
 // The AI panel: its tabs, the terminal, and its width
-import { css, el, getLook, icon, iconButton } from '/studio/ui.js';
+import { css, el, getLook, icon, iconButton, resizer } from '/studio/ui.js';
 export function sidePanel(app) {
   const { may, $ } = app;
 
@@ -159,15 +159,26 @@ export function sidePanel(app) {
     if (on) drawer('');
     side(on);
   };
-  const width = w => $('work').style.setProperty('--side', Math.max(280, Math.min(innerWidth - 620, w)) + 'px');
-  $('grip').onpointerdown = e => {
-    e.target.setPointerCapture(e.pointerId);
-    e.target.onpointermove = m => width(innerWidth - m.clientX);
-    e.target.onpointerup = u => {
-      e.target.onpointermove = null;
-      localStorage.width = innerWidth - u.clientX;
-    };
-  };
-  if (localStorage.width) width(+localStorage.width);
+  // The width of the assistant and of the list of scenes
+  if (localStorage.width) {
+    localStorage['size:side'] ??= Math.round(localStorage.width); // as it was kept before
+    localStorage.removeItem('width');
+  }
+  resizer($('grip'), {
+    name: 'side',
+    label: 'Width of the assistant',
+    side: 'left',
+    min: 280,
+    max: () => Math.max(280, innerWidth - 620),
+    size: () => $('side').offsetWidth,
+  });
+  resizer($('center'), {
+    name: 'scenes',
+    label: 'Width of the list of scenes',
+    side: 'right',
+    min: 160,
+    max: () => $('work').clientWidth * 0.4,
+    size: () => $('scenes').offsetWidth,
+  });
   return { aiTabs, closeTerm, drawer, openTerm, side, small, termTheme };
 }

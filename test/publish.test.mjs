@@ -10,7 +10,9 @@ test('generated voice, music, thumbnail, final video and downloads', async () =>
   try {
     await ready(p);
     const launch = async sel => {
-        const w = p.waitForResponse(r => r.url().endsWith('/render') && r.request().method() === 'POST');
+        const w = p.waitForResponse(
+          r => /\/(render|do\/music\.make)$/.test(r.url()) && r.request().method() === 'POST',
+        );
         await p.click(sel);
         const r = await w;
         assert.ok(r.ok(), await r.text());
@@ -48,17 +50,24 @@ test('generated voice, music, thumbnail, final video and downloads', async () =>
     j = await launch('#ggo');
     assert.equal(j.state, 'done', j.error);
     await p.click('[data-view=music]');
-    await p.selectOption('#music select', 'calm');
-    j = await launch('text=Make track');
+    await p.selectOption('#music select >> nth=0', 'calm');
+    j = await launch('text="Make music"');
     assert.match((await proj()).music.file, /^audio\/music-calm-\d+\.wav$/);
     ff('-f', 'lavfi', '-i', 'sine=300:d=12', s.dir + '/m.mp3');
     await p.setInputFiles('#music input[type=file]', s.dir + '/m.mp3');
     await p.click('#music >> text="Upload"');
     await p.waitForTimeout(1200);
-    assert.equal((await proj()).music.file, 'audio/music-uploaded.mp3');
+    const pieces = async () => (await s.api('do/music.list', { project: (await proj()).name })).pieces.map(x => x.file);
+    assert.match((await proj()).music.file, /music-calm/, 'an upload replaces nothing by itself');
+    assert.ok((await pieces()).includes('audio/music-uploaded.mp3'));
     await p.fill('#music textarea', 'soft piano and light drums');
     j = await launch('text="Compose"');
-    assert.equal((await proj()).music.file, 'audio/music-composed.mp3', j.error);
+    assert.ok((await pieces()).includes('audio/music-composed.mp3'), j.error);
+    await p.locator('.tunes li', { hasText: 'soft piano' }).getByText('Use for the whole video').click();
+    await p.waitForFunction(() =>
+      document.querySelector('.tunes .badge')?.closest('li').textContent.includes('soft piano'),
+    );
+    assert.equal((await proj()).music.file, 'audio/music-composed.mp3');
     await p.click('[data-view=publish]');
     await p.fill('#publish input >> nth=0', 'My title');
     await p.fill('#publish textarea', 'About this');

@@ -71,7 +71,50 @@ export function properties(tl) {
     if (tl.more.size > 1) {
       const r = el('div', 'row');
       r.append(button('Duplicate', tl.copies), button('Delete', tl.remove, 'danger'));
-      p.append(el('h3', '', `${tl.more.size} things chosen`), el('p', 'dim', 'Drag one of them to move all.'), r);
+      p.append(
+        el('h3', '', `${tl.more.size} things chosen`),
+        el('p', 'dim', 'Drag one of them to move all, also to other tracks.'),
+        r,
+      );
+      return;
+    }
+    if (!o && tl.row === 'main' && scripted() && tl.L.clips.length) {
+      const b = tl.base('video'),
+        slide = (label, k, min, dflt) => {
+          const l = el('label', 'prop', label),
+            i = el('input'),
+            n = el('output'),
+            f = () => (n.textContent = Math.round(i.value * 100) + '%');
+          i.type = 'range';
+          Object.assign(i, { min, max: 1, step: 0.01 });
+          i.value = b[k] ?? dflt;
+          i.oninput = () => {
+            f();
+            (tl.V.edit.base.video ||= {})[k] = +i.value;
+            tl.paint();
+          };
+          i.onchange = () => go({ op: 'track-set', id: 'main', [k]: +i.value });
+          f();
+          l.append(i, n);
+          p.append(l);
+        };
+      p.append(
+        el('h3', '', 'Scenes'),
+        el(
+          'p',
+          'dim',
+          'Size and place of all scenes. Tracks below the scenes are seen where the scenes leave room or are transparent.',
+        ),
+      );
+      slide('Size', 'scale', 0.1, 1);
+      slide('Left or right', 'atX', 0, 0.5);
+      slide('Up or down', 'atY', 0, 0.5);
+      slide('Visible', 'opacity', 0, 1);
+      p.append(
+        button('Usual place', () =>
+          edit({ op: 'track-set', id: 'main', scale: null, atX: null, atY: null, opacity: null }),
+        ),
+      );
       return;
     }
     if (!o) {
@@ -170,7 +213,7 @@ export function properties(tl) {
       i.oninput = () => {
         f();
         const x = raw(o.id);
-        if (x && !['speed', 'volume', 'fade', 'enterTime', 'leaveTime'].includes(k)) {
+        if (x && !['speed', 'volume', 'fade', 'fadeIn', 'fadeOut', 'enterTime', 'leaveTime'].includes(k)) {
           x[k] = +i.value;
           tl.L = layout(tl.V.edit);
           tl.paint();
@@ -204,6 +247,22 @@ export function properties(tl) {
         l.append(i, label);
         p.append(l);
       };
+    const fold = (label, open) => {
+      const d = el('details', 'fold'),
+        s = el('summary', '', label);
+      d.open = folds.has(label);
+      d.ontoggle = () => (d.open ? folds.add(label) : folds.delete(label));
+      d.append(s);
+      p.append = (...x) => d.append(...x);
+      open();
+      delete p.append;
+      p.append(d);
+    };
+    const fades = () => {
+      const sec = v => (v ? v + ' s' : 'None');
+      range('Fades in', 'fadeIn', 0, 15, 0.1, 0, sec);
+      range('Fades out', 'fadeOut', 0, 15, 0.1, 0, sec);
+    };
     p.append(el('h3', '', o.type ? (o.type === 'shape' ? SHAPES[o.shape] : KINDS[o.type]) : o.src));
     const m = media(o.src);
     if (!o.type) {
@@ -245,6 +304,14 @@ export function properties(tl) {
         tick('Stabilize', 'stabilize');
         if (o.stabilize) p.append(el('p', 'dim', 'You will see this in the finished video, not in the preview.'));
       }
+      fold('Size and place in the video', () => {
+        const pct = v => Math.round(v * 100) + '%';
+        range('Size', 'scale', 0.05, 1, 0.01, 1, pct);
+        range('Place: left or right', 'atX', 0, 1, 0.01, 0.5, pct);
+        range('Place: up or down', 'atY', 0, 1, 0.01, 0.5, pct);
+        range('Visible', 'opacity', 0, 1, 0.05, 1, pct);
+        p.append(el('p', 'dim', 'What lies on tracks below the main row is seen around it and through it.'));
+      });
     }
     if (isOver(o)) {
       const pct = v => Math.round(v * 100) + '%',
@@ -345,19 +412,19 @@ export function properties(tl) {
       }
       if (has('highlight')) range('Darkness outside', 'dim', 0, 1, 0.05, 0.65, pct);
       if (has('blur')) range('Strength', 'amount', 4, 80, 1, 24);
-      if (has('picture') && m.audio) range('Volume', 'volume', -60, 20, 1, -60, db);
-      const fold = (label, open) => {
-        const d = el('details', 'fold'),
-          s = el('summary', '', label);
-        d.open = folds.has(label);
-        d.ontoggle = () => (d.open ? folds.add(label) : folds.delete(label));
-        d.append(s);
-        p.append = (...x) => d.append(...x);
-        open();
-        delete p.append;
-        p.append(d);
-      };
-      if (!has('voice', 'sound')) {
+      if (has('picture')) {
+        if (m.kind !== 'image') range('Speed', 'speed', 0.25, 8, 0.05, 1, v => v + '×');
+        if (m.audio) {
+          range('Volume', 'volume', -60, 20, 1, -60, db);
+          if ((o.volume ?? -60) > -60) fades();
+        }
+        fold('Part of the picture', () => {
+          range('Zoom', 'zoom', 1, 4, 0.05, 1, v => v + '×');
+          range('Shows: left or right', 'cropX', 0, 1, 0.01, 0.5, pct);
+          range('Shows: up or down', 'cropY', 0, 1, 0.01, 0.5, pct);
+        });
+      }
+      if (!has('voice', 'sound', 'music')) {
         if (!has('background'))
           fold('Place', () => {
             if (!LINES(o)) {
@@ -419,7 +486,36 @@ export function properties(tl) {
         });
       if (T === 'blur') p.append(el('p', 'dim', 'The blur is part of the finished video, so nobody can take it off.'));
     }
-    if (o.type === 'sound') range('Volume', 'volume', -60, 20, 1, 0, db);
+    if (o.type === 'sound') {
+      range('Volume', 'volume', -60, 20, 1, 0, db);
+      fades();
+    }
+    if (o.type === 'music') {
+      p.append(el('p', 'dim', `${o.about || o.file.split('/').pop()}. It gets quieter when somebody speaks.`));
+      range('Volume', 'volume', -30, 20, 1, 0, v => (v ? db(v) : 'Usual'));
+      fades();
+      const again = el('input'),
+        whole = el('input');
+      for (const [i, label, on, f] of [
+        [again, 'Repeat when it ends', o.loop !== false, () => set('loop', again.checked)],
+        [
+          whole,
+          'Over the whole video',
+          !!o.whole,
+          () => (whole.checked ? set('whole', true) : set('dur', o.end - o.start)),
+        ],
+      ]) {
+        i.type = 'checkbox';
+        i.checked = on;
+        i.onchange = f;
+        const l = el('label', 'prop tick');
+        l.append(i, label);
+        p.append(l);
+      }
+      const r = el('div', 'row');
+      r.append(button('Other music', () => A.view('music')));
+      p.append(r);
+    }
     if (o.type === 'voice') {
       area('Text', 'text', 5);
       p.append(
@@ -431,7 +527,10 @@ export function properties(tl) {
             : 'No voice yet. Record, upload or generate it.',
         ),
       );
-      if (o.file) range('Volume', 'volume', -30, 20, 1, 0, db);
+      if (o.file) {
+        range('Volume', 'volume', -30, 20, 1, 0, db);
+        fades();
+      }
       const f = el('input');
       f.type = 'file';
       f.accept = 'audio/*';

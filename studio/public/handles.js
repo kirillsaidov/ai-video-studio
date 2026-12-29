@@ -18,7 +18,7 @@ export function handles(T) {
     lim = (v, a, b) => Math.max(a, Math.min(b, v));
   function area(o) {
     const [w, h] = W();
-    if (['background'].includes(o.type) || !o.type || ['voice', 'sound', 'said'].includes(o.type)) return null;
+    if (['background'].includes(o.type) || !o.type || ['voice', 'sound', 'music', 'said'].includes(o.type)) return null;
     if (o.type === 'picture') {
       const b = inset(o, T.media(o.src), [w, h]);
       return { x: b.left + b.w / 2, y: b.top + b.h / 2, w: b.w, h: b.h, turn: o.rotate || 0, cover: b.cover };

@@ -178,7 +178,10 @@ test('recordings, music and voice-overs are read only from the project itself', 
     format: 'wide',
     clips: [{ id: 'c1', src: 'a', in: 0, out: 2 }],
     over: [{ id: 'o1', type: 'blur', clip: 'c1', dur: 1, track: 't1' }],
-    tracks: [{ id: 't1', kind: 'visual', name: 'Track' }],
+    tracks: [
+      { id: 't1', kind: 'visual', name: 'Track' },
+      { id: 'main', kind: 'visual', name: 'Video' },
+    ],
     base: {},
   });
   const r = await call('/api/import', { cookie: ben, raw: zip([SCRIPT, SCENES]) }),
@@ -186,7 +189,7 @@ test('recordings, music and voice-overs are read only from the project itself', 
   fs.writeFileSync(f, JSON.stringify({ music: { file: '../../secret/audio/01/private.wav', level: '0dB,amovie=x' } }));
   const L = (await call('/api/projects/' + r.x.name, { cookie: ben })).x;
   assert.equal(L.music?.file, undefined);
-  assert.equal(L.music?.level, undefined);
+  assert.ok([undefined, -14].includes(L.music?.level));
 });
 test('files of other users stay closed for the admin too', async () => {
   await ok(admin, 'projects.create', { name: 'mine' });

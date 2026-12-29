@@ -4,6 +4,7 @@ import path from 'path';
 import * as C from './config.mjs';
 import * as L from './lib.mjs';
 import * as E from './edit.mjs';
+import * as Tunes from './tunes.mjs';
 import * as M from './media.mjs';
 import * as G from './generate.mjs';
 import * as Out from './output.mjs';
@@ -36,7 +37,7 @@ export function list(n, { kind, origin, used, search } = {}) {
     e = E.load(n),
     on = new Set([...e.clips, ...e.over].map(x => x.src).filter(Boolean)),
     code = read(D + '/scenes.js') + read(D + '/thumbnail.js') + read(D + '/look.json'),
-    music = L.settings(n).music?.file,
+    songs = new Set([L.settings(n).music?.file, ...e.over.map(o => o.type === 'music' && o.file)].filter(Boolean)),
     S = L.settings(n);
   const takes = new Set(
     L.kind(n) === 'script'
@@ -45,7 +46,7 @@ export function list(n, { kind, origin, used, search } = {}) {
             .filter(Boolean)
             .map(r => `audio/${L.pad(i + 1)}/${r.take}.wav`),
         )
-      : e.over.map(o => o.file).filter(Boolean),
+      : e.over.filter(o => o.type === 'voice' && o.file).map(o => o.file),
   );
   // Which sentence a recording belongs to, because its file name does not say
   const said = new Map(
@@ -64,7 +65,7 @@ export function list(n, { kind, origin, used, search } = {}) {
               `Scene ${i + 1}, sentence${ks.length > 1 ? `s ${ks[0] + 1} to ${ks.at(-1) + 1}` : ' ' + (ks[0] + 1)}`,
             ]),
         )
-      : e.over.filter(o => o.file).map(o => [o.file, `Voice-over: ${o.text.slice(0, 50)}`]),
+      : e.over.filter(o => o.type === 'voice' && o.file).map(o => [o.file, `Voice-over: ${o.text.slice(0, 50)}`]),
   );
   const own = fs
       .readdirSync(D, { recursive: true })
@@ -76,7 +77,7 @@ export function list(n, { kind, origin, used, search } = {}) {
       g = gen.get(file),
       kind = kindOf(f),
       base =
-        file === music || /^audio\/music-/.test(file)
+        songs.has(file) || /^audio\/music-/.test(file)
           ? 'music'
           : g || m?.generated
             ? 'generated'
@@ -91,7 +92,7 @@ export function list(n, { kind, origin, used, search } = {}) {
                     : 'project';
     const use = !!(
       (m && on.has(m.id)) ||
-      file === music ||
+      songs.has(file) ||
       takes.has(file) ||
       (base !== 'project' && base !== 'result' && code.includes(file))
     );
@@ -114,6 +115,7 @@ export function list(n, { kind, origin, used, search } = {}) {
             words: !!M.transcript(n, m.id),
           }
         : {}),
+      ...(base === 'music' && !m ? { duration: Tunes.secondsOf(`${D}/${file}`) || undefined } : {}),
       ...(g ? { prompt: g.prompt, model: g.model } : {}),
       external: file.startsWith('footage:'),
     };
@@ -254,8 +256,9 @@ export async function rename(n, f, to) {
         t.replace(new RegExp(x.file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w.-])', 'g'), () => next),
       );
   };
-  for (const k of ['scenes.js', 'thumbnail.js', 'look.json', 'generated.json']) swap(k);
+  for (const k of ['scenes.js', 'thumbnail.js', 'look.json', 'generated.json', 'audio/music.json']) swap(k);
   if (L.settings(n).music?.file === x.file) L.setSettings(n, { music: { ...L.settings(n).music, file: next } });
+  await E.renamed(n, x.file, next);
   return next;
 }
 export async function remove(n, f, { force = false } = {}) {
@@ -279,7 +282,14 @@ export async function remove(n, f, { force = false } = {}) {
       );
     await M.forget(n, x.id);
   }
-  if (L.settings(n).music?.file === x.file) L.setSettings(n, { music: undefined });
+  const songs = E.load(n).over.filter(o => o.type === 'music' && o.file === x.file);
+  if (songs.length)
+    await E.apply(
+      n,
+      songs.map(o => ({ op: 'remove', id: o.id })),
+    );
+  const mu = L.settings(n).music;
+  if (mu?.file === x.file) L.setSettings(n, { music: { level: mu.level ?? -14 } });
   if (!x.external) fs.rmSync(`${L.dir(n)}/${x.file}`, { force: true });
   return x;
 }

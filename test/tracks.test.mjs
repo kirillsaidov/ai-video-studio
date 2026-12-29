@@ -102,7 +102,7 @@ test('projects from before there were tracks keep everything', async () => {
   );
   assert.deepEqual(
     e.tracks.map(t => t.name),
-    ['Titles', 'Pictures', 'Sounds'],
+    ['Titles', 'Pictures', 'Video', 'Sounds'],
   );
 });
 test('the preview, the still and the finished video show the same elements', async () => {
@@ -303,8 +303,8 @@ for (const [name, open, skip] of [
       await wait(() => document.querySelectorAll('#film .block.text').length === 2);
       // tracks: add, rename, move, hide, lock, delete
       await p.click('#film .addtrack');
-      await pick('For pictures and text');
-      await wait(() => document.querySelectorAll('#film .name[data-track]').length === 4);
+      await pick('Text and shapes');
+      await wait(() => document.querySelectorAll('#film .name[data-track]').length === 5);
       await p.locator('#film .names .iconbtn[aria-label^="Menu of"]').first().click();
       await pick('Rename');
       await p.fill('dialog.question input', 'Notes');
@@ -345,9 +345,9 @@ for (const [name, open, skip] of [
       await p.waitForSelector('#film .lane.locked', { state: 'detached' });
       await p.click('#film .iconbtn[aria-label="Menu of Notes"]');
       await pick('Delete track');
-      await wait(() => document.querySelectorAll('#film .name[data-track]').length === 3);
-      await p.click('#film .undo');
       await wait(() => document.querySelectorAll('#film .name[data-track]').length === 4);
+      await p.click('#film .undo');
+      await wait(() => document.querySelectorAll('#film .name[data-track]').length === 5);
       // the voice: delete one sentence, bring it back, make it shorter
       await p.locator('#film .block.said').nth(1).click({ button: 'right' });
       await pick('Delete recording');

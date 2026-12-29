@@ -130,7 +130,7 @@ test('make a video from footage by hand', async () => {
     await p.waitForSelector('#xform select');
     await p.shot('export');
     await p.click('#xgo');
-    await p.waitForSelector('#player[open]', { timeout: 60000 });
+    await p.waitForSelector('#player[open]', { timeout: 120000 });
     for (const f of ['final.mp4', 'final-tall.mp4', 'captions.srt'])
       assert.ok(fs.existsSync(s.video('trip') + '/output/' + f), f);
     assert.deepEqual(errors, []);

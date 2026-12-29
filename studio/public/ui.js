@@ -43,6 +43,10 @@ const PATHS = {
   pause: 'M7 4v12M13 4v12',
   full: 'M4 8V4h4M12 4h4v4M16 12v4h-4M8 16H4v-4',
   eye: 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5zM10 8a2 2 0 100 4 2 2 0 000-4',
+  snap: 'M5 3v7a5 5 0 0010 0V3h-3v7a2 2 0 01-4 0V3zM5 6h3M12 6h3',
+  fit: 'M3 4v12M17 4v12M6 10h8M8 8l-2 2 2 2M12 8l2 2-2 2',
+  rows: 'M3 5h14M3 9h14M3 15h14',
+  keys: 'M2 6h16v8H2zM5 9h.01M8 9h.01M11 9h.01M14 9h.01M6 12h8',
   noeye: 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5zM4 16L16 4',
   lock: 'M5 9h10v8H5zM7 9V6.500a3 3 0 016 0V9',
   unlock: 'M5 9h10v8H5zM7 9V6.500a3 3 0 015.800-1',
@@ -769,7 +773,8 @@ export function menu(anchor, items) {
       continue;
     }
     const l = el('li'),
-      b = el('button', x.danger ? 'danger' : '', x.text);
+      b = el('button', x.danger ? 'danger' : '', x.keys ? '' : x.text);
+    if (x.keys) b.append(el('span', '', x.text), el('kbd', '', x.keys));
     b.type = 'button';
     b.setAttribute('role', 'menuitem');
     b.disabled = !!x.off;
@@ -798,6 +803,61 @@ export function menu(anchor, items) {
     },
   });
   u.querySelector('button')?.focus();
+}
+// A bar between two parts of the page: drag it, or use the arrow keys; a double-click brings back the usual size. The size is remembered in this browser.
+export function resizer(at, { name, label, side, min, max, size, changed }) {
+  const flat = side === 'top',
+    b = el('div', `sizer ${side}`),
+    root = document.documentElement.style,
+    key = 'size:' + name,
+    set = (v, keep = true) => {
+      if (v === null) {
+        root.removeProperty('--' + name);
+        localStorage.removeItem(key);
+      } else {
+        v = Math.round(Math.max(min, Math.min(max(), v)));
+        root.setProperty('--' + name, v + 'px');
+        if (keep) localStorage.setItem(key, v);
+      }
+      changed?.();
+    };
+  b.setAttribute('role', 'separator');
+  b.setAttribute('aria-orientation', flat ? 'horizontal' : 'vertical');
+  b.setAttribute('aria-label', label);
+  b.title = `${label}. Drag; double-click for the usual size.`;
+  b.tabIndex = 0;
+  const sign = side === 'right' ? 1 : -1; // on which side of the bar the thing lies that gets larger
+  b.onpointerdown = e => {
+    if (e.button) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const a = flat ? e.clientY : e.clientX,
+      s = size();
+    let moved = false;
+    b.setPointerCapture(e.pointerId);
+    b.classList.add('on');
+    b.onpointermove = v => {
+      const d = (flat ? v.clientY : v.clientX) - a;
+      if (Math.abs(d) > 2) moved = true;
+      if (moved) set(s + sign * d);
+    };
+    b.onpointerup = b.onpointercancel = () => {
+      b.onpointermove = b.onpointerup = b.onpointercancel = null;
+      b.classList.remove('on');
+    };
+  };
+  b.ondblclick = () => set(null);
+  b.onkeydown = e => {
+    const k = (flat ? { ArrowUp: -1, ArrowDown: 1 } : { ArrowLeft: -1, ArrowRight: 1 })[e.key];
+    if (!k && e.key !== 'Home') return;
+    e.preventDefault();
+    e.stopPropagation();
+    set(k ? size() + sign * k * (e.shiftKey ? 60 : 15) : null);
+  };
+  const old = +localStorage.getItem(key);
+  if (old) root.setProperty('--' + name, old + 'px');
+  at.append(b);
+  return b;
 }
 // A place on the page to open a menu at. On Linux the right-click arrives while the button is still down, and letting go would close the menu, so whenUp() waits for that.
 export const point = (e, back) => ({

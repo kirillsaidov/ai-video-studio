@@ -108,12 +108,20 @@ test('music and repository files never replace what is there', async () => {
   await good('new', 'vo');
   script('vo', TWO);
   await good('compose', 'vo', 'soft piano one', '--yes');
-  const a = js('vo', 'project.json').music.file;
+  const songs = () => fs.readdirSync(V('vo') + '/audio').filter(f => /composed/.test(f)),
+    a = 'audio/' + songs()[0];
   fs.appendFileSync(`${V('vo')}/${a}`, 'FIRST');
   const z = fs.statSync(`${V('vo')}/${a}`).size;
   await good('compose', 'vo', 'soft piano two', '--yes');
   assert.equal(fs.statSync(`${V('vo')}/${a}`).size, z);
-  assert.notEqual(js('vo', 'project.json').music.file, a);
+  assert.equal(songs().length, 2);
+  assert.deepEqual(
+    js('vo', 'layers.json')
+      .over.filter(o => o.type === 'music')
+      .map(o => o.file),
+    [a],
+    'a new piece does not replace the music in use',
+  );
   fs.writeFileSync(s.dir + '/repos/demo-lib/logo.png', 'REPO');
   await good('project', 'vo', 'repo=demo-lib');
   fs.mkdirSync(V('vo') + '/assets', { recursive: true });

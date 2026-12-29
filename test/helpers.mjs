@@ -165,7 +165,7 @@ export async function firefox(url, { prefs = {} } = {}) {
   return { p, errors, close: () => b.close() };
 }
 export const hasFirefox = () => fs.existsSync(CACHE) && fs.readdirSync(CACHE).some(d => d.startsWith('firefox-'));
-export async function browser(url, { mic, side } = {}) {
+export async function browser(url, { mic, side, touch } = {}) {
   const { chromium } = await import('playwright-core'),
     base = CACHE,
     d = fs
@@ -191,7 +191,8 @@ export async function browser(url, { mic, side } = {}) {
       ],
     }),
     c = await b.newContext({
-      viewport: { width: 1600, height: 900 },
+      viewport: touch ? { width: 390, height: 844 } : { width: 1600, height: 900 },
+      ...(touch ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
       acceptDownloads: true,
       permissions: mic ? ['microphone'] : [],
     }),

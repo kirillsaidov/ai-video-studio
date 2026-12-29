@@ -34,13 +34,37 @@ export function layout(e) {
           ...o,
           start,
           end: o.whole ? frame(t) : frame(start + (o.dur || 0)),
-          z: k < 0 ? 0 : T.length - k,
+          z: k < 0 ? 1e3 : T.length - k,
           ...(r?.hidden ? { hidden: true } : {}),
           ...(r?.muted ? { muted: true } : {}),
         };
       })
       .sort((a, b) => a.start - b.start);
-  return { clips, over, duration: frame(t) };
+  const k = T.findIndex(t => t.id === MAIN);
+  return { clips, over, duration: frame(t), main: k < 0 ? 0 : T.length - k };
+}
+// The main row: scenes, or the joined clips. Its place among the tracks decides what covers it and what lies behind it.
+export const MAIN = 'main';
+// Where the main row is seen at a time, as parts of the frame: the row's own values for scenes, those of the clip for footage
+const WINDOW = ['scale', 'atX', 'atY', 'opacity'];
+export function windowOf(c, row, m, [W, H]) {
+  const v = Object.fromEntries(WINDOW.map(k => [k, c[k] ?? row?.[k]])),
+    s = v.scale ?? 1,
+    w = even(W * s),
+    h = even(H * s),
+    // "Show everything" leaves room at the sides, and that room is open for what lies behind
+    b = c.fit === 'fit' && m ? box(c, m, [W, H]) : { left: 0, top: 0, w: W, h: H },
+    cl = Math.max(0, b.left),
+    ct = Math.max(0, b.top);
+  return {
+    w,
+    h,
+    left: s >= 0.999 ? 0 : Math.round(((W - w) * (v.atX ?? 0.5)) / 2) * 2,
+    top: s >= 0.999 ? 0 : Math.round(((H - h) * (v.atY ?? 0.5)) / 2) * 2,
+    opacity: v.opacity ?? 1,
+    crop: { left: cl, top: ct, w: Math.min(W, b.w), h: Math.min(H, b.h) },
+    plain: s >= 0.999 && (v.opacity ?? 1) >= 1,
+  };
 }
 // Timeline time -> the clip there and the second in its source. During a crossfade the newer clip wins.
 export function at(l, t) {
@@ -51,11 +75,13 @@ export function at(l, t) {
 // How many small pictures show a video on its track
 export const stripCount = seconds => Math.max(1, Math.min(100, Math.ceil(seconds / 1.5)));
 export const clock = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
-// What is drawn over the picture, the lowest track first
+export const HEARD = ['voice', 'sound', 'music'];
+// How loud something is `k` seconds after its start: 0 to 1, for what fades in and out
+export const fadeAt = (o, k) =>
+  Math.max(0, Math.min(1, o.fadeIn ? k / o.fadeIn : 1, o.fadeOut ? (o.end - o.start - k) / o.fadeOut : 1));
+// What is drawn, the lowest track first
 export const stacked = over =>
-  [...over]
-    .filter(o => !o.hidden && !['voice', 'sound'].includes(o.type))
-    .sort((a, b) => a.z - b.z || a.start - b.start);
+  [...over].filter(o => !o.hidden && !HEARD.includes(o.type)).sort((a, b) => a.z - b.z || a.start - b.start);
 // How something comes and goes, `k` seconds after its start: the same numbers are used in the page and by ffmpeg
 export const MOVES = ['none', 'fade', 'left', 'right', 'up', 'down'];
 export function moves(o) {
@@ -135,6 +161,19 @@ export function inset(o, m, [W, H]) {
     left: Math.round(((W - w) * (o.x ?? 0.5)) / 2) * 2,
     top: Math.round(((H - h) * (o.y ?? 0.5)) / 2) * 2,
     cover: false,
+  };
+}
+
+// A closer look at a part of a picture that lies on a track: how large it is drawn, and how far it is moved, inside its own frame
+export function closer(o, b) {
+  const z = o.zoom || 1,
+    w = even(b.w * z),
+    h = even(b.h * z);
+  return {
+    w,
+    h,
+    x: Math.round(((w - b.w) * (o.cropX ?? 0.5)) / 2) * 2,
+    y: Math.round(((h - b.h) * (o.cropY ?? 0.5)) / 2) * 2,
   };
 }
 

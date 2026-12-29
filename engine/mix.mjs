@@ -1,4 +1,5 @@
 // The last step for sound, the same for both kinds of video: clean voice, YouTube's loudness (-14 LUFS), and music that gets quieter under sound.
+// The music comes from film.mjs as one file as long as the video, at -20 LUFS where it plays.
 import fs from 'fs';
 import { spawn } from 'child_process';
 const RATE = 48000;
@@ -36,19 +37,16 @@ export async function master({ picture, sound, seconds, music, level = -14, out,
     : `${pre},loudnorm=I=${goal.toFixed(1)}:TP=-1.5:LRA=9:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${goal === -14 ? m.target_offset : 0}:linear=true,aresample=${RATE},aformat=channel_layouts=stereo`;
   const end = ['-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', seconds.toFixed(3), '-movflags', '+faststart', out];
   if (music && fs.existsSync(music)) {
-    const lufs = +(await loudness(music)).input_i,
-      gain = (silent ? -14 : goal + level) - (lufs > -70 ? lufs : -16);
+    const gain = (silent ? -14 : goal + level) + 20;
     await ff([
       '-i',
       picture,
       '-i',
       sound,
-      '-stream_loop',
-      '-1',
       '-i',
       music,
       '-filter_complex',
-      `[1:a]${fixed},asplit[v][k];[2:a]aresample=${RATE},aformat=channel_layouts=stereo,atrim=0:${seconds.toFixed(3)},volume=${gain.toFixed(1)}dB,afade=t=in:d=1.5,afade=t=out:st=${Math.max(0, seconds - 3).toFixed(2)}:d=3[m];[m][k]sidechaincompress=threshold=0.02:ratio=1.45:attack=40:release=700[d];[v][d]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.84:level=false[a]`,
+      `[1:a]${fixed},asplit[v][k];[2:a]aresample=${RATE},aformat=channel_layouts=stereo,atrim=0:${seconds.toFixed(3)},volume=${gain.toFixed(1)}dB[m];[m][k]sidechaincompress=threshold=0.02:ratio=1.45:attack=40:release=700[d];[v][d]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.84:level=false[a]`,
       '-map',
       '0:v',
       '-map',

@@ -1321,11 +1321,11 @@ legend {
 #work {
   height: 100dvh;
   display: grid;
-  grid-template: auto minmax(0, 1fr) / 300px minmax(0, 1fr) 5px var(--side, 430px);
+  grid-template: auto minmax(0, 1fr) / min(var(--scenes, 300px), 40%) minmax(0, 1fr) 5px min(var(--side, 430px), 70%);
   position: relative;
 }
 #work.noside {
-  grid-template-columns: 300px minmax(0, 1fr) 0 0;
+  grid-template-columns: min(var(--scenes, 300px), 40%) minmax(0, 1fr) 0 0;
 }
 #work.noside #side,
 #work.noside #grip {
@@ -1946,7 +1946,9 @@ legend {
 #film {
   grid-column: 1/3;
   display: grid;
-  grid-template: minmax(0, 1fr) minmax(190px, var(--strip, 34%)) / 270px minmax(0, 1fr) 250px;
+  grid-template:
+    minmax(0, 1fr) min(max(130px, var(--strip, 34%)), 78%)
+    / min(var(--lib, 270px), 40%) minmax(0, 1fr) min(var(--props, 250px), 40%);
   min-width: 0;
   min-height: 0;
 }
@@ -2147,18 +2149,51 @@ legend {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) / min(var(--names, 190px), 50%) minmax(0, 1fr);
+  position: relative;
+  --row: 36px;
+  --big: 64px;
+}
+#film .board[data-rows='low'] {
+  --row: 24px;
+  --big: 40px;
+}
+#film .board[data-rows='tall'] {
+  --row: 58px;
+  --big: 96px;
+}
+/* on the side of the names, so that what starts at 0:00 can be taken by its edge */
+#film .board > .sizer {
+  left: min(var(--names, 190px), 50%);
+  width: 8px;
+  margin-left: -8px;
+}
+#film .names .name {
+  padding-right: 8px;
 }
 #film .names {
   overflow: hidden;
+  touch-action: none;
   border-right: 1px solid var(--line);
   position: relative;
 }
 #film .names > div {
-  padding-top: 24px;
+  position: relative;
+  padding: 24px 0 40px;
+}
+#film .names::before {
+  content: '';
+  display: block;
+  position: sticky;
+  top: 0;
+  height: 24px;
+  margin-bottom: -24px;
+  background: var(--bg);
+  z-index: 1;
 }
 #film .names .name {
-  height: 36px;
+  height: var(--row);
+  user-select: none;
   margin-bottom: 4px;
   display: flex;
   align-items: center;
@@ -2174,7 +2209,7 @@ legend {
   white-space: nowrap;
 }
 #film .names .name.tallrow {
-  height: 64px;
+  height: var(--big);
 }
 #film .names .iconbtn {
   padding: 4px;
@@ -2195,7 +2230,7 @@ legend {
 #film .tracks {
   position: relative;
   min-height: 100%;
-  padding-bottom: 8px;
+  padding-bottom: 40px;
 }
 #film .ruler {
   height: 24px;
@@ -2216,12 +2251,12 @@ legend {
 }
 #film .lane {
   position: relative;
-  height: 36px;
+  height: var(--row);
   margin-bottom: 4px;
   background: color-mix(in srgb, var(--panel) 55%, transparent);
 }
 #film .lane.tallrow {
-  height: 64px;
+  height: var(--big);
 }
 #film .lane.over {
   outline: 2px dashed var(--accent-ink);
@@ -2352,6 +2387,220 @@ legend {
     color-mix(in srgb, var(--ink) 9%, transparent) 8px 11px
   );
 }
+#film .mid {
+  position: relative;
+}
+.sizer {
+  position: absolute;
+  z-index: 6;
+  touch-action: none;
+}
+.sizer.left,
+.sizer.right {
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  margin-left: -5px;
+  cursor: col-resize;
+}
+.sizer.left {
+  right: -5px;
+}
+.sizer.right {
+  left: 0;
+}
+#film .strip {
+  position: relative;
+}
+#grip {
+  position: relative;
+}
+#grip .sizer {
+  inset: 0 -3px;
+  width: auto;
+  margin: 0;
+}
+#center {
+  position: relative;
+}
+.sizer.top {
+  left: 0;
+  right: 0;
+  top: -5px;
+  height: 9px;
+  cursor: row-resize;
+}
+.sizer::after {
+  content: '';
+  position: absolute;
+  inset: 0 3px;
+  transition: background 0.12s;
+}
+.sizer.top::after {
+  inset: 3px 0;
+}
+.sizer:hover::after,
+.sizer.on::after,
+.sizer:focus-visible::after {
+  background: var(--accent);
+}
+.sizer:focus-visible {
+  outline: none;
+}
+#film .views {
+  display: inline-flex;
+  gap: 2px;
+}
+#film .views [aria-pressed='true'] {
+  color: var(--accent-ink);
+}
+#film .names .name[data-track] {
+  cursor: grab;
+}
+#film .names .name.chosen {
+  background: var(--raise);
+  color: var(--ink);
+}
+#film .names .name.held {
+  opacity: 0.6;
+  background: var(--raise);
+}
+#film .names .dropline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent-ink);
+  pointer-events: none;
+}
+#film .names .name .solobadge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+#film .marquee {
+  position: absolute;
+  z-index: 6;
+  border: 1px solid var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  pointer-events: none;
+}
+#film .mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 13px;
+  margin-left: -6px;
+  padding: 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(var(--accent-ink) 0 0) 6px 0 / 1px 100% no-repeat;
+  z-index: 3;
+  cursor: grab;
+  touch-action: none;
+  pointer-events: none;
+}
+#film .mark::before {
+  content: '';
+  position: sticky;
+  display: block;
+  top: 2px;
+  width: 13px;
+  height: 14px;
+  background: var(--accent-ink);
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%);
+  pointer-events: auto;
+}
+#film .mark span {
+  position: absolute;
+  left: 15px;
+  top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  color: var(--accent-ink);
+  background: var(--bg);
+  padding: 0 3px;
+}
+#film .mark span:empty {
+  display: none;
+}
+#film .block .slope {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  pointer-events: none;
+}
+#film .block .slope.in {
+  left: 0;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+#film .block .slope.out {
+  right: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+#film .block .fader {
+  display: none;
+  position: absolute;
+  top: 1px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--accent-ink);
+  cursor: ew-resize;
+  z-index: 3;
+  touch-action: none;
+}
+#film .block.on .fader {
+  display: block;
+}
+.menu button {
+  display: flex;
+  gap: 24px;
+  align-items: baseline;
+}
+.menu button > span {
+  flex: 1;
+}
+kbd {
+  font:
+    12px/1.4 JB,
+    monospace;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.question.keys {
+  max-width: min(980px, 94vw);
+  width: 980px;
+}
+.keylist {
+  columns: 3 250px;
+  column-gap: 34px;
+}
+.keylist section {
+  break-inside: avoid;
+  margin-bottom: 18px;
+}
+.keylist h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.keylist dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 14px;
+  margin: 0;
+  font-size: 14px;
+}
+.keylist dd {
+  margin: 0;
+}
 #film .snapline {
   position: absolute;
   top: 0;
@@ -2475,13 +2724,13 @@ legend {
 /* ---- smaller screens: the lists at the sides become drawers, on phones one thing at a time */
 @media (max-width: 1250px) {
   #work {
-    grid-template-columns: 230px minmax(0, 1fr) 5px var(--side, 380px);
+    grid-template-columns: min(var(--scenes, 230px), 40%) minmax(0, 1fr) 5px min(var(--side, 380px), 60%);
   }
   #work.noside {
-    grid-template-columns: 230px minmax(0, 1fr) 0 0;
+    grid-template-columns: min(var(--scenes, 230px), 40%) minmax(0, 1fr) 0 0;
   }
   #film {
-    grid-template-columns: 210px minmax(0, 1fr) 210px;
+    grid-template-columns: min(var(--lib, 210px), 40%) minmax(0, 1fr) min(var(--props, 210px), 40%);
   }
   #total {
     display: none;
@@ -2519,6 +2768,9 @@ legend {
   }
   #closeside {
     display: inline-grid !important;
+  }
+  #center > .sizer {
+    display: none;
   }
   #scenes {
     position: fixed;
@@ -2570,7 +2822,10 @@ legend {
     min-height: 0;
   }
   #film {
-    grid-template: minmax(0, 1fr) minmax(200px, 38%) / minmax(0, 1fr) 230px;
+    grid-template: minmax(0, 1fr) min(max(130px, var(--strip, 38%)), 78%) / minmax(0, 1fr) min(var(--props, 230px), 40%);
+  }
+  #film .mid > .sizer.right {
+    display: none;
   }
   #film .lib {
     position: fixed;
@@ -2630,7 +2885,16 @@ legend {
     padding: 6px 10px;
   }
   #film {
-    grid-template: minmax(180px, 1fr) auto minmax(190px, 40%) / minmax(0, 1fr);
+    grid-template: minmax(150px, 1fr) auto min(max(130px, var(--strip, 40%)), 70%) / minmax(0, 1fr);
+  }
+  #film .mid > .sizer {
+    display: none;
+  }
+  #film .props {
+    grid-row: 2;
+  }
+  #film .strip {
+    grid-row: 3;
   }
   #film .props {
     border: 0;
@@ -2642,7 +2906,13 @@ legend {
     display: none;
   }
   #film .board {
-    grid-template-columns: 118px minmax(0, 1fr);
+    grid-template-columns: min(var(--names, 118px), 50%) minmax(0, 1fr);
+  }
+  #film .board > .sizer {
+    left: min(var(--names, 118px), 50%);
+  }
+  #film .views .iconbtn[aria-label^='Shortcuts'] {
+    display: none;
   }
   #film .names .iconbtn:not(:last-child) {
     display: none;
@@ -3699,4 +3969,105 @@ dialog.versions {
   #top h1 {
     min-width: 40px;
   }
+}
+
+/* ---- music */
+.musicpage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 48px;
+  max-width: 1240px;
+}
+.musicpage h3:first-child {
+  margin-top: 6px;
+}
+.musicpage .prop {
+  max-width: 420px;
+}
+.maker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px 18px;
+  align-items: start;
+}
+.maker .field {
+  margin: 0;
+}
+.maker .field > .row {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+.maker .field > .row input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+}
+.maker .field > .row button {
+  white-space: nowrap;
+}
+.maker .wide,
+.maker > .row {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.maker fieldset {
+  border: 0;
+  padding: 0;
+}
+.maker legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: var(--mute);
+}
+.maker label.tick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.tunes {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+.tunes li {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 10px 14px;
+  background: var(--panel);
+}
+.tunes li.fresh {
+  border-color: var(--accent-ink);
+}
+.tunes .row {
+  margin: 0;
+}
+.tunes .row + .row,
+.tunes .playbar + .row {
+  margin-top: 8px;
+}
+.tunes b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.tunes .badge {
+  font-size: 13px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+@media (max-width: 900px) {
+  .musicpage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .maker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+#film .block.held {
+  outline: 3px solid var(--accent);
 }

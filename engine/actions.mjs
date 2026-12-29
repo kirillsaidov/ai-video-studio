@@ -16,6 +16,7 @@ import * as Speech from './speech.mjs';
 import * as A from './assistants.mjs';
 import * as Ver from './versions.mjs';
 import * as E from './edit.mjs';
+import * as Tunes from './tunes.mjs';
 import * as M from './media.mjs';
 import * as Film from './film.mjs';
 import * as H from './listen.mjs';
@@ -89,7 +90,7 @@ export function overview(n) {
     sentencesWithoutVoice: missing,
     unfinished,
     voiceOversWithoutVoice: e.over.filter(o => o.type === 'voice' && !o.file).map(o => o.id),
-    music: L.settings(n).music || null,
+    music: E.musicOf(n),
     publish: C.readJson(D + '/publish.json', {}),
     results: fs.existsSync(D + '/output')
       ? fs.readdirSync(D + '/output').filter(x => !/^(clean|guide)\.mp4$/.test(x))
@@ -575,9 +576,36 @@ export const ACTIONS = {
     job: x => [exists(x.project), 'clip', 'resume'],
   },
   'music.make': {
-    about: 'Free background music made on this computer.',
-    in: { project: P, style: 'ambient|lofi|calm|energetic*', seed: 'number' },
-    job: x => [exists(x.project), 'music', x.style, String(x.seed || crypto.randomInt(1, 1e6))],
+    about:
+      'Free background music made on this computer. The same settings and seed always give the same piece; without a seed every call gives a new one. It is put under the video if there is no music yet, or with use. For a variation give "like" and what should be different.',
+    in: {
+      project: P,
+      style: Object.keys(Tunes.STYLES).join('|'),
+      seed: 'number The number of the piece, 1 to 999999999',
+      bpm: 'number Beats a minute, 40 to 200',
+      key: 'text ' + Tunes.KEYS.join(', '),
+      mood: 'bright|dark',
+      energy: 'low|medium|high',
+      busy: 'low|medium|high',
+      length: 'text Seconds, or "video" for as long as the video; usually 90, repeated to the end',
+      parts: 'list Which play: ' + Object.keys(Tunes.PARTS).join(', '),
+      like: 'text A piece whose settings are taken',
+      use: 'yes Put it under the whole video in place of the music there is',
+    },
+    async job({ project, use, ...x }) {
+      if (!x.style && !x.like) throw Error('Choose a style: ' + Object.keys(Tunes.STYLES).join(', '));
+      const w = await Tunes.wish(exists(project), x);
+      return [project, 'music', w.style, String(w.seed), '--as', JSON.stringify(w), ...(use ? ['--use'] : [])];
+    },
+  },
+  'music.list': {
+    about: 'The pieces of music in a project with their settings, and the styles that can be made.',
+    read: true,
+    in: { project: P },
+    run: x => ({
+      pieces: Tunes.list(exists(x.project)),
+      styles: Object.entries(Tunes.STYLES).map(([style, s]) => ({ style, name: s.name, about: s.about, bpm: s.bpm })),
+    }),
   },
   'music.compose': {
     about: 'Instrumental music from ElevenLabs, from a description.',
@@ -591,14 +619,20 @@ export const ACTIONS = {
     },
   },
   'music.use': {
-    about: 'Use an audio file of the project as background music, or none.',
-    in: { project: P, file: 'text Empty = no music' },
-    run(x) {
+    about:
+      'Use an audio file of the project as background music for the whole video, in place of the music there is, or none. With a time it is put there as one more piece. Afterwards timeline.edit can move, split, trim and fade it.',
+    in: {
+      project: P,
+      file: 'text Empty = no music',
+      time: 'number Seconds on the timeline; left out = the whole video',
+      seconds: 'number How long, with time',
+    },
+    async run(x) {
       exists(x.project);
-      if (!x.file) return L.setSettings(x.project, { music: undefined });
+      if (!x.file) return void (await E.useMusic(x.project, ''));
       const f = Files.list(x.project, { kind: 'audio' }).find(f => f.file === x.file || f.id === x.file);
       if (!f || f.external) throw Error('Choose a sound that is in the project itself.');
-      L.setSettings(x.project, { music: { level: O.value(x.project, 'music.level'), file: f.file, about: f.name } });
+      await E.useMusic(x.project, f.file, { about: f.name, time: x.time, dur: x.seconds });
     },
   },
   'look.get': {

@@ -53,7 +53,10 @@ node video.mjs clip   <video> "<description>" [--seconds 5] [--ratio 16:9] [--si
 node video.mjs clip   <video> resume      collect clips that were not finished when the studio stopped
 node video.mjs thumbnail <video>          thumbnail.js -> output/thumbnail.png
 node video.mjs speak  <video> [2|2:3|all] generate the voice for sentences without one, for scene 2, for its sentence 3, or for all
-node video.mjs music  <video> <style> [seed]     simple background music made here: ambient, lofi, calm, energetic
+node video.mjs music  <video> <style> [seed]     background music made here, free. The same number gives the same piece. --bpm 90 --key D --mood bright|dark
+                                               --energy, --busy low|medium|high --length 120|video --parts pad,chords,melody,bass,drums --like <file> --use
+                                               styles: ambient, lofi, calm, energetic, piano, acoustic, cinematic, suspense, corporate, synthwave, house, techno,
+                                               drum-and-bass, hip-hop, jazz, funk, 8-bit, meditation
 node video.mjs compose <video> "<description>"   instrumental music from ElevenLabs
 
 Settings of the studio, the same as on its Settings page:
@@ -841,8 +844,7 @@ else if (cmd === 'final') {
   fs.mkdirSync(V + '/build/final', { recursive: true });
   fs.writeFileSync(wav, L.writeWav(x));
   const out = `${V}/output/${Out.fileName(EXPORT)}`,
-    tmp = V + '/build/final/final.mp4',
-    mu = L.settings(name).music;
+    tmp = V + '/build/final/final.mp4';
   try {
     const E = await import('./engine/edit.mjs'),
       e = E.load(name);
@@ -853,12 +855,12 @@ else if (cmd === 'final') {
       fs.writeFileSync(wav, L.writeWav(x.fill(0)));
       console.log('The voice track is muted, so the voice is not in this video.');
     }
-    if (e.over.some(o => !e.tracks.find(t => t.id === o.track)?.hidden)) {
-      const F = await import('./engine/film.mjs'),
-        { layout } = await import('./engine/layout.mjs'),
-        l = layout({ ...e, fps: FPS }),
-        dir = V + '/build/film';
-      fs.mkdirSync(dir, { recursive: true });
+    const F = await import('./engine/film.mjs'),
+      { layout } = await import('./engine/layout.mjs'),
+      l = layout({ ...e, fps: FPS }),
+      dir = V + '/build/film';
+    fs.mkdirSync(dir, { recursive: true });
+    if (F.covered(e, l) || l.over.some(o => !o.hidden && o.type !== 'music')) {
       pic = await F.overlay(
         name,
         { ...e, fps: FPS },
@@ -881,8 +883,8 @@ else if (cmd === 'final') {
       picture: pic,
       sound: voice,
       seconds: x.length / RATE,
-      music: mu?.file && !e.base.music?.muted && V + '/' + mu.file,
-      level: mu?.level ?? -14,
+      music: await F.tune(name, l, dir),
+      level: L.settings(name).music?.level ?? -14,
       out: tmp,
       pre,
       quiet,
@@ -1039,11 +1041,26 @@ else if (cmd === 'final') {
   console.log(`${n} sentences`);
 } else if (cmd === 'music' || cmd === 'compose') {
   fs.mkdirSync(V + '/audio', { recursive: true });
-  let file;
+  const Tunes = await import('./engine/tunes.mjs');
+  let file, tune;
   try {
     if (cmd === 'music') {
-      file = `audio/music-${rest[0]}-${+rest[1] || 1}.wav`;
-      (await import('./engine/music.mjs')).generate(rest[0], 90, +rest[1] || 1, V + '/' + file);
+      const x = { style: rest[0] };
+      let always = false;
+      for (let i = 1; i < rest.length; i++) {
+        const k = rest[i].replace(/^--/, '');
+        if (k === rest[i]) x.seed = k;
+        else if (k === 'use') always = true;
+        else if (k === 'as') Object.assign(x, JSON.parse(rest[++i]));
+        else if (['bpm', 'key', 'mood', 'energy', 'busy', 'length', 'like', 'parts'].includes(k))
+          x[k] = k === 'parts' ? (rest[++i] || '').split(',') : rest[++i];
+        else die(`Unknown: --${k}. Possible: --bpm --key --mood --energy --busy --length --parts --like --use`);
+      }
+      tune = Tunes.make(name, x.version ? x : await Tunes.wish(name, x), p => progress(p, 'Making music'));
+      const used = await Tunes.use(name, tune, always);
+      console.log(
+        `${V}/${tune.file}\n${Tunes.about(tune)}, ${tune.seconds} s${used ? '' : '. Not used yet: add --use, or do music.use'}`,
+      );
     } else {
       if (!rest[0]) die('Describe the music.');
       agree('Composing music', null, 'elevenlabs');
@@ -1068,8 +1085,11 @@ else if (cmd === 'final') {
   } catch (e) {
     die(e.message);
   }
-  L.setSettings(name, { music: { level: -14, ...L.settings(name).music, file, about: rest[0] } });
-  console.log(V + '/' + file);
+  if (file) {
+    Tunes.record(name, { file, about: rest[0].slice(0, 200), seconds: Tunes.secondsOf(`${V}/${file}`) });
+    const used = await Tunes.use(name, { file, about: rest[0].slice(0, 200) });
+    console.log(`${V}/${file}${used ? '' : '\nNot used yet: do music.use'}`);
+  }
 } else if (cmd === 'check') {
   const C = V + '/code';
   if (!fs.existsSync(C + '/check.json'))

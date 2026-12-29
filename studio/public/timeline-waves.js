@@ -46,9 +46,9 @@ export function drawWaves(tl) {
       ink = css('--ink'),
       dpr = devicePixelRatio || 1;
     for (const b of tracks.querySelectorAll('.block')) {
-      const music = !!b.dataset.music,
-        o = span(b);
-      if (!o || (!music && (fixed(o) || (o.type && !['picture', 'voice', 'sound', 'said'].includes(o.type))))) continue;
+      const o = span(b);
+      if (!o || fixed(o) || (o.type && !['picture', 'voice', 'sound', 'music', 'said'].includes(o.type))) continue;
+      const music = o.type === 'music';
       const x0 = o.start * tl.zoom,
         w = (o.end - o.start) * tl.zoom - 1,
         from = Math.max(0, a - x0),
@@ -115,30 +115,12 @@ export function drawWaves(tl) {
         }
       }
       if (sounds && !(o.type === 'voice' && !o.file)) {
-        const p = waveOf(
-          music
-            ? 'file:' + A.P.music.file
-            : o.type === 'said'
-              ? 'scene:' + (o.index + 1)
-              : o.file
-                ? 'file:' + o.file
-                : 'media:' + o.src,
-        );
+        const p = waveOf(o.type === 'said' ? 'scene:' + (o.index + 1) : o.file ? 'file:' + o.file : 'media:' + o.src);
         if (p?.length) {
           const top = pic ? h : H > 50 ? 20 : 0, // in a tall row the wave starts below the name
             hh = H - top,
             mid = top + hh / 2,
-            gain = (
-              music
-                ? base('music').muted
-                : o.type === 'said'
-                  ? base('voice').muted
-                  : o.type
-                    ? o.muted
-                    : base('video').muted
-            )
-              ? 0.25
-              : 0.8;
+            gain = (o.type === 'said' ? base('voice').muted : o.type ? o.muted : base('video').muted) ? 0.25 : 0.8;
           g.fillStyle = ink;
           g.globalAlpha = gain;
           for (let x = 0; x < W; x++) {
@@ -146,7 +128,7 @@ export function drawWaves(tl) {
               s1 = (start + ((x + from + 1) / tl.zoom) * sp) * 40;
             let v = 0;
             for (let k = Math.floor(s0), e = Math.max(k + 1, Math.floor(s1)); k < e; k++)
-              v = Math.max(v, p[music ? k % p.length : k] || 0);
+              v = Math.max(v, p[music && o.loop !== false ? k % p.length : k] || 0);
             const y = Math.max(0.5, (v / 255) * (hh / 2 - 2));
             g.fillRect(x, mid - y, 1, y * 2);
           }
@@ -154,10 +136,29 @@ export function drawWaves(tl) {
       }
     }
   }
-  scroll.onscroll = () => {
-    q('.names>div').style.transform = `translateY(${-scroll.scrollTop}px)`;
+  // The names follow the rows. A wheel over the names moves the rows, and so does the focus when it goes to a name out of sight.
+  const names = q('.names');
+  scroll.addEventListener('scroll', () => {
+    names.firstElementChild.style.transform = `translateY(${-scroll.scrollTop}px)`;
     soon();
-  };
+  });
+  names.addEventListener('scroll', () => {
+    if (!names.scrollTop) return;
+    scroll.scrollTop += names.scrollTop;
+    names.scrollTop = 0;
+  });
+  names.addEventListener(
+    'wheel',
+    e => {
+      if (e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      const k = e.deltaMode ? 24 : 1,
+        side = e.shiftKey && !e.deltaX;
+      scroll.scrollLeft += (side ? e.deltaY : e.deltaX) * k;
+      if (!side) scroll.scrollTop += e.deltaY * k;
+    },
+    { passive: false },
+  );
   addEventListener('look', () => soon());
   return { art, soon, strips, waves };
 }

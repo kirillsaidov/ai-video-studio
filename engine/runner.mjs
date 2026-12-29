@@ -402,9 +402,9 @@ const publishStage = {
 };
 const musicStage = {
   name: 'Music',
-  skip: r => !!L.settings(r.project).music?.file,
+  skip: r => !!E.musicOf(r.project)?.file,
   work: r =>
-    `Decide about background music. Follow what the user asked for; if they said nothing, choose what fits the video, or none if it would disturb. "music ${r.project} <ambient|lofi|calm|energetic>" makes a free track; "compose" costs money, so use it only when the user asked for special music. Set its level under the voice with "project ${r.project} music.level=-16" if needed. If you decide against music, say why in one sentence.`,
+    `Decide about background music. Follow what the user asked for; if they said nothing, choose what fits the video, or none if it would disturb. "music ${r.project} <style>" makes a free piece (styles: \"help\" lists them); "compose" costs money, so use it only when the user asked for special music. Set its level under the voice with "project ${r.project} music.level=-16" if needed. If you decide against music, say why in one sentence.`,
   check: () => [],
 };
 const finalStage = {

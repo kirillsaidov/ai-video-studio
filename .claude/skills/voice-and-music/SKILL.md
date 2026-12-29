@@ -1,6 +1,6 @@
 ---
 name: voice-and-music
-description: Generate a voice for sentences or add background music in a style such as ambient, lofi, calm or energetic. Use when asked about narration without recording, a cloned voice, or music.
+description: Generate a voice for sentences or make, vary and place background music in 18 styles. Use when asked about narration without recording, a cloned voice, or music.
 ---
 # Voice and music
 
@@ -17,13 +17,19 @@ The user normally records the narration. Generate a voice only when they ask: it
 
 ## Music
 There is no setting for it: choose what fits the video, or do what the user says. Say what you chose and why in one sentence.
-- `node video.mjs music <video> <ambient|lofi|calm|energetic> [seed]` makes a simple track on this computer, free. Another seed gives another piece.
+- `node video.mjs music <video> <style> [seed]` makes a piece on this computer, free. Styles: ambient, calm, piano, meditation, acoustic, lofi, hip-hop, jazz, funk,
+  corporate, energetic, synthwave, house, techno, drum-and-bass, 8-bit, cinematic, suspense. The seed decides key, chords, melody and rhythm: the same settings and seed
+  give the same piece, no seed a new one. More: `--bpm 90 --key D --mood bright|dark --energy low|medium|high --busy low|medium|high --length 120|video --parts pad,chords,melody,bass,drums`.
+- A new piece is used at once only if there is no music yet; otherwise it is listed (`do music.list`). `--use` puts it under the whole video.
+  Variation: `music <video> --like audio/music-lofi-42.wav`. Offer two or three seeds and let the user choose by listening.
+- Music lies on tracks as pieces (`"op":"music"` in `edit`): several, moved, split, trimmed, with `fadeIn`, `fadeOut`, `volume`, `loop`. Change it at a new chapter, or stop it where silence helps.
+  `do music.use '{"project":"...","file":"audio/...","time":40}'` adds one at a time; without `time` it replaces all music.
 - `node video.mjs compose <video> "<description>"` uses ElevenLabs and costs money. Describe genre, instruments, mood and tempo, and ask for little change,
   so it stays behind the voice:
   - ambient: "slow ambient pads, no drums, warm and open, very little change"
   - lofi: "relaxed lofi, soft electric piano, dusty light drums, 75 bpm, no lead melody"
   - energetic: "light upbeat electronic, 118 bpm, muted plucks, steady soft kick, no drops"
 - Never name an artist or a song. The user is responsible for the right to publish a track; check the provider's current terms with them.
-- `"music": {"file": "audio/...", "level": -14}` in `project.json`: level in dB compared with the voice. For tutorials -18 to -12.
-- Tutorials suit ambient, calm or lofi; energetic suits short showcases. You cannot hear the result, so ask the user to listen.
+- `project <video> music.level=-16`: level in dB compared with the voice, for all music. For tutorials -18 to -12.
+- Tutorials suit ambient, calm, lofi, piano or corporate; energetic, house and synthwave suit short showcases. You cannot hear the result, so ask the user to listen.
 - The user has a recording as a file: put it into the project, then `do voice.upload '{"project":"...","file":"assets/voice.wav","scene":2,"sentence":3}'`. Without a sentence it is split at the pauses. No speech recognition is used.

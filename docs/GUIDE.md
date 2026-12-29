@@ -11,8 +11,7 @@ The menu of a project (**...** or right-click) renames, duplicates, archives, ex
 Deleted projects wait in the trash until you empty it. An exported project is one zip with everything in it; **More > Import a project** brings it back, here or on another computer. By command: `node video.mjs do projects.export` and `projects.import`.
 
 **Media** shows every file of a project: footage, uploads, generated pictures, recordings, music, results (also the guide video) and texts. Drag a file from there, or from your computer, onto the tracks.
-**Tracks** shows scenes, voice, music and what lies over them, with sound waves and pictures. In a video with a script, scenes and voice follow the script; everything else can be placed freely.
-Add, name, reorder, hide, mute, lock and delete tracks; the first one lies on top. **Add** has titles, text, name plates, callouts, shapes, arrows, highlights, blurred areas, backgrounds and captions. Move and resize them in the preview. Right-click, or **...**, shows what can be done with an item: copy, split, delete and more.
+**Tracks** shows everything the video is made of, with sound waves and pictures. **Music** makes, uploads and lists the music of the project. Both are described below.
 
 Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go back to; the clock beside it lists them. Leaving a project with changes asks whether to keep or discard them. Recordings are never deleted by going back.
 
@@ -36,13 +35,37 @@ For a selected sentence: **Edit** cuts, keeps a part, changes volume or adds a p
 or the whole video and divides it at your pauses. **Generate voice** sends the text to the service you chose. **Undo** takes back the last change.
 None of this uses speech recognition.
 
+## Tracks
+
+Every track above another one covers it, in the preview and in the finished video. Sounds are mixed. Make as many tracks as you like with **Add track**.
+
+- **Video tracks** hold videos, photos, text and shapes, in any mix. A video on a track has its own sound, speed, part of the picture and fades.
+- **The main row** holds the scenes of a script, or your joined clips without gaps. It is a track like the others: what lies below it shows where it is smaller, transparent or hidden.
+  Change its size and place for each clip in the properties, or for all scenes after a click on its name. Drag a clip to another track to lift it out of the row, and back to put it in.
+- **Sound and music tracks** hold sounds, voice-over and music. Music gets quieter while someone speaks.
+- Scenes and recorded sentences follow the script: a sentence can be trimmed and its pause changed, but not split.
+
+Drag things to move them, also to other tracks, and drag their ends to shorten or lengthen them. The round handles on a sound fade it in and out. Things stick to edges, markers and the cursor;
+hold `Alt` for the opposite, or switch it off with the magnet. Drag over an empty place to choose several things. A right-click shows everything that is possible, with its key; `?` lists all keys.
+
+Drag the name of a track, or press `Alt`+`↑` and `Alt`+`↓`, to change the order. Drag the lines between the parts of the page to resize them; a double-click brings back the usual size.
+With a finger: hold a name for a moment to move the track, and hold a thing to see its menu, where **Choose several** makes every tap add one more.
+
+## Music
+
+**Make music here** has 18 styles, from ambient and piano to techno and 8-bit. It is free, made on your computer, and yours to publish. The **number** (seed) decides key, chords, melody and rhythm:
+the same settings with the same number always give the same piece, and without a number every press gives a new one. Speed, mood, key, energy, how many notes, length and what plays can be set too.
+
+Every piece is listed with its settings. Listen, use one for the whole video, put it at the cursor, or make a variation. A new piece never replaces the music in use.
+By command: `node video.mjs music <video> lofi 42 --mood dark --length video`.
+
 ## Videos from footage
 
 1. **New video**, "Your own footage", and wide, vertical or both.
 2. **Add footage** from `FOOTAGE_DIR` or upload it. The originals are never changed; the studio works with small copies.
 3. Arrange it yourself, or tell the assistant: "Make a two-minute story of our hike. The lake is the high point, and keep Anna's joke."
    It looks at still pictures from your footage, but it cannot hear, so tell it which sounds matter.
-4. On the timeline: drag clips to move them, drag their ends to trim, `S` splits, `Delete` removes, `Ctrl+Z` undoes. Titles and voice-over stay with their clip.
+4. On the timeline: drag clips to move them, drag their ends to trim, `S` splits, `Delete` removes, `Ctrl+Z` undoes. Titles and voice-over stay with their clip. See [Tracks](#tracks).
 5. **Transcript**: with speech recognition on, select words to cut them. It also gives you captions.
 
 **Speech recognition** is off at first. *Vosk* is free, runs on your computer and has models for English, Russian and Kazakh; its text has no punctuation.

@@ -19,8 +19,10 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 | Recording | Sentence by sentence with highlighted words; every take is kept on disk while you speak |
 | Voice | Record, upload, or generate with ElevenLabs or OpenRouter |
 | Speech recognition | Optional, for footage: Vosk on your computer or OpenRouter; cut by selecting words |
-| Music | Your own, made here, or composed by ElevenLabs |
-| Tracks | Free tracks with sound waves; text, name plates, callouts, shapes, arrows, blur, captions |
+| Music | 18 styles made here for free, repeatable by number, with variations; your own; or composed by ElevenLabs |
+| Tracks | Any number, in any order, for video, photos, text, shapes, sound and music; the upper one covers the lower one |
+| Editing | Move, trim, split, fade, copy properties, markers, snapping, solo, choosing several; a key for everything; resizable panels |
+| Elements | Titles, text, name plates, callouts, shapes, arrows, highlights, blurred areas, backgrounds, captions |
 | Video styles | Studio, Stickman, Characters, Maps and charts, Whiteboard, Realistic, Anime, or your own |
 | Generated pictures and clips | Through OpenRouter, only when asked |
 | Export | 720p to 4K, 24 to 60 frames, H.264 or H.265, estimated file size |
