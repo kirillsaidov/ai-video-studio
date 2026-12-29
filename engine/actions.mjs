@@ -22,6 +22,7 @@ import * as Film from './film.mjs';
 import * as H from './listen.mjs';
 import * as G from './generate.mjs';
 import * as R from './runner.mjs';
+import * as Series from './series.mjs';
 import * as When from './repeat.mjs';
 import * as V from './verify.mjs';
 import * as Lib from './library.mjs';
@@ -35,6 +36,19 @@ import * as Work from './work.mjs';
 import * as Script from './script.mjs';
 import * as Bundle from './bundle.mjs';
 import { layout } from './layout.mjs';
+// Stop a run and the process that works on it
+const halt = async (id, c) => {
+  const r = R.load(id);
+  await R.markStopped(id);
+  c.halt?.(id);
+  if (r.state === 'running' && r.pid && C.alive(r.pid, r.born))
+    for (const p of [-r.pid, r.pid])
+      try {
+        process.kill(p, 'SIGTERM');
+        break;
+      } catch {}
+};
+const SERIES = 'text* The id from series.list';
 const P = "text* The project's id or name",
   exists = n => {
     if (!L.exists(n))
@@ -347,12 +361,19 @@ export const ACTIONS = {
   'folders.rename': {
     about: 'Rename a folder.',
     in: { folder: 'text* Its name now', name: 'text* The new name' },
-    run: x => Lib.renameFolder(x.folder, x.name),
+    run: async x => {
+      const to = await Lib.renameFolder(x.folder, x.name);
+      await Series.renamed(x.folder, to);
+      return to;
+    },
   },
   'folders.remove': {
     about: 'Remove a folder. The projects in it stay.',
     in: { folder: 'text* Its name' },
-    run: x => Lib.removeFolder(x.folder),
+    run: async x => {
+      await Lib.removeFolder(x.folder);
+      await Series.renamed(x.folder);
+    },
   },
   'versions.save': {
     about:
@@ -1115,7 +1136,7 @@ export const ACTIONS = {
     run: x => Chat.clear(exists(x.project)),
   },
   'schedule.list': {
-    about: 'Planned videos, and videos being made without a person.',
+    about: 'Planned videos, and videos being made without a person. Series are in series.list.',
     read: true,
     in: { log: 'number How many of the last steps of each, usually 5' },
     run: x => ({
@@ -1123,16 +1144,18 @@ export const ACTIONS = {
       planned: R.items()
         .filter(i => i.next)
         .map(i => ({ ...i, ...R.exact(i.next), words: R.words(i.when) })),
-      runs: R.runs().map(r => ({
-        ...r,
-        session: undefined,
-        pid: undefined,
-        born: undefined,
-        log: x.log === 0 ? [] : r.log.slice(-Math.min(300, x.log || 5)),
-        ...(r.project && L.exists(r.project) ? { name: L.title(r.project) } : {}),
-        stages: R.stagesOf(r.kind),
-        spent: r.project ? Spend.spentOn(r.project) : 0,
-      })),
+      runs: R.runs()
+        .filter(r => !r.series)
+        .map(r => ({
+          ...r,
+          session: undefined,
+          pid: undefined,
+          born: undefined,
+          log: x.log === 0 ? [] : r.log.slice(-Math.min(300, x.log || 5)),
+          ...(r.project && L.exists(r.project) ? { name: L.title(r.project) } : {}),
+          stages: R.stagesOf(r),
+          spent: r.project ? Spend.spentOn(r.project) : 0,
+        })),
     }),
   },
   'schedule.add': {
@@ -1179,7 +1202,8 @@ export const ACTIONS = {
     run: x => R.runNow(x.id),
   },
   'schedule.answer': {
-    about: 'Answer the question of a video that is being made.',
+    about:
+      'Answer the question of a video that is being made, also one of a series. When it waits for recordings, call this once they are made.',
     right: 'schedule',
     in: { id: 'text* The id from schedule.list', text: 'text The answer' },
     run: async x => {
@@ -1190,15 +1214,8 @@ export const ACTIONS = {
     about: 'Stop a video that is being made.',
     in: { id: 'text* The id from schedule.list' },
     run: async (x, c) => {
-      const r = R.load(x.id);
-      await R.markStopped(x.id);
-      c.halt?.(x.id);
-      if (r.state === 'running' && r.pid && C.alive(r.pid, r.born))
-        for (const p of [-r.pid, r.pid])
-          try {
-            process.kill(p, 'SIGTERM');
-            break;
-          } catch {}
+      if (R.load(x.id).series) throw Error('This belongs to a series: use series.stop.');
+      await halt(x.id, c);
     },
   },
   'schedule.continue': {
@@ -1212,7 +1229,104 @@ export const ACTIONS = {
   'schedule.forget': {
     about: 'Remove a finished or stopped entry from the list. The project stays.',
     in: { id: 'text* The id from schedule.list' },
-    run: x => R.forget(x.id),
+    run: x => {
+      if (R.load(x.id).series) throw Error('This belongs to a series: use series.forget.');
+      return R.forget(x.id);
+    },
+  },
+  'series.list': {
+    about:
+      'Series: several videos that build on each other, made one after another by an AI alone. With the plan, the state and stage of every video, what waits for the user (questions), suggestions for earlier videos (notes) and money spent. phase: plan (the AI plans), review (the plan waits for the user), work, final (last check), done, stopped.',
+    read: true,
+    in: { log: 'number How many of the last entries of each log, usually 5' },
+    run: x => ({ on: C.get('schedule.on'), series: Series.list({ log: x.log }) }),
+  },
+  'series.get': {
+    about: 'One series, with its whole log.',
+    read: true,
+    in: { id: SERIES },
+    run: x => Series.view(Series.load(x.id), { log: 200 }),
+  },
+  'series.defaults': {
+    about: 'What a series uses when it continues this folder: the choices of the last video in it.',
+    read: true,
+    in: { folder: 'text* Name of the folder' },
+    run: x => Series.defaults(x.folder),
+  },
+  'series.add': {
+    about:
+      'Make a series: the AI first writes a plan for all videos, the user approves it (series.start), then the videos are made one after another. An order: ' +
+      Series.HELP,
+    right: 'schedule',
+    in: { order: 'object* title, brief, count, folder and the other values named above' },
+    run: async x => ({
+      ...Series.view(await Series.add(x.order)),
+      on: C.get('schedule.on'),
+      ...(C.get('schedule.on')
+        ? {}
+        : {
+            note: 'Videos made by the AI alone are turned off, so nothing is made yet. The user turns them on once on the Jobs page.',
+          }),
+    }),
+  },
+  'series.plan': {
+    about:
+      'Change the plan of a series: give the whole list of videos in order, those that have begun first and unchanged; a video without an id is new, one that is missing is taken out. Or give a wish, and the AI writes another plan.',
+    right: 'schedule',
+    in: {
+      id: SERIES,
+      videos: 'list [{"id":"from series.get","title":"","covers":"","needs":"","leaves":""}]',
+      thread: 'text How the videos lead from one to the next',
+      wish: 'text What should be different, for the AI. Only while the plan waits for the user',
+    },
+    run: async x => Series.view(await Series.plan(x.id, x)),
+  },
+  'series.start': {
+    about: 'Approve the plan: the videos are made now. Show the plan to the user first.',
+    right: 'schedule',
+    in: { id: SERIES },
+    run: async x => Series.view(await Series.start(x.id)),
+  },
+  'series.stop': {
+    about: 'Stop a series. What is made stays.',
+    in: { id: SERIES },
+    run: async (x, c) => {
+      for (const r of await Series.stop(x.id)) await halt(r.id, c);
+    },
+  },
+  'series.continue': {
+    about: 'Go on with a series that was stopped or has failed.',
+    right: 'schedule',
+    in: { id: SERIES },
+    run: async x => Series.view(await Series.resume(x.id)),
+  },
+  'series.skip': {
+    about: 'Go on without something that waits for an answer or has failed: a video, a correction or the last check.',
+    right: 'schedule',
+    in: { id: SERIES, run: 'text* The id from "questions" of the series' },
+    run: async x => Series.view(await Series.skip(x.id, x.run)),
+  },
+  'series.extend': {
+    about: 'Add more videos to a series. The AI plans them, and the user approves the plan again.',
+    right: 'schedule',
+    in: { id: SERIES, count: 'number* How many more', brief: 'text What they should be about' },
+    run: async x => Series.view(await Series.extend(x.id, x)),
+  },
+  'series.folder': {
+    about: 'Choose the folder of a series, for example after its folder was removed.',
+    right: 'schedule',
+    in: { id: SERIES, folder: 'text* Name of the folder' },
+    run: async x => Series.view(await Series.place(x.id, x.folder)),
+  },
+  'series.settle': {
+    about: 'Take a suggestion for an earlier video off the list, when it is done or not wanted.',
+    in: { id: SERIES, note: 'text* Its id in "notes"' },
+    run: x => Series.settle(x.id, x.note),
+  },
+  'series.forget': {
+    about: 'Remove a series from the list. Its videos and their folder stay.',
+    in: { id: SERIES },
+    run: x => Series.forget(x.id),
   },
   'settings.get': {
     about: 'Settings with their choices, which keys are set (never the keys), downloads.',

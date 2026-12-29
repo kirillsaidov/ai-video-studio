@@ -27,6 +27,7 @@ import * as H from '../engine/listen.mjs';
 import { layout } from '../engine/layout.mjs';
 import * as G from '../engine/generate.mjs';
 import * as R from '../engine/runner.mjs';
+import * as Series from '../engine/series.mjs';
 import * as Inbox from '../engine/inbox.mjs';
 import * as U from '../engine/users.mjs';
 import * as Act from '../engine/actions.mjs';
@@ -670,15 +671,19 @@ async function api(req, res, url, me) {
       items: R.items()
         .filter(i => i.next)
         .map(i => ({ ...i, words: R.words(i.when) })),
-      runs: R.runs().map(r => ({
-        ...r,
-        log: r.log.slice(-60),
-        stages: R.stagesOf(r.kind),
-        session: undefined,
-        spent: r.project ? Spend.spentOn(r.project) : 0,
-        exists: !!r.project && L.exists(r.project),
-        ...(r.project && L.exists(r.project) ? { name: L.title(r.project) } : {}),
-      })),
+      series: Series.list({ log: 60 }),
+      folders: Lib.folders(),
+      runs: R.runs()
+        .filter(r => !r.series)
+        .map(r => ({
+          ...r,
+          log: r.log.slice(-60),
+          stages: R.stagesOf(r),
+          session: undefined,
+          spent: r.project ? Spend.spentOn(r.project) : 0,
+          exists: !!r.project && L.exists(r.project),
+          ...(r.project && L.exists(r.project) ? { name: L.title(r.project) } : {}),
+        })),
       days: R.DAYS,
       repos: L.repos(),
       footage: !!L.footage() && fs.existsSync(L.footage()),
@@ -1352,6 +1357,7 @@ async function beat() {
       try {
         if (!C.get('schedule.on') || makers.has(u)) return;
         await R.due();
+        await Series.beat();
         if (makers.has(u) || makers.size >= C.get('studio.jobs')) return;
         const live = R.runs();
         if (live.some(r => r.state === 'running')) return R.recover();

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'fs';
 import { after } from 'node:test';
-import { studio, sleep } from './helpers.mjs';
+import { studio, sleep, ROOT } from './helpers.mjs';
 const FAKE = F => `#!${process.execPath}
 const fs = require('fs'), a = process.argv.slice(2), get = k => (a.includes(k) ? a[a.indexOf(k) + 1] : undefined),
   out = x => fs.writeSync(1, JSON.stringify(x) + '\\n'), nap = ms => new Promise(r => setTimeout(r, ms));
@@ -11,7 +11,11 @@ if (!get('-p')) { if (process.stdout.isTTY) { console.log('Claude ' + get('--mod
 const prompt = get('-p'), name = process.cwd().split('/').pop(), session_id = get('--resume') || 'session-' + name;
 const before = fs.existsSync('${F}/log') ? fs.readFileSync('${F}/log', 'utf8').split('\\n').filter(Boolean).map(x => JSON.parse(x)).filter(x => x.name === name).length : 0;
 fs.appendFileSync('${F}/log', JSON.stringify({ name, prompt, model: get('--model'), mode: get('--permission-mode'), args: a.slice(2), session: get('--resume'), pid: process.pid, at: Date.now() }) + '\\n');
-let l = {}; try { l = JSON.parse(fs.readFileSync('${F}/' + name)); } catch {}
+let l = {}; try { l = JSON.parse(fs.readFileSync(fs.existsSync('${F}/' + name) ? '${F}/' + name : '${F}/any')); } catch {}
+// For the steps of videos made alone: what it does in the step it is given, the last entry again and again
+const step = (/THIS STEP: (.*)/.exec(prompt) || [])[1], k = l.on && (l.on[step + ' ' + name] ? step + ' ' + name : step),
+  nth = l.on && fs.existsSync('${F}/did-' + k) ? +fs.readFileSync('${F}/did-' + k) : 0;
+if (l.on) { fs.writeFileSync('${F}/did-' + k, String(nth + 1)); l = l.on[k] || {}; if (Array.isArray(l)) l = l[Math.min(nth, l.length - 1)]; l = [l]; }
 const x = Array.isArray(l) ? l[Math.min(before, l.length - 1)] : l;
 (async () => {
   if (x.gone && get('--resume')) { console.error('No conversation found with session ID: ' + session_id); process.exit(1); }
@@ -24,6 +28,8 @@ const x = Array.isArray(l) ? l[Math.min(before, l.length - 1)] : l;
   if (x.die) process.kill(process.pid, 'SIGKILL');
   await nap(x.wait || 0);
   while (x.hold && !fs.existsSync('${F}/go-' + name)) await nap(50);
+  for (const [f, t] of Object.entries(x.write || {})) { fs.mkdirSync(require('path').dirname(require('path').resolve(f)), { recursive: true }); fs.writeFileSync(f, typeof t === 'string' ? t : JSON.stringify(t)); }
+  for (const c of x.run || []) { const r = require('child_process').spawnSync(process.execPath, ['${ROOT}/video.mjs', ...c], { encoding: 'utf8' }); fs.appendFileSync('${F}/ran', JSON.stringify({ c, code: r.status, out: r.stdout + r.stderr }) + '\\n'); }
   if (x.late) fs.writeFileSync('late.txt', 'late');
   out({ type: 'assistant', uuid: 'point-' + before, message: { id: 'e', content: [] } });
   out({ type: 'result', subtype: 'success', is_error: !!x.error, result: x.error || x.answer || 'Finished with ' + name + '.', session_id });

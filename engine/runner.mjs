@@ -19,6 +19,7 @@ import { OPTIONS } from './options.mjs';
 import * as E from './edit.mjs';
 import * as F from './film.mjs';
 import * as V from './verify.mjs';
+import * as Series from './series.mjs';
 const FILE = () => C.home() + '/schedule.json',
   RUNS = () => C.home() + '/runs',
   file = id => {
@@ -79,7 +80,7 @@ const KNOWN = [
   'extra',
   'made',
 ];
-function clean(x, zone) {
+export function clean(x, zone) {
   // what describes the video may stand beside the rest; anything unknown is an error instead of being lost
   const own = OPTIONS.map(o => o.name),
     odd = Object.keys(x).filter(k => !KNOWN.includes(k) && !own.includes(k));
@@ -148,7 +149,7 @@ function clean(x, zone) {
     );
   return o;
 }
-const starts = (w, made) => {
+export const starts = (w, made) => {
   if (w.type === 'once' && Date.parse(w.at) < Date.now() - 3e5)
     throw Error(
       `This time has passed: ${D.isoTime(w.at, home())}. It is now ${D.isoTime(Date.now(), home())}. Use {"type":"now"} to start at once.`,
@@ -166,7 +167,7 @@ export const add = x => {
   const o = clean(x, home());
   return locked(() => {
     const all = items();
-    Inbox.tidy([...all, ...runs()].flatMap(i => i.footage || []).concat(o.footage || []));
+    Inbox.tidy([...all, ...runs(), ...Series.all()].flatMap(i => i.footage || []).concat(o.footage || []));
     const it = { id: crypto.randomUUID().slice(0, 8), ...o, created: Date.now(), next: starts(o.when) };
     C.saveJson(FILE(), [...all, it]);
     return it;
@@ -255,6 +256,23 @@ export const due = () => {
     );
   });
 };
+// A step of a series becomes a run like any other
+export const begin = x =>
+  locked(() => {
+    fs.mkdirSync(RUNS(), { recursive: true });
+    const r = {
+      id: `${x.series}-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`,
+      ...x,
+      state: 'queued',
+      created: Date.now(),
+      stage: 0,
+      tries: 0,
+      active: 0,
+      log: [],
+    };
+    C.saveJson(file(r.id), r);
+    return r;
+  });
 export const answer = (id, text) =>
   change(id, r => {
     if (r.state !== 'waiting') throw Error('This video is not waiting for an answer.');
@@ -360,6 +378,16 @@ const pictures = async r => {
   if (U.may('code') && fs.existsSync(L.dir(n) + '/code/check.json')) bad.push(...(await ran(r, 'check', n)));
   return bad;
 };
+const script = r => {
+  const b = own(r.project, 'SCRIPT.md', 40);
+  if (b.length) return b;
+  const T = L.timings(r.project),
+    t = T.reduce((a, s) => a + s.duration, 0);
+  if (!T.length) b.push('SCRIPT.md has no scenes. Every scene starts with a line like "## 1. Opening".');
+  if (T.some(s => !s.lines.length)) b.push('A scene in SCRIPT.md has no sentences.');
+  if (t < 5) b.push(`The script is only ${Math.round(t)} seconds long.`);
+  return b;
+};
 const film = r => {
   const l = F.problems(r.project).filter(p => !/no voice yet/.test(p));
   if (voiceOf(r) === 'none' && E.load(r.project).over.some(o => o.type === 'voice'))
@@ -436,16 +464,7 @@ const STAGES = {
       name: 'Script',
       work: () =>
         'Write SCRIPT.md with the plan-video skill, from PLAN.md. Then read it once more as a critical viewer and improve it. Set project.json "wpm" only if the pace has to differ.',
-      check: r => {
-        const b = own(r.project, 'SCRIPT.md', 40);
-        if (b.length) return b;
-        const T = L.timings(r.project),
-          t = T.reduce((a, s) => a + s.duration, 0);
-        if (!T.length) b.push('SCRIPT.md has no scenes. Every scene starts with a line like "## 1. Opening".');
-        if (T.some(s => !s.lines.length)) b.push('A scene in SCRIPT.md has no sentences.');
-        if (t < 5) b.push(`The script is only ${Math.round(t)} seconds long.`);
-        return b;
-      },
+      check: script,
     },
     {
       name: 'Pictures',
@@ -517,7 +536,14 @@ const STAGES = {
     finalStage,
   ],
 };
-export const stagesOf = kind => STAGES[kind].map(s => s.name);
+// Whether script and pictures, or the timeline, hold together
+export const sound = async r => {
+  if (r.kind === 'footage') return film(r);
+  const b = script(r);
+  return b.length ? b : pictures(r);
+};
+const stages = r => (r.series ? Series.stages(r, STAGES[r.kind]) : STAGES[r.kind]);
+export const stagesOf = r => stages(r).map(s => s.name);
 const runEnv = r => ({ STUDIO_RUN: '1', STUDIO_RUN_ID: r.id, STUDIO_PROJECT: r.project });
 const note = (r, t) => {
   r.log.push({ at: Date.now(), text: C.hide(String(t)).slice(0, 600) });
@@ -533,7 +559,10 @@ const nameFor = r => {
       .trim() + day
   );
 };
+const voiceText = r =>
+  `VOICE\n${{ own: 'The user records it later, in the studio.', none: 'No voice.' }[voiceOf(r)] || 'The studio generates it after the script and the pictures are ready. You do not have to do anything for it.'}\n`;
 function brief(r) {
+  if (r.series) return Series.brief(r) + (r.task ? '' : '\n' + voiceText(r));
   const before = r.repeats
     ? runs()
         .filter(x => x.item === r.item && x.id !== r.id && x.project)
@@ -543,7 +572,7 @@ function brief(r) {
         })
         .slice(0, 60)
     : [];
-  return `You are making a finished video without a person watching. Follow the make-video skill.\n\nTITLE OF THE ORDER\n${r.title}\n\nWHAT THE USER WANTS\n${r.brief}\n\nVOICE\n${{ own: 'The user records it later, in the studio.', none: 'No voice.' }[voiceOf(r)] || 'The studio generates it after the script and the pictures are ready. You do not have to do anything for it.'}\n${before.length ? `\nAlready made from this order, so choose something new:\n${before.join('\n')}\n` : ''}`;
+  return `You are making a finished video without a person watching. Follow the make-video skill.\n\nTITLE OF THE ORDER\n${r.title}\n\nWHAT THE USER WANTS\n${r.brief}\n\n${voiceText(r)}${before.length ? `\nAlready made from this order, so choose something new:\n${before.join('\n')}\n` : ''}`;
 }
 // Makes one video, stage after stage. Runs in a process of its own: node video.mjs work <run>
 export async function make(id) {
@@ -596,7 +625,11 @@ export async function make(id) {
     timeUp = () => spent() > C.get('schedule.hours') * HOUR,
     needs = (text, need) => end('waiting', { question: { text, at: Date.now(), ...(need ? { need } : {}) } });
   try {
-    if (r.project && !L.exists(r.project)) {
+    if (r.task && !(await Series.ready(r))) {
+      note(r, 'This video was changed by you meanwhile, so it stays as it is. What was found is a suggestion now.');
+      return await end('done', { finished: Date.now() });
+    }
+    if (!r.task && r.project && !L.exists(r.project)) {
       const gone = r.project;
       delete r.project;
       delete r.session;
@@ -612,10 +645,11 @@ export async function make(id) {
       O.write(r.project, { ...r.options, ...(r.voice && r.voice !== 'none' ? { voice: r.voice } : {}) });
       note(r, `Created the video "${L.title(n)}"`);
       await keep();
+      if (r.series) await Series.made(r);
     }
     process.env.STUDIO_RUN = '1';
     process.env.STUDIO_PROJECT = r.project;
-    const S = STAGES[r.kind],
+    const S = stages(r),
       n = r.project,
       tool = r.assistant || C.get('assistant.tool'),
       max = C.get('schedule.attempts');
@@ -711,6 +745,7 @@ export async function make(id) {
           if (bad.length) note(r, 'Found: ' + bad.join(' '));
         }
       }
+      await s.after?.(r);
       r.stage++;
       r.tries = 0;
       await keep();

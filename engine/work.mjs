@@ -4,6 +4,7 @@ import * as L from './lib.mjs';
 import * as Lib from './library.mjs';
 import * as Chat from './chat.mjs';
 import * as R from './runner.mjs';
+import * as Series from './series.mjs';
 import * as D from './dates.mjs';
 import * as Zone from './zone.mjs';
 import * as A from './assistants.mjs';
@@ -47,7 +48,8 @@ const DAYS = 14 * 864e5,
 // What has an end the user should know of: a reply, a problem, a finished video, a question of a scheduled one. Not what they stopped themselves.
 // A download, or work in a project that is gone, has nothing to open.
 const news = x =>
-  (x.group === 'needs' || (x.group === 'ended' && x.state !== 'stopped')) && (!!x.project || x.type === 'schedule');
+  (x.group === 'needs' || (x.group === 'ended' && x.state !== 'stopped')) &&
+  (!!x.project || ['schedule', 'series'].includes(x.type));
 // Read is one end of one task: when it goes on and ends again, that is new
 const unread = (x, { at = 0, projects = {}, ids = {} }) =>
   news(x) && x.ended > Math.max(at, projects[x.project] || 0, Date.now() - DAYS) && ids[x.id] !== x.ended;
@@ -78,7 +80,8 @@ const time = ms => {
 };
 // What comes first, on the page and within a project
 const rank = x => ({ needs: 0, ended: 1, working: x.type === 'job' ? 3 : 2, waiting: 4 })[x.group];
-const status = x =>
+const status = x => (x.type === 'series' ? x.say : told(x));
+const told = x =>
   (x.queue && x.group === 'ended' && !x.unread
     ? { asked: 'Waits for your answer', failed: 'Stopped by a problem' }[x.state] || 'Stopped'
     : doing(x)) +
@@ -103,7 +106,9 @@ const doing = x =>
 const stops = x =>
   x.type === 'assistant'
     ? { do: 'assistant.stop', with: { project: x.project } }
-    : { do: x.type === 'job' ? 'jobs.stop' : 'schedule.stop', with: { id: x.id } };
+    : x.type === 'series'
+      ? { do: 'series.stop', with: { id: x.id } }
+      : { do: x.type === 'job' ? 'jobs.stop' : 'schedule.stop', with: { id: x.id } };
 const goesOn = x =>
   x.type === 'assistant' && ['paused', 'failed', 'stopped'].includes(x.state)
     ? { do: 'assistant.continue', with: { project: x.project } }
@@ -111,7 +116,9 @@ const goesOn = x =>
       ? { do: 'queue.next', with: { project: x.project } }
       : x.type === 'schedule' && ['failed', 'stopped'].includes(x.state)
         ? { do: 'schedule.continue', with: { id: x.id } }
-        : null;
+        : x.type === 'series' && (x.group === 'ended' ? x.state === 'stopped' : x.state === 'failed')
+          ? { do: 'series.continue', with: { id: x.id } }
+          : null;
 // One card for each project: the most important that is unread, and what is going on
 function cards(l) {
   const by = new Map();
@@ -125,7 +132,7 @@ function cards(l) {
       const x = all[0],
         live = all.filter(y => ['working', 'waiting'].includes(y.group)),
         next = live.length && x !== live[0] ? null : goesOn(x),
-        why = x.error || (x.group === 'waiting' && typeof x.say === 'string' ? x.say : '');
+        why = x.error || (x.type !== 'series' && x.group === 'waiting' && typeof x.say === 'string' ? x.say : '');
       return {
         id: x.project || x.id,
         project: x.project,
@@ -138,11 +145,13 @@ function cards(l) {
         ...(why ? { why } : {}),
         // Where it is answered or read
         open:
-          x.type === 'schedule' && (x.group === 'needs' || x.state === 'failed' || !x.project)
-            ? 'schedule'
-            : x.project
-              ? 'project'
-              : '',
+          x.type === 'series'
+            ? 'series'
+            : x.type === 'schedule' && (x.group === 'needs' || x.state === 'failed' || !x.project)
+              ? 'schedule'
+              : x.project
+                ? 'project'
+                : '',
         ...(next ? { next } : {}),
         ...(live.some(y => y.group === 'working') ? { working: true } : {}),
         ...(!next && live.length ? { stop: live.map(stops) } : {}),
@@ -181,7 +190,28 @@ function gather({ brief, jobs }) {
       ...(brief ? {} : { answer: m.answer || (m.state === 'working' ? '' : m.text), steps: m.steps }),
     });
   }
-  for (const r of R.runs()) {
+  // A series is one entry, whatever is being made for it
+  for (const s of Series.list({ log: 1 })) {
+    const over = ['needs', 'ended'].includes(s.group);
+    l.push({
+      id: s.id,
+      type: 'series',
+      project: '',
+      title: s.title,
+      group: s.group,
+      state: s.group === 'needs' && s.questions[0]?.state === 'failed' ? 'failed' : s.phase,
+      label: 'Series',
+      at: s.created,
+      worked: s.now?.active || 0,
+      ...(over ? { ended: s.at } : {}),
+      say: `${s.status}${s.videos.length ? `. ${s.ready} of ${s.total} ready` : ''}`,
+      ready: s.ready,
+      total: s.total,
+      ...(s.questions[0]?.state === 'failed' ? { error: s.questions[0].text } : {}),
+      ...(brief ? {} : { answer: s.questions[0]?.text || s.report || '' }),
+    });
+  }
+  for (const r of R.runs().filter(r => !r.series)) {
     const last = r.log.at(-1),
       group =
         r.state === 'waiting'

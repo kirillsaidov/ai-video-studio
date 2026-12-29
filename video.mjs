@@ -222,6 +222,7 @@ if (cmd === 'schedule' || cmd === 'work' || cmd === 'ask')
       console.log('It continues.');
     } else if (name === 'stop') {
       const r = R.load(rest[0]);
+      if (r.series) die('This belongs to a series. Stop it with: node video.mjs do series.stop');
       await R.markStopped(r.id);
       if (r.state === 'running' && r.pid && C.alive(r.pid, r.born))
         try {
@@ -237,9 +238,11 @@ if (cmd === 'schedule' || cmd === 'work' || cmd === 'ask')
           console.log(
             `planned  ${i.id}  ${i.title}  ${when(i.next)}${['now', 'once'].includes(i.when.type) ? '' : `  (${R.words(i.when)})`}`,
           );
-      for (const r of R.runs())
+      for (const s of (await import('./engine/series.mjs')).list({ log: 0 }))
+        console.log(`series   ${s.id}  ${s.title}  ${s.ready} of ${s.total} ready. ${s.status}`);
+      for (const r of R.runs().filter(r => !r.series))
         console.log(
-          `${r.state.padEnd(8)} ${r.id}  ${r.project || r.title}  ${r.state === 'done' ? '' : R.stagesOf(r.kind)[r.stage] || ''}${r.question ? `\n         ${r.question.text.replace(/\n/g, '\n         ')}` : ''}${r.error ? `\n         ${r.error}` : ''}`,
+          `${r.state.padEnd(8)} ${r.id}  ${r.project || r.title}  ${r.state === 'done' ? '' : R.stagesOf(r)[r.stage] || ''}${r.question ? `\n         ${r.question.text.replace(/\n/g, '\n         ')}` : ''}${r.error ? `\n         ${r.error}` : ''}`,
         );
     }
     process.exit();

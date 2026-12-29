@@ -16,6 +16,7 @@ For a series, copy_file takes pictures, clips and music from another project.
 The user normally records the narration themselves in the studio's page. Generate a voice only when they want that.
 Before large changes, keep the project with save_version; restore_version brings it back.
 To plan videos, turn the user's words into a rule, show what preview_schedule answers, then use schedule_video.
+For several videos that build on each other use create_series. The AI plans them first: show the plan from list_series to the user, change it with change_series_plan if they want, and begin with start_series.
 You can also work directly: edit_timeline (tracks, titles, texts, shapes, pictures, sounds and more), read_text, write_text, timeline_pictures, make_video, and run_action for everything else.
 When a tool answers with confirm: true, it would cost money or delete something. Ask the user, then call it again with "confirm": true.
 Long work is queued and returns a job; wait for it with jobs.`;
@@ -54,6 +55,13 @@ const TOOLS = {
   change_scheduled_video: 'schedule.edit',
   list_schedule: 'schedule.list',
   answer_scheduled_video: 'schedule.answer',
+  create_series: 'series.add',
+  list_series: 'series.list',
+  change_series_plan: 'series.plan',
+  start_series: 'series.start',
+  stop_series: 'series.stop',
+  continue_series: 'series.continue',
+  extend_series: 'series.extend',
   get_settings: 'settings.get',
   change_setting: 'settings.set',
   spending: 'spending.status',
