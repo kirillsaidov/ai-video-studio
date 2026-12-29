@@ -1,12 +1,34 @@
-.git
-.env
-compose.override.yaml
-node_modules
-toolchain
-videos
-repos
-/footage
+# Private: keys, projects, conversations. In a container they are in volumes and bound folders.
+**/.env
+**/.env.*
 /data
-test
+/videos
+/repos
+/footage
+compose.override.yaml
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Downloaded or generated
+**/node_modules
+/toolchain
+**/__pycache__
+**/*.pyc
+**/.dub
 examples/videos/*/build
 examples/videos/*/output
+
+# Not needed to run the studio
+.git
+.gitignore
+.dockerignore
+Dockerfile
+compose.yaml
+compose.override.example.yaml
+/docs/images
+/test
+.vscode
+.idea
+**/.DS_Store
+**/*.swp
+**/*.log

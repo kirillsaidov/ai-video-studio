@@ -1,19 +1,30 @@
+# Downloaded or generated
 node_modules/
 toolchain/
+__pycache__/
+*.pyc
+.dub/
+
+# Projects belong to you, not to the studio: back them up yourself (DEPLOYMENT.md)
+videos/*
+!videos/.gitkeep
 repos/
 footage/
-data/
-.env
-compose.override.yaml
-
-# videos: keep the script, scenes and code; recordings and rendered files stay out of git
-videos/*/audio/*
-videos/*/build/
-videos/*/output/
-videos/*/footage/
-videos/*/code/project/report
 examples/videos/*/build/
 examples/videos/*/output/
+
+# Settings, keys, spending, conversations
+data/
+.env
+.env.*
+!.env.example
+compose.override.yaml
 .claude/settings.local.json
-.dub/
-videos/*/.versions/
+CLAUDE.local.md
+
+# Editors, systems, logs
+.vscode/
+.idea/
+.DS_Store
+*.swp
+*.log
