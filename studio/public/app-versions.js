@@ -28,12 +28,13 @@ export function versionList(app) {
       toast(e.message, true);
     }
   }
-  async function goBack(v) {
+  // What is open is finished first; afterwards everything shows the video as it is now
+  async function goBack(does) {
     const n = app.P.name;
     if (app.mode !== 'idle') app.stop();
     app.film.stop();
     await app.finishAll();
-    await app.act('versions.restore', { project: n, version: v?.id });
+    await does(n);
     if (app.P?.name !== n) return;
     refresh(await api('projects/' + n));
     await app.film.open().catch(() => {});
@@ -56,7 +57,7 @@ export function versionList(app) {
         b.onclick = async () => {
           b.disabled = true;
           try {
-            await goBack(v);
+            await goBack(n => app.act('versions.restore', { project: n, version: v.id }));
             d.close();
             toast('This is the version from ' + when(v) + '. What was there before is in the list too.');
           } catch (e) {
@@ -95,5 +96,5 @@ export function versionList(app) {
     document.body.append(d);
     d.showModal();
   }
-  return { keepVersion, savedNow, versions };
+  return { goBack, keepVersion, savedNow, versions };
 }

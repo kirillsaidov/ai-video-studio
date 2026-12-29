@@ -522,7 +522,7 @@ for (const [name, open] of [
       // Changed elsewhere meanwhile: nothing is overwritten, and what was typed is still there
       await at(0).dblclick();
       await field.fill('Typed here.');
-      await p.route('**/api/projects/' + n, async r => (await sleep(500), r.continue())); // as on a busy computer
+      await p.route('**/api/projects/' + n, async r => (await sleep(500), r.continue().catch(() => {}))); // as on a busy computer
       fs.writeFileSync(s.video(n) + '/SCRIPT.md', read(n).replace('Hi all, one more.', 'Hi from the editor.'));
       await p.keyboard.press('Enter');
       await until(async () => /in the meantime/.test(await p.textContent('#toast')), 'the message');

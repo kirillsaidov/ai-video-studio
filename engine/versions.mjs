@@ -151,6 +151,26 @@ export const begin = n =>
         }
         return status(n);
       });
+// The state just before something happens, such as a task of the assistant. It is no version the person chose, so the current one stays.
+export const before = (n, name) =>
+  locked(n, () => {
+    const x = read(n),
+      p = now(n),
+      v = x.list.find(v => v.print === p);
+    if (v) return v.id;
+    const { id } = add(n, x, { name, auto: true });
+    C.saveJson(index(n), x);
+    return id;
+  });
+// Which of these states can still be gone back to and differ from what is there now
+export function differ(n, ids) {
+  const p = now(n);
+  return new Set(
+    read(n)
+      .list.filter(v => ids.includes(v.id) && v.print !== p)
+      .map(v => v.id),
+  );
+}
 export const save = (n, { name, auto } = {}) =>
   locked(n, () => {
     const x = read(n),

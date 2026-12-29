@@ -267,6 +267,55 @@ test('the Work page, its number, and the marks on the videos', async () => {
     for (const n of ['wa', 'wb', 'wc', 'wd']) fs.rmSync(`${chats}/${n}.json`);
   }
 });
+test('an earlier message being changed, and the buttons below the chat in one line', async () => {
+  await act('projects.create', { name: 'chat' });
+  const { id: before } = await act('versions.save', { project: 'chat', name: 'As it was' });
+  await act('text.write', { project: 'chat', file: 'PLAN.md', text: 'Something new\n' });
+  const at = Date.now(),
+    file = s.dir + '/data/chats/chat.json';
+  fs.mkdirSync(s.dir + '/data/chats', { recursive: true });
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      messages: [
+        { id: 'aq', role: 'user', text: 'Write a story about tea', files: ['assets/tea.png'], before, at },
+        { id: 'a', role: 'assistant', tool: 'claude', text: '', steps: [], state: 'stopped', at, ended: at },
+      ],
+      sessions: {},
+    }),
+  );
+  const { p, close } = await browser(s.url + '/#/chat', { side: true });
+  try {
+    await p.locator('.msg.ai').getByRole('button', { name: 'Edit message' }).click();
+    await p.getByRole('checkbox', { name: /Also take back/ }).waitFor();
+    await each(
+      p,
+      [
+        ['the field', '.editing textarea'],
+        ['its file', '.editing .chip'],
+        ['the choice', '.takeback span'],
+        ['what it means', '.takeback small'],
+        ['the note', '.editing p'],
+        ['Cancel', '.editing .row button:not(.primary)'],
+        ['Send', '.editing .primary'],
+      ],
+      'd-edit',
+    );
+    const crooked = [];
+    for (const d of DESIGNS) {
+      await p.evaluate(d => (document.documentElement.dataset.design = d), d);
+      const l = await p.$$eval('#say .row > button', l =>
+        l.filter(e => e.checkVisibility()).map(e => (({ top, height }) => [top, height])(e.getBoundingClientRect())),
+      );
+      if (l.length < 3 || l.some(b => Math.abs(b[0] - l[0][0]) > 0.6 || Math.abs(b[1] - l[0][1]) > 0.6))
+        crooked.push(d + JSON.stringify(l));
+    }
+    assert.deepEqual(crooked, []);
+  } finally {
+    await close();
+    fs.rmSync(file);
+  }
+});
 test('an order for a video: chosen days, dates and rules, and lists to choose from', async () => {
   const { p, close } = await browser(s.url + '/#schedule');
   try {

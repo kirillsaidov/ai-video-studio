@@ -6,6 +6,7 @@ import crypto from 'crypto';
 import * as C from './config.mjs';
 import * as L from './lib.mjs';
 import * as Script from './script.mjs';
+import * as Ver from './versions.mjs';
 import * as A from './assistants.mjs';
 import * as Spend from './spend.mjs';
 import * as U from './users.mjs';
@@ -127,6 +128,46 @@ export function tool(id, model) {
   if (no) throw Error(no);
   return id;
 }
+// Whether this can be asked, and who works on it
+function allowed(n, text, want, model) {
+  if (Spend.unattended()) throw Error('This is not possible while a scheduled video is being made.');
+  text = String(text || '').trim();
+  if (!text) throw Error('Write what the assistant should do.');
+  if (text.length > 20000) throw Error('This is too long. Put the details into a file of the project.');
+  if (!L.exists(n)) throw Error(`There is no project called "${n}".`);
+  const w = which(n, want, model);
+  tool(w.id, w.model);
+  if (C.key('anthropic') || w.id === 'opencode') U.need('generate');
+  return [w, text];
+}
+const idle = (n, x) => {
+  if (OPEN.includes(x.messages.at(-1)?.state) && open(n))
+    throw Error('The assistant is still working on this project. Wait, or stop it first.');
+};
+// How the video is before a request, to go back to. Without room for it the request is still worked on.
+const keep = (n, text) => {
+  const s = text.replace(/\s+/g, ' ');
+  return Ver.before(n, `Before "${s.length > 60 ? s.slice(0, 59).trim() + '…' : s}"`).catch(() => undefined);
+};
+// A request and its reply. left = the video may hold parts of an attempt that was taken out of the conversation
+function push(x, id, w, { text, task, check, files, before, left }) {
+  const at = Date.now();
+  x.messages.push(
+    {
+      id: id + 'q',
+      role: 'user',
+      text,
+      ...(task ? { task } : {}),
+      ...(check ? { check } : {}),
+      ...(files?.length ? { files } : {}),
+      ...(before ? { before } : {}),
+      ...(left ? { left } : {}),
+      at,
+    },
+    { id, role: 'assistant', tool: w.id, model: w.model, text: '', steps: [], state: 'waiting', at },
+  );
+  x.messages = x.messages.slice(-200);
+}
 // task = what the assistant is told, when it is more than what the conversation shows; check = it looks at the changes of the script
 export async function ask(
   n,
@@ -139,35 +180,80 @@ export async function ask(
     check,
   } = {},
 ) {
-  if (Spend.unattended()) throw Error('This is not possible while a scheduled video is being made.');
-  text = String(text || '').trim();
-  if (!text) throw Error('Write what the assistant should do.');
-  if (text.length > 20000) throw Error('This is too long. Put the details into a file of the project.');
-  if (!L.exists(n)) throw Error(`There is no project called "${n}".`);
-  const w = which(n, want, model),
-    t = tool(w.id, w.model);
-  if (C.key('anthropic') || t === 'opencode') U.need('generate');
-  const id = crypto.randomUUID().slice(0, 8);
+  const [w, said] = allowed(n, text, want, model),
+    id = crypto.randomUUID().slice(0, 8),
+    before = await keep(n, said);
   await change(n, x => {
-    if (OPEN.includes(x.messages.at(-1)?.state) && open(n))
-      throw Error('The assistant is still working on this project. Wait, or stop it first.');
-    x.messages.push(
-      {
-        id: id + 'q',
-        role: 'user',
-        text,
-        ...(task ? { task } : {}),
-        ...(check ? { check } : {}),
-        ...(files.length ? { files } : {}),
-        at: Date.now(),
-      },
-      { id, role: 'assistant', tool: t, model: w.model, text: '', steps: [], state: 'waiting', at: Date.now() },
-    );
-    x.messages = x.messages.slice(-200);
+    idle(n, x);
+    push(x, id, w, { text: said, task, check, files, before });
   });
   if (check) await Script.given(n, id);
   await beat();
   return { id, state: load(n).messages.find(m => m.id === id)?.state };
+}
+// Change an earlier message and send it again. It and everything after it leave the conversation, also what the assistant remembers of it.
+// restore = the video goes back to how it was before that message
+export async function edit(
+  n,
+  id,
+  /** @type {{text?: string, files?: string[], restore?: boolean}} */ { text, files, restore } = {},
+) {
+  const of = x => {
+    const i = id
+      ? x.messages.findIndex(m => m.role === 'user' && (m.id === id || m.id === id + 'q'))
+      : x.messages.findLastIndex(m => m.role === 'user');
+    if (i < 0) throw Error('This message is no longer in the conversation.');
+    if (!editable(x.messages[i]))
+      throw Error('The studio wrote this message, so it cannot be edited. Send a new one instead.');
+    return i;
+  };
+  const was = load(n),
+    [w, said] = allowed(n, text ?? was.messages[of(was)].text),
+    next = crypto.randomUUID().slice(0, 8);
+  idle(n, was);
+  const before = restore ? null : await keep(n, said);
+  const removed = await C.locked(file(n) + '.lock', async () => {
+    const x = C.readJson(file(n), structuredClone(EMPTY));
+    idle(n, x);
+    const i = of(x),
+      u = x.messages[i],
+      changed = !!u.before && Ver.differ(n, [u.before]).has(u.before);
+    if (restore && !u.before) throw Error('How the video was before this message was not kept. See versions.list.');
+    if (restore) await Ver.restore(n, u.before);
+    const gone = x.messages.splice(i);
+    for (const t of Object.keys(A.ASSISTANTS)) {
+      const took = m => m.role === 'assistant' && m.tool === t && (m.from || m.ended);
+      if (!gone.some(took)) continue;
+      // Back to its last answer that stays. Without such a place it begins anew, and is told what was said (missed).
+      const spot = x.messages.findLast(took)?.spot;
+      x.points ??= {};
+      delete x.sessions[t];
+      delete x.points[t];
+      if (spot) [x.sessions[t], x.points[t]] = [spot.session, spot.id];
+    }
+    push(x, next, w, {
+      text: said,
+      files: files ?? u.files,
+      before: restore ? u.before : before,
+      left: changed && !restore,
+    });
+    C.saveJson(file(n), x);
+    return gone.length;
+  });
+  await beat();
+  return { id: next, removed, state: load(n).messages.find(m => m.id === next)?.state };
+}
+const editable = m => m.role === 'user' && !m.task && !m.check;
+// The conversation as it is shown. edit: this message can be changed and sent again; changed: the video is not as it was before it
+export function history(n) {
+  const { messages: l } = load(n),
+    may = !OPEN.includes(l.at(-1)?.state),
+    ids = may ? l.map(m => m.before).filter(Boolean) : [],
+    other = ids.length ? Ver.differ(n, ids) : new Set();
+  return l.map(m => ({
+    ...shown(m),
+    ...(may && editable(m) ? { edit: true, ...(other.has(m.before) ? { changed: true } : {}) } : {}),
+  }));
 }
 // Go on with a request that is paused, or that was stopped or failed. It continues in the same conversation.
 export async function resume(n) {
@@ -195,10 +281,12 @@ export async function stop(n) {
   if (!OPEN.includes(m?.state)) throw Error('The assistant is not working on this project.');
   // `halt` tells its process that a person stopped it: the end of the computer sends the same signal.
   // Right after sending, its process may not have begun yet. Then it finds this and ends by itself.
+  let kid;
   const p = await change(n, x => {
     const q = x.messages.find(q => q.id === m.id);
     if (!OPEN.includes(q?.state)) return {};
     q.halt = true;
+    kid = q.kid;
     if (q.state === 'working' && q.pid && !gone(q)) return { pid: q.pid, born: q.born };
     settle(q, { state: 'stopped' });
     return {};
@@ -210,7 +298,14 @@ export async function stop(n) {
   for (let i = 0; i < 40 && busy(n); i++) await new Promise(r => setTimeout(r, 100));
   await change(n, x => {
     const q = x.messages.find(q => q.id === m.id);
-    if (OPEN.includes(q?.state)) settle(q, { state: 'stopped' });
+    if (!OPEN.includes(q?.state)) return;
+    // It does not end by itself. Nothing of it may go on changing the video.
+    const k = q.kid || kid;
+    if (k?.born && C.born(k.pid) === k.born)
+      try {
+        process.kill(-k.pid, 'SIGKILL');
+      } catch {}
+    settle(q, { state: 'stopped' });
   });
   await beat();
 }
@@ -329,7 +424,7 @@ async function launch(n, id) {
   return true;
 }
 // Without what only the studio needs
-export const shown = ({ pid, born, kid, task, went, did, last, halt, told, ...m }) => ({
+export const shown = ({ pid, born, kid, task, went, did, last, halt, told, before, left, spot, ...m }) => ({
   ...m,
   ...(why(m) ? { why: why(m) } : {}),
 });
@@ -345,6 +440,7 @@ export const clear = n => {
   return change(n, x => {
     x.messages = [];
     x.sessions = {};
+    delete x.points;
   });
 };
 const HOURS = 12;
@@ -384,13 +480,15 @@ export async function turn(n, id) {
     return true;
   });
   if (!on) return;
+  // After Stop, or when the message was edited, this process may still be ending. Then it writes nothing any more.
+  const mine = f => put(n, id, (m, x) => (m.pid === process.pid ? (f(m, x), true) : false));
   let wait = Promise.resolve();
-  const later = f => (wait = wait.then(() => put(n, id, f)).catch(() => {}));
+  const later = f => (wait = wait.then(() => mine(f)).catch(() => {}));
   const paid = me.tool !== 'claude' || !!C.key('anthropic'),
     own = !!C.user() && C.ownKey(me.tool === 'claude' ? 'anthropic' : 'openrouter', 'assistant'),
     end = async o => {
       await wait;
-      await put(n, id, m => settle(m, o));
+      await mine(m => settle(m, o));
       await beat();
     };
   const q =
@@ -398,10 +496,13 @@ export async function turn(n, id) {
       ? 'You were interrupted before this was finished. Look at what is already done, then finish all of it, without doing anything twice:\n\n'
       : '') +
     (u.task || u.text) +
+    (u.left
+      ? '\n\n(An earlier attempt at this was taken out of the conversation, but what it changed in the video is still there. Look at what is there first, then keep, change or replace it as this request needs.)'
+      : '') +
     (u.files?.length ? `\n\nThe user added these files to the project folder for this: ${u.files.join(', ')}` : '');
   // After an error that passes by itself. A step forward since the last one starts the count again.
   const pause = p => {
-    const m = load(n).messages.find(m => m.id === id),
+    const m = load(n).messages.find(m => m.id === id) || {},
       on = (m.did || 0) > (m.went || 0),
       since = (!on && m.since) || Date.now(),
       tries = on ? 0 : m.tries || 0,
@@ -416,10 +517,11 @@ export async function turn(n, id) {
   const b = paid ? await Spend.begin(n, own) : { usd: null };
   if (b.error) return b.wait ? pause({ kind: 'busy', why: b.error }) : end({ state: 'failed', error: b.error });
   const spend = b.id;
-  const work = session =>
+  const work = (session, point) =>
     A.work(n, me.tool, {
       prompt: (me.told && session ? '' : missed(x, i, me.tool, !session)) + q,
       session,
+      point,
       model: me.model,
       may,
       usd: b.usd,
@@ -437,7 +539,12 @@ export async function turn(n, id) {
           if (ran) m.ran = ran;
         }),
       onEvent: e => {
-        if (e.text || e.tool) later(m => Object.assign(m, { did: (m.did || 0) + 1, last: Date.now() }));
+        // With its first step the shortened conversation is the one that counts
+        if (e.text || e.tool)
+          later((m, x) => {
+            Object.assign(m, { did: (m.did || 0) + 1, last: Date.now() });
+            if (x.points) delete x.points[me.tool];
+          });
         if (e.text) later(m => (m.text = (m.text ? m.text + '\n\n' : '') + e.text));
         else if (e.tool)
           later(m => {
@@ -453,12 +560,12 @@ export async function turn(n, id) {
         return Spend.over(spend, c, own);
       },
     }).catch(e => ({ error: C.hide(e.message) }));
-  let r = await work(x.sessions[me.tool]);
-  // A conversation that is no longer there would fail every time
+  let r = await work(x.sessions[me.tool], x.points?.[me.tool]);
+  // A conversation, or a place in it, that is no longer there would fail every time
   if (
     x.sessions[me.tool] &&
     !stopper.signal.aborted &&
-    /(no|not find|unknown|missing).{0,20}(conversation|session)|(conversation|session).{0,40}not found/i.test(
+    /(no|not find|unknown|missing).{0,20}(conversation|session)|(conversation|session).{0,40}not found|no message found/i.test(
       r.error || '',
     )
   )
@@ -468,17 +575,16 @@ export async function turn(n, id) {
   // When the computer shuts down, the assistant can be ended a moment before this process
   if (r.killed && !stopper.signal.aborted) await new Promise(r => setTimeout(r, 1000));
   const cost = (me.cost || 0) + (r.cost || 0);
+  const still = await mine((m, x) => {
+    m.cost = cost;
+    if (r.point && x.points) delete x.points[me.tool];
+  });
+  if (!still) return beat();
   if ((stopper.signal.aborted || r.killed) && !load(n).messages.find(m => m.id === id)?.halt) {
-    await put(n, id, m => {
-      m.cost = cost;
-      cutOff(m);
-    });
+    await mine(cutOff);
     return stopper.signal.aborted ? undefined : beat();
   }
-  if (r.pause && !stopper.signal.aborted) {
-    await put(n, id, m => (m.cost = cost));
-    return pause(r.pause);
-  }
+  if (r.pause && !stopper.signal.aborted) return pause(r.pause);
   if (r.limit && Spend.left(own) > 0.05)
     r.error = `This task used its share of the spending limit, ${Spend.money(b.usd)}. Continue gives it more.`;
   const text = (r.text || '').trim();
@@ -487,6 +593,7 @@ export async function turn(n, id) {
     state: stopper.signal.aborted ? 'stopped' : r.error ? 'failed' : /\?["')*_\s]*$/.test(text) ? 'asked' : 'done',
     ...(r.error && !stopper.signal.aborted ? { error: r.error } : {}),
     ...(text ? { answer: text } : {}),
+    ...(r.point && r.session && !stopper.signal.aborted ? { spot: { session: r.session, id: r.point } } : {}),
     cost,
   });
 }

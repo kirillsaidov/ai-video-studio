@@ -4426,3 +4426,72 @@ dialog.versions {
     flex: 1 1 0;
   }
 }
+
+/* An earlier message: the pencil, and the field it becomes */
+.msg .edit {
+  align-self: center;
+  margin: -6px 0;
+  padding: 4px;
+  min-width: 0;
+  min-height: 0;
+  opacity: 0;
+}
+.msg .edit .icon {
+  width: 16px;
+  height: 16px;
+}
+.msg:hover .edit,
+.msg .edit:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .msg .edit {
+    opacity: 1;
+    padding: 8px;
+    margin: -10px 0;
+  }
+}
+.msg.changing .bubble {
+  flex: 1;
+}
+.editing {
+  display: grid;
+  gap: 8px;
+}
+.editing textarea {
+  width: 100%;
+  resize: none;
+  max-height: 320px;
+}
+.msg.user .editing p {
+  font-size: 13px;
+}
+.editing .row {
+  margin: 0;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.takeback {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 14px;
+}
+.takeback[hidden] {
+  display: none;
+}
+.takeback input {
+  flex: none;
+  margin: 3px 0 0;
+}
+.takeback small {
+  display: block;
+  font-size: 13px;
+}
+/* On the color of the message muted text would be hard to read */
+.editing :is(.dim, .bad) {
+  color: var(--ink);
+}
+.editing .bad {
+  font-weight: 600;
+}

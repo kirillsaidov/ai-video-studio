@@ -15,6 +15,8 @@ let l = {}; try { l = JSON.parse(fs.readFileSync('${F}/' + name)); } catch {}
 const x = Array.isArray(l) ? l[Math.min(before, l.length - 1)] : l;
 (async () => {
   if (x.gone && get('--resume')) { console.error('No conversation found with session ID: ' + session_id); process.exit(1); }
+  if (x.nopoint && get('--resume-session-at')) { console.error('No message found with message.uuid of: ' + get('--resume-session-at')); process.exit(1); }
+  if (x.deaf) process.on('SIGTERM', () => {});
   out({ type: 'system', subtype: 'init', session_id, model: 'claude-' + (get('--model') || 'opus') + '-5-6', permissionMode: x.mode || get('--permission-mode'), apiKeySource: 'none' });
   for (const t of x.refused || []) { out({ type: 'assistant', message: { id: 'r' + t, content: [{ type: 'tool_use', id: 'u' + t, name: 'Bash', input: { command: t } }] } }); out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'u' + t, is_error: true, content: 'Permission to use Bash has been denied. Other text.' }] } }); }
   for (const t of x.steps || []) { out({ type: 'assistant', message: { id: 'm' + t, content: [{ type: 'tool_use', name: 'Bash', input: { command: t } }] } }); await nap(60); }
@@ -22,6 +24,8 @@ const x = Array.isArray(l) ? l[Math.min(before, l.length - 1)] : l;
   if (x.die) process.kill(process.pid, 'SIGKILL');
   await nap(x.wait || 0);
   while (x.hold && !fs.existsSync('${F}/go-' + name)) await nap(50);
+  if (x.late) fs.writeFileSync('late.txt', 'late');
+  out({ type: 'assistant', uuid: 'point-' + before, message: { id: 'e', content: [] } });
   out({ type: 'result', subtype: 'success', is_error: !!x.error, result: x.error || x.answer || 'Finished with ' + name + '.', session_id });
   process.exit(x.error ? 1 : 0);
 })();

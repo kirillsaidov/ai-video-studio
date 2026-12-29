@@ -14,9 +14,10 @@ Deleted projects wait in the trash until you empty it. An exported project is on
 **Media** shows every file of a project. **Where is it from?** narrows it to what you uploaded, files from the footage folder, pictures made with AI, voice recordings, music, finished videos (also the guide video) or the project's texts. Drag a file from there, or from your computer, onto the tracks.
 **Tracks** shows everything the video is made of, with sound waves and pictures. **Music** makes, uploads and lists the music of the project. Both are described below.
 
-Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go back to; the clock beside it lists them. Leaving a project asks nothing: what changed is kept as a version too. Only if something could not be saved, or while you record, the studio asks first; what you were just typing is saved before leaving. Recordings are never deleted by going back.
+Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go back to; the clock beside it lists them. The studio also keeps the state before each request to the AI, named after your message. Leaving a project asks nothing: what changed is kept as a version too. Only if something could not be saved, or while you record, the studio asks first; what you were just typing is saved before leaving. Recordings are never deleted by going back.
 
 **AI** opens the assistant: a chat, the assistant in its own terminal, and a plain terminal. Files can be attached to a message. It can do everything the page can.
+To change what you asked, press **Stop** if it is still working, then the pencil at your message, and send it again. That message and everything below it are replaced, and the AI forgets them. It works for every earlier message. What the AI changed in the video stays, unless you tick **Also take back the changes to the video since then**: that also takes back your own changes since then, and what was there is kept as a version.
 The button below the message shows the assistant and its model, for example "Claude Code · Sonnet". Press it to choose another one for this project, from the next message on; the conversation goes on, and another assistant is told what was said before. Without a choice, a project uses what is set in **Settings**. An open terminal keeps its model until you press **Start again**.
 
 The button beside it says what the assistant may do by itself in this project, also from the next message on:
@@ -140,7 +141,7 @@ ElevenLabs does not report costs in dollars, so enter your own price per 1,000 c
 - The number at **Work** is the number of rows on its page. It is quiet while work is only going on, with a turning ring while something is being done, and gets the accent color when something is new. Inside a project it is on top and counts the other projects. **Notify me** turns on notifications of the browser, while the studio is open in a tab. Browsers allow them only on `localhost` or over HTTPS.
 - Programs in a terminal tab also run on when the page is closed, but end when the studio is restarted.
 
-For an AI or a script: `node video.mjs do work.list`, `work.seen`, `assistant.continue`, `assistant.stop`.
+For an AI or a script: `node video.mjs do work.list`, `work.seen`, `assistant.continue`, `assistant.stop`, `assistant.edit`.
 
 ## Scheduled videos
 

@@ -71,6 +71,18 @@ const byPerson = c => {
   if (c.via === 'mcp' || process.env.STUDIO_AI || Spend.unattended())
     throw Error('Only a person can change what an assistant may do: in the chat of the project, or in Settings.');
 };
+// Files of the project, given by an action
+const some = (n, l) =>
+  [l ?? []]
+    .flat()
+    .slice(0, 20)
+    .map(f => (Files.where(n, String(f)), String(f)));
+// Going back to an earlier state needs a project that nothing is writing to
+const still = (n, c) => {
+  exists(n);
+  c.free?.(n);
+  if (L.inWork(n)) throw Error('Something is being made in this project right now. Wait, or stop it first.');
+};
 const textFile = (n, f) => {
   exists(n);
   if (!TEXT.test(f || '') || f.includes('..'))
@@ -357,10 +369,8 @@ export const ACTIONS = {
       'Go back to a version, or without one to the last one. What is there now is kept as a version too ("before" in the answer), so nothing is lost.',
     in: { project: P, version: 'text The id from versions.list' },
     run: (x, c) => {
-      c.free?.(x.project);
-      if (L.inWork(x.project))
-        throw Error('Something is being made in this project right now. Wait, or stop it first.');
-      return Ver.restore(exists(x.project), x.version || undefined);
+      still(x.project, c);
+      return Ver.restore(x.project, x.version || undefined);
     },
   },
   'trash.list': { about: 'What is in the trash.', read: true, in: {}, run: () => ({ items: Lib.trashed() }) },
@@ -935,11 +945,28 @@ export const ACTIONS = {
       Chat.ask(exists(x.project), x.text, {
         with: x.with,
         model: x.model,
-        files: [x.files || []]
-          .flat()
-          .slice(0, 20)
-          .map(f => (Files.where(x.project, String(f)), String(f))),
+        files: some(x.project, x.files),
       }),
+  },
+  'assistant.edit': {
+    about:
+      'Change an earlier message to the assistant and send it again, for example after stopping it. That message and everything after it are removed from the conversation, and the assistant forgets them. Not while it is working. What it changed in the video stays, unless "restore" is given.',
+    in: {
+      project: P,
+      id: 'text The message, by its id from assistant.history. Without it, the last one',
+      text: 'text What it should say now. Without it, the same again',
+      files: 'list Files of the project it should look at, in place of those it had. An empty list for none',
+      restore:
+        'yes Take back all changes to the video since that message too, also those made by hand. What is there now is kept as a version. Recordings are never deleted',
+    },
+    run(x, c) {
+      if (x.restore) still(x.project, c);
+      return Chat.edit(exists(x.project), x.id, {
+        text: x.text,
+        files: x.files === undefined ? undefined : some(x.project, x.files),
+        restore: !!x.restore,
+      });
+    },
   },
   'assistant.list': {
     about:
@@ -1010,10 +1037,11 @@ export const ACTIONS = {
     run: (x, c) => Work.seen({ project: x.project, id: x.id, jobs: c.jobs?.() }),
   },
   'assistant.history': {
-    about: 'The conversation about a project.',
+    about:
+      'The conversation about a project. "edit" marks the messages that assistant.edit can change; "changed" says that the video is not as it was before that message.',
     read: true,
     in: { project: P },
-    run: x => ({ messages: Chat.load(exists(x.project)).messages.map(Chat.shown) }),
+    run: x => ({ messages: Chat.history(exists(x.project)) }),
   },
   'assistant.clear': {
     about: 'Start a new conversation. The project stays as it is.',

@@ -760,7 +760,15 @@ const { isFilm, pollJob, watch } = share(making(app));
 
 const { aiTabs, closeTerm, drawer, openTerm, side, small, termTheme } = share(sidePanel(app));
 
-const talk = chat({ $, act, api, get: () => app.P, reload: () => reloadP(), chosen: () => aiTabs() });
+const talk = chat({
+  $,
+  act,
+  api,
+  get: () => app.P,
+  reload: () => reloadP(),
+  chosen: () => aiTabs(),
+  goBack: f => app.goBack(f),
+});
 app.talk = talk;
 Object.assign(app, { pick, small, drawer, stop });
 share(scriptEditor(app));

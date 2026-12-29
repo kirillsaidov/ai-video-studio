@@ -214,7 +214,7 @@ export const ASSISTANTS = {
       env: claudeEnv(n),
     }), // reading only: Read(//absolute/path/**)
     // No direct access to repositories and footage: commands such as grep -r would also read files with secrets. `repo` and `media` show the rest.
-    run: (n, { prompt, session, usd, web, mode, model: m, may = 'video' }) => ({
+    run: (n, { prompt, session, point, usd, web, mode, model: m, may = 'video' }) => ({
       args: [
         '-p',
         prompt,
@@ -234,6 +234,8 @@ export const ASSISTANTS = {
         context(n, mode, undefined, may) + '\n\n' + fs.readFileSync(C.ROOT + '/CLAUDE.md', 'utf8'),
         '--allowedTools',
         ...(may === 'plan'
+        // From this answer on, without what came after it
+        ...(session && point ? ['--resume-session-at', point] : []),
           ? LOOK(n).map(c => `Bash(${c})`)
           : [`Bash(${V()} *)`, `Edit(/${L.dir(n)}/**)`, `Write(/${L.dir(n)}/**)`]),
         ...[L.dir(n), ...studioParts()].map(d => `Read(/${d}/**)`),
@@ -263,6 +265,7 @@ export const ASSISTANTS = {
           if (c.type === 'text') r.say(c.text);
           if (c.type === 'tool_use') r.say(null, c.name, c.input);
         }
+      if (x.type === 'assistant' && x.uuid && !x.parent_tool_use_id) r.point = x.uuid;
       if (x.type === 'user')
         for (const c of Array.isArray(x.message?.content) ? x.message.content : [])
           if (
@@ -479,6 +482,7 @@ export function work(
     chat = false,
     env: more = {},
     onEvent = () => {},
+    point, // where in the session to go on, when it is not the end
     onCost = () => false,
     signal,
     minutes = 60,
@@ -494,7 +498,7 @@ export function work(
     no = blocked(tool, m);
   if (no) return Promise.resolve({ error: no, cost: 0, login: true });
   prompt = prompt.replace(/^-/, ' -');
-  const { args, env: e } = a.run(n, { prompt, session, usd, web, mode: chat ? 'chat' : true, model: m, may });
+  const { args, env: e } = a.run(n, { prompt, session, point, usd, web, mode: chat ? 'chat' : true, model: m, may });
   return new Promise(done => {
     const r = {
       session,
@@ -573,6 +577,7 @@ export function work(
         billed: r.billed,
         ...(r.guess ? { guess: true } : {}),
         error: C.hide(r.error),
+        point: r.error ? undefined : r.point,
         limit: /spending limit|budget/i.test(over || r.error),
       });
     });
