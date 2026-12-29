@@ -882,30 +882,8 @@
   --r: 14px;
 }
 /* All surfaces of Contrast have one color, so what is chosen or under the pointer gets another one */
-html[data-design='contrast']
-  :is(
-    .scene.on > button,
-    #film .names .name.chosen,
-    .options li.at,
-    #film .media button.on,
-    #film .media button:hover
-  ) {
+html[data-design='contrast'] :is(.options li.at, #film .media button:hover) {
   background: var(--hover);
-}
-html[data-design='contrast']
-  :is(
-    [aria-pressed='true']:not(.iconbtn, .designs button),
-    [role='tab'][aria-selected='true'],
-    #views [aria-selected='true']
-  ) {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-html[data-design='contrast'] .chips button[aria-pressed='true'] small {
-  color: var(--on-accent);
-}
-html[data-design='contrast'] :is(.scene.on > button, .options li[aria-selected='true']) {
-  box-shadow: inset 4px 0 0 var(--accent);
 }
 /* Glass: panels like frosted glass over soft light */
 [data-design='glass'] {
@@ -956,7 +934,7 @@ html[data-design='glass'][data-mode='dark'] button.primary {
 html[data-design='glass'] :is(button, a.button):not(.iconbtn, .block, .path, .bare, [role='menuitem'], .shot) {
   border-radius: 99px;
 }
-html[data-design='glass'] .designs button {
+html[data-design='glass'] :is(.designs, .scene) button:not(.iconbtn) {
   border-radius: var(--r);
 }
 
@@ -1044,7 +1022,7 @@ html[data-design='blueprint']
 html[data-design='blueprint']
   :is(button, a.button):not(.iconbtn, .bare, .block, .path, .shot, .primary, .danger, .rec):hover:not(:disabled),
 html[data-design='blueprint'] :is([aria-pressed='true'], [aria-selected='true']):not(.iconbtn) {
-  background: var(--raise);
+  background: color-mix(in srgb, var(--vf-wash, var(--accent-ink)) var(--vf-tint), var(--panel));
   border-style: solid;
 }
 html[data-design='blueprint'] :is(.panel, #cards.grid li, .tunes li, .run, .assets figure) {
@@ -1083,11 +1061,7 @@ html[data-design='newspaper'] :is(.nav a, [role='tab'], #top [data-view]) {
   font-size: 13px;
   letter-spacing: 0.08em;
 }
-html[data-design='newspaper'] :is([role='tab'][aria-selected='true'], .nav a[aria-current]) {
-  background: none;
-  box-shadow: inset 0 -3px 0 var(--ink);
-}
-html[data-design='newspaper'] [role='tab'] {
+html[data-design='newspaper'] [role='tab'][aria-selected='false'] {
   background: none;
 }
 html[data-design='newspaper']
@@ -1113,9 +1087,6 @@ html[data-design='newspaper']
 html[data-design='newspaper']
   :is(button, a.button):not(.iconbtn, .bare, .block, .path, .shot, .primary, .danger, .rec):hover:not(:disabled) {
   background: var(--raise);
-}
-html[data-design='newspaper'] [aria-pressed='true']:not(.iconbtn) {
-  background: var(--hover) !important;
 }
 html[data-design='newspaper'] :is(.tunes li, #cards.grid li, .run, .panel) {
   background: none;
@@ -1173,9 +1144,7 @@ html[data-design='console']
 }
 html[data-design='console']
   :is([role='tab'][aria-selected='true'], .chips [aria-pressed='true'], .seg [aria-pressed='true']) {
-  box-shadow:
-    inset 0 2px 5px #0005,
-    inset 0 -4px 0 var(--accent);
+  box-shadow: inset 0 2px 5px #0005;
   background-image: none;
 }
 html[data-design='console']
@@ -1253,12 +1222,6 @@ html[data-design='sketch'] :is(input:not([type='range'], [type='checkbox'], [typ
   border-radius: 12px 6px 14px 5px / 6px 14px 5px 12px;
 }
 
-/* Chosen days and dates look the same in every design */
-html[data-design] body :is(.toggles, .days) button[aria-pressed='true'] {
-  background: var(--accent) !important;
-  color: var(--on-accent) !important;
-}
-
 /* The samples in Settings show their own design, whatever the studio looks like now */
 html[data-design] body .designs button:is([aria-pressed], [data-design]) {
   background: var(--bg) !important;
@@ -1278,4 +1241,120 @@ html:is(
   .run {
   padding: 10px 16px;
   margin-top: 12px;
+}
+
+/* The marks of the viewfinder around what is chosen; how they work is in style.css */
+[data-design='simple'] {
+  --vf-line: 1.5px solid;
+  --vf-len: 7px;
+  --vf-round: 0;
+}
+/* Square brackets */
+[data-design='terminal'] {
+  --vf-round: 0;
+  --vf-in: 2px;
+  --vf-four: var(--vf-one) 0 0 / 6px 100% no-repeat, var(--vf-one) 100% 0 / 6px 100% no-repeat;
+  --vf-two: var(--vf-one) 0 0 / 4px 100% no-repeat, var(--vf-one) 100% 0 / 4px 100% no-repeat;
+}
+[data-design='rainbow'] {
+  --vf-small: 13px;
+  --vf-smallround: 12px;
+  --vf-line: 3px solid;
+  --vf-round: 7px;
+  --vf-len: 12px;
+}
+/* Two leaves: only two corners, large and round */
+[data-design='nature'] {
+  --vf-small: 13px;
+  --vf-smallround: 10px;
+  --vf-line: 2.5px solid;
+  --vf-round: 14px 3px;
+  --vf-four: var(--vf-one) 0 0 / 20px 20px no-repeat, var(--vf-one) 100% 100% / 20px 20px no-repeat;
+}
+/* Round like the sun and the moon */
+[data-design='sunmoon'] {
+  --vf-small: 13px;
+  --vf-smallround: 16px;
+  --vf-round: 9px;
+  --vf-len: 13px;
+}
+[data-design='solaris'] {
+  --vf-line: 1.5px solid;
+  --vf-round: 5px;
+  --vf-len: 14px;
+}
+/* Pixels, with the one in the corner left out */
+[data-design='retro'] {
+  --vf-line: 3px solid;
+  --vf-round: 0;
+  --vf-four:
+    var(--vf-one) 3px 0 / 6px 3px no-repeat, var(--vf-one) 0 3px / 3px 6px no-repeat,
+    var(--vf-one) calc(100% - 3px) 0 / 6px 3px no-repeat, var(--vf-one) 100% 3px / 3px 6px no-repeat,
+    var(--vf-one) 3px 100% / 6px 3px no-repeat, var(--vf-one) 0 calc(100% - 3px) / 3px 6px no-repeat,
+    var(--vf-one) calc(100% - 3px) 100% / 6px 3px no-repeat, var(--vf-one) 100% calc(100% - 3px) / 3px 6px no-repeat;
+  --vf-two:
+    var(--vf-one) 3px 0 / 6px 3px no-repeat, var(--vf-one) 0 3px / 3px 6px no-repeat,
+    var(--vf-one) calc(100% - 3px) 100% / 6px 3px no-repeat, var(--vf-one) 100% calc(100% - 3px) / 3px 6px no-repeat;
+}
+[data-design='paper'] {
+  --vf-line: 1.5px solid;
+  --vf-round: 1px;
+  --vf-len: 12px;
+  --vf-in: 4px;
+}
+[data-design='contrast'] {
+  --vf-line: 4px solid;
+  --vf-round: 0;
+  --vf-len: 14px;
+  --vf-in: 1px;
+  --vf-tint: 18%;
+}
+[data-design='glass'] {
+  --vf-small: 13px;
+  --vf-smallround: 97px;
+  --vf-line: 2px solid;
+  --vf-round: 10px;
+  --vf-len: 15px;
+  --vf-glow: drop-shadow(0 0 3px var(--accent));
+}
+[data-design='brutalist'] {
+  --vf-line: 5px solid;
+  --vf-round: 0;
+  --vf-len: 13px;
+  --vf-in: 2px;
+}
+/* The marks at the edge of a technical drawing */
+[data-design='blueprint'] {
+  --vf-line: 1.5px dashed;
+  --vf-round: 0;
+  --vf-len: 18px;
+}
+[data-design='newspaper'] {
+  --vf-line: 3px double;
+  --vf-round: 0;
+  --vf-len: 13px;
+}
+/* A lamp in each corner */
+[data-design='console'] {
+  --vf-line: 3px solid;
+  --vf-round: 2px;
+  --vf-len: 6px;
+  --vf-glow: drop-shadow(0 0 2px var(--accent));
+}
+/* Drawn by hand, not quite straight */
+[data-design='sketch'] {
+  --vf-line: 2.5px solid;
+  --vf-round: 11px 5px 13px 4px / 5px 12px 4px 11px;
+  --vf-len: 14px;
+  --vf-turn: -0.5deg;
+}
+/* Black marks on these two */
+html[data-design='newspaper'] {
+  --vf-color: var(--ink);
+  --vf-wash: var(--ink);
+}
+html[data-design='brutalist'] {
+  --vf-color: var(--ink);
+  --vf-wash: var(--raise);
+  --vf-tint: 100%;
 }

@@ -316,6 +316,75 @@ test('an earlier message being changed, and the buttons below the chat in one li
     fs.rmSync(file);
   }
 });
+test('what is chosen stands in a viewfinder, never beside a colored line', async () => {
+  const css = ['style', 'themes'].map(f => fs.readFileSync(`${ROOT}/studio/public/${f}.css`, 'utf8')).join('\n');
+  assert.doesNotMatch(css, /box-shadow:\s*inset [1-9][\d.]*px 0 0/);
+  assert.doesNotMatch(css, /border-left: [2-9][\d.]*px solid/);
+  await act('projects.create', { name: 'frame' });
+  fs.writeFileSync(
+    s.video('frame') + '/SCRIPT.md',
+    '# F\n\n## One\n\nShort.\n\nThis is a sentence that needs more than one line in the list, and then one more.\n\nAnother one that is long.\n\n## Two with a name that is longer than the list\n\nEnd.\n',
+  );
+  const { p, close } = await browser(s.url + '/#/frame', { side: true });
+  try {
+    await p.locator('.lines li').nth(1).click();
+    await p.waitForSelector('.lines li.at:nth-child(2)');
+    const wrong = [];
+    for (const d of DESIGNS)
+      for (const m of ['light', 'dark']) {
+        await p.evaluate(([d, m]) => Object.assign(document.documentElement.dataset, { design: d, mode: m }), [d, m]);
+        await sleep(120);
+        wrong.push(
+          ...(
+            await p.evaluate(() => {
+              const r = e => e.getBoundingClientRect(),
+                bad = [],
+                S = r(document.querySelector('#scenes')),
+                all = [...document.querySelectorAll('#scenes button:not(.iconbtn)')].map(r),
+                li = document.querySelector('.lines .at'),
+                b = r(li.querySelector('button'));
+              all.forEach((x, i) => {
+                if (x.left - S.left < 11 || S.right - x.right < 11) bad.push('a sentence is at the edge');
+                if (i && x.top - all[i - 1].bottom < 5) bad.push('two touch');
+              });
+              for (const t of li.querySelectorAll('.iconbtn')) {
+                const a = r(t);
+                if (a.top < b.top || a.bottom > b.bottom || a.right > b.right - 4) bad.push('a button is outside');
+              }
+              const seen = e => {
+                const c = getComputedStyle(e, '::after');
+                return c.content !== 'none' && c.maskImage !== 'none' && parseFloat(c.borderTopWidth) >= 1;
+              };
+              for (const q of ['.scene.on > button', '.lines .at > button', '#views [aria-selected=true]'])
+                if (!seen(document.querySelector(q))) bad.push(q + ' has no marks');
+              for (const q of [
+                '.scene:not(.on) > button',
+                '.lines li:not(.at) > button',
+                '#views [aria-selected=false]',
+              ])
+                if (seen(document.querySelector(q))) bad.push(q + ' has marks');
+              return bad;
+            })
+          ).map(x => `${d} ${m}: ${x}`),
+        );
+      }
+    assert.deepEqual(wrong, []);
+    await each(p, [
+      ['the scene', '.scene.on > button', '.scene:not(.on) > button'],
+      ['its number', '.scene.on > button .n'],
+      ['the sentence', '.lines .at > button', '.lines li:not(.at) > button'],
+      ['a page', '#views [aria-selected=true]', '#views [aria-selected=false]'],
+    ]);
+    // Choosing another one moves nothing
+    const at = () => p.$$eval('#scenes button:not(.iconbtn)', l => l.map(e => e.getBoundingClientRect().top));
+    const before = await at();
+    await p.locator('.lines li').nth(2).click();
+    await p.waitForSelector('.lines li.at:nth-child(3)');
+    assert.deepEqual(await at(), before);
+  } finally {
+    await close();
+  }
+});
 test('messages that wait, and files of another video', async () => {
   for (const n of ['line', 'donor']) await act('projects.create', { name: n });
   fs.mkdirSync(s.video('donor') + '/assets', { recursive: true });

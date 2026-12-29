@@ -537,7 +537,7 @@ for (const [name, open] of [
       await has('Typed here.');
       await gone();
       // With the panel closed, a dot
-      const dot = () => p.$eval('#toggleterm', b => getComputedStyle(b, '::after').content !== 'none');
+      const dot = () => p.$eval('#toggleterm', b => getComputedStyle(b, '::after').borderRadius === '50%');
       assert.equal(await dot(), false);
       await p.click('#toggleterm');
       assert.equal(await dot(), true);

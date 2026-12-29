@@ -497,6 +497,7 @@ export function timeline(A) {
   }
   function block(o) {
     const b = el('button', `block ${o.type || (fixed(o) ? 'scene' : 'clip')}${tl.more.has(o.id) ? ' on' : ''}`);
+    b.append(el('i', 'vf'));
     b.dataset.id = o.id;
     if (o.fade) b.append(el('i', 'fade'));
     b.append(
