@@ -88,6 +88,12 @@ export const DESIGNS = {
   retro: 'Retro',
   paper: 'Paper',
   contrast: 'High contrast',
+  glass: 'Glass',
+  brutalist: 'Brutalist',
+  blueprint: 'Blueprint',
+  newspaper: 'Newspaper',
+  console: 'Console',
+  sketch: 'Sketch',
 };
 // type: text | number | choice | yes. A number may be empty when `empty` says what that means. pick = the list of models that fits; auto = what an empty choice means.
 // when = shown only with this value of another setting. studio = for everyone, so only an admin changes it.

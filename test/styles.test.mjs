@@ -4,7 +4,20 @@ import fs from 'fs';
 import { studio, browser, sleep, ROOT } from './helpers.mjs';
 const s = await studio();
 after(() => s.close());
-const names = ['stickman', 'characters', 'maps', 'whiteboard', 'realistic', 'anime'];
+const names = [
+  'stickman',
+  'characters',
+  'maps',
+  'whiteboard',
+  'realistic',
+  'anime',
+  'papercut',
+  'blueprint',
+  'pixel',
+  'bold',
+  'isometric',
+  'newspaper',
+];
 test('every style is complete, and its example has no problems', async () => {
   const l = (await s.api('do/styles.list', {})).styles;
   assert.deepEqual(

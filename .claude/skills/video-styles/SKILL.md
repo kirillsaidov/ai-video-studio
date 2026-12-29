@@ -1,6 +1,6 @@
 ---
 name: video-styles
-description: Choose, follow, copy or make a video style (Studio, Stickman, Characters, Maps and charts, Whiteboard, Realistic, Anime, or the user's own). Use when choosing how a video looks, when the user wants another look, or wants a style of their own.
+description: Choose, follow, copy or make a video style (Studio, Stickman, Characters, Maps and charts, Whiteboard, Realistic, Anime, Paper cut-out, Blueprint, Pixel, Bold type, Isometric, Newspaper, or the user's own). Use when choosing how a video looks, when the user wants another look, or wants a style of their own.
 ---
 # Video styles
 
@@ -9,6 +9,8 @@ description: Choose, follow, copy or make a video style (Studio, Stickman, Chara
 ## Which one
 - **studio**: code, libraries, numbers. **whiteboard**: how something works. **maps**: places, history, trade, change over time. **stickman**: a story with humor.
   **characters**: people at work or in daily life. **realistic, anime**: mood and stories; every picture costs money.
+  **papercut**: nature, history, stories for everyone. **blueprint**: how a machine, a building or a program is made. **pixel**: programming and learning, with humor.
+  **bold**: opinions, announcements, short videos. **isometric**: systems, networks, cities, growth. **newspaper**: history, news, economy; never with made-up headlines of real papers.
 - Suggest one with a reason, and let the user decide. After scenes exist, another style means building them again; say so.
 
 ## A style of the user's own

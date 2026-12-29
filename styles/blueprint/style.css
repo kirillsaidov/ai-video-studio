@@ -1,0 +1,54 @@
+:root {
+  --bg: #0c3566;
+  --panel: #0a2d58;
+  --ink: #f2f7ff;
+  --mute: #b7cfee;
+  --faint: #2f5f98;
+  --red: #ffb39c;
+  --blue: #9fd0ff;
+  --gold: #ffdf7a;
+  --str: #b9efc8;
+  --key: #ffc4b2;
+  --type: #a8d5ff;
+  --comment: #a9c3e4;
+}
+#stage {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(#ffffff1f 2px, #0000 2px), linear-gradient(90deg, #ffffff1f 2px, #0000 2px),
+    linear-gradient(#ffffff0f 1px, #0000 1px), linear-gradient(90deg, #ffffff0f 1px, #0000 1px);
+  background-size:
+    200px 200px,
+    200px 200px,
+    40px 40px,
+    40px 40px;
+}
+.panel {
+  border: 2px solid #ffffff90;
+  border-radius: 0;
+  background: #0a2d58;
+}
+.big,
+.bp {
+  font-family: JB;
+  letter-spacing: 0.01em;
+}
+.bp {
+  white-space: nowrap;
+}
+.plate {
+  border: 3px solid var(--ink);
+  background: var(--bg);
+  font-family: JB;
+}
+.plate div {
+  border-top: 2px solid #ffffff90;
+  padding: 10px 22px;
+  font-size: 26px;
+  color: var(--mute);
+}
+.plate b {
+  display: block;
+  padding: 14px 22px;
+  font-size: 40px;
+}

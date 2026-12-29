@@ -30,5 +30,5 @@
       say({ id: m.id, ok: false, error: String((x && x.message) || x) });
     }
   });
-  addEventListener('load', () => say({ ready: true, scenes: count() }));
+  addEventListener('load', () => fontsReady().then(() => say({ ready: true, scenes: count() })));
 })();

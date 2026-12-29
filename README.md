@@ -12,8 +12,8 @@ It is made for tutorials, explainers and videos cut from footage. It runs locall
 |---|---|
 | ![The Tracks page: preview, titles, scenes, voice and music](docs/images/tracks.jpg) | ![The Record page: script, preview and the sentence to read](docs/images/record.jpg) |
 | **Tracks**: scenes, voice, music, and what lies over them | **Record**: read along, sentence by sentence |
-| ![The AI panel beside the preview](docs/images/chat.jpg) | ![Six of the video styles](docs/images/styles.jpg) |
-| **AI**: a chat beside the preview (example conversation) | **Styles**: Stickman, Characters, Maps, Whiteboard, Realistic, Anime |
+| ![The AI panel beside the preview](docs/images/chat.jpg) | ![Twelve of the video styles](docs/images/styles.jpg) |
+| **AI**: a chat beside the preview (example conversation) | **Styles**: Stickman, Characters, Maps, Whiteboard, Realistic, Anime, Paper cut-out, Blueprint, Pixel, Bold type, Isometric, Newspaper |
 
 ## What it can do
 

@@ -23,7 +23,7 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 | Tracks | Any number, in any order, for video, photos, text, shapes, sound and music; the upper one covers the lower one |
 | Editing | Move, trim, split, fade, copy properties, markers, snapping, solo, choosing several; a key for everything; resizable panels |
 | Elements | Titles, text, name plates, callouts, shapes, arrows, highlights, blurred areas, backgrounds, captions |
-| Video styles | Studio, Stickman, Characters, Maps and charts, Whiteboard, Realistic, Anime, or your own |
+| Video styles | Studio, Stickman, Characters, Maps and charts, Whiteboard, Realistic, Anime, Paper cut-out, Blueprint, Pixel, Bold type, Isometric, Newspaper, or your own |
 | Generated pictures and clips | Through OpenRouter, only when asked |
 | Export | 720p to 4K, 24 to 60 frames, H.264 or H.265, estimated file size |
 | Publishing | Thumbnail, title, description, tags, captions and chapters in one download |
@@ -35,5 +35,5 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 | MCP server | Other AI apps use every action of the studio with a personal token |
 | Spending limit | By day, week or month; prices are shown first |
 | Several users | Optional admin panel with rights, limits, storage and activity |
-| Interface | Desktop, tablet and phone; ten designs, light and dark |
+| Interface | Desktop, tablet and phone; sixteen designs, light and dark |
 | Docker | One image with everything needed, including both assistants |

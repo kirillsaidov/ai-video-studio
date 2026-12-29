@@ -1,0 +1,37 @@
+:root {
+  --bg: #1d1b3a;
+  --panel: #12112a;
+  --ink: #f7f3e3;
+  --mute: #b5b0d8;
+  --faint: #3b3870;
+  --red: #ff6b6b;
+  --blue: #5ec8f2;
+  --gold: #ffd447;
+  --green: #6fd66f;
+  --str: #8fe28f;
+  --key: #ff9a8a;
+  --type: #8fd6f7;
+}
+#stage {
+  background: var(--bg);
+  font-family: JB;
+}
+.panel {
+  border-radius: 0;
+  border: 8px solid var(--ink);
+  box-shadow: 0 0 0 8px var(--panel);
+}
+.big,
+.sub {
+  font-family: JB;
+  letter-spacing: 0;
+}
+.pix {
+  image-rendering: pixelated;
+}
+.pix canvas,
+.pix svg {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+  display: block;
+}

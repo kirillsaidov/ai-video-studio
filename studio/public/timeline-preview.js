@@ -336,7 +336,7 @@ export function preview(tl) {
   });
   function fit() {
     const [w, h] = SIZES[tl.size],
-      k = Math.min(screen.clientWidth / w, screen.clientHeight / h),
+      k = Math.min((screen.clientWidth - 2) / w, (screen.clientHeight - 2) / h),
       x = (screen.clientWidth - w * k) / 2,
       y = (screen.clientHeight - h * k) / 2;
     Object.assign(frame.style, {

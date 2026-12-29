@@ -553,7 +553,7 @@ export function panels(A) {
       lock = el('label', 'tick'),
       line = el('span', 'row');
     seed.inputMode = 'numeric';
-    seed.placeholder = 'A new one every time';
+    seed.placeholder = 'New each time';
     seed.value = wishes.seed;
     seed.oninput = () => {
       wishes.seed = seed.value = seed.value.replace(/\D/g, '').slice(0, 9);

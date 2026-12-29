@@ -1,0 +1,95 @@
+:root {
+  --bg: #cfc8b8;
+  --panel: #f6f1e4;
+  --ink: #1c1a17;
+  --mute: #57524a;
+  --faint: #b9b1a0;
+  --red: #a3211b;
+  --blue: #2b4a6f;
+  --gold: #f3cf4a;
+  --str: #2d5f37;
+  --key: #8f2219;
+  --type: #24507c;
+  --serif: Georgia, 'Times New Roman', 'Liberation Serif', serif;
+}
+#stage {
+  background:
+    radial-gradient(#0000 55%, #4a3f2a30), repeating-linear-gradient(88deg, #0000 0 90px, #00000009 90px 93px),
+    var(--bg);
+  font-family: var(--serif);
+}
+.big,
+.sub {
+  font-family: var(--serif);
+  letter-spacing: -0.02em;
+}
+.panel,
+.sheet {
+  background: var(--panel);
+  box-shadow:
+    0 2px 2px #0003,
+    0 18px 40px #00000045;
+  border-radius: 2px;
+}
+.code,
+.code .n,
+.out {
+  color: var(--ink);
+}
+.sheet {
+  padding: 34px 48px;
+  overflow: hidden;
+}
+.sheet .mast {
+  font-size: 84px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.sheet .date {
+  display: flex;
+  justify-content: space-between;
+  border: solid var(--ink);
+  border-width: 3px 0 2px;
+  padding: 7px 4px;
+  margin: 12px 0 20px;
+  font-size: 25px;
+}
+.sheet .head {
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  text-align: center;
+  text-wrap: balance;
+}
+.sheet .deck {
+  font-style: italic;
+  font-size: 36px;
+  text-align: center;
+  color: var(--mute);
+  margin: 16px 0 22px;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.cols {
+  display: grid;
+  gap: 34px;
+}
+.cols > div {
+  display: grid;
+  gap: 11px;
+  align-content: start;
+}
+.cols i {
+  height: 9px;
+  background: #1c1a1738;
+}
+.cols img {
+  width: 100%;
+  filter: grayscale(1) contrast(1.25);
+  display: block;
+}
+.mk {
+  background: linear-gradient(var(--gold), var(--gold)) no-repeat 0 60% / 0% 78%;
+}

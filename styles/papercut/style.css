@@ -1,0 +1,54 @@
+:root {
+  --bg: #f3e4c8;
+  --panel: #fffaf0;
+  --ink: #2d2a3e;
+  --mute: #5f5768;
+  --faint: #dcc9a6;
+  --red: #c8452f;
+  --blue: #2f6f8f;
+  --gold: #eeb13c;
+  --green: #4c8258;
+  --pink: #e58f86;
+  --str: #35683f;
+  --key: #a5341f;
+  --type: #265d7a;
+}
+#stage {
+  background:
+    radial-gradient(#0000 60%, #7a5a2a26), repeating-linear-gradient(37deg, #fff4 0 2px, #0000 2px 5px), var(--bg);
+}
+.paper {
+  filter: drop-shadow(0 3px 1px #0003) drop-shadow(4px 11px 8px #0000003a);
+}
+.big {
+  font-weight: 850;
+  letter-spacing: -0.03em;
+}
+.panel {
+  border-radius: 4px;
+  box-shadow: 4px 12px 14px #00000030;
+}
+.code,
+.code .n,
+.out {
+  color: var(--ink);
+}
+.strip2 {
+  font-weight: 800;
+  white-space: nowrap;
+  padding: 0.14em 0.5em 0.18em;
+  clip-path: polygon(
+    0 7%,
+    12% 0,
+    31% 5%,
+    55% 0,
+    78% 6%,
+    100% 1%,
+    99% 94%,
+    84% 100%,
+    61% 95%,
+    38% 100%,
+    17% 94%,
+    1% 99%
+  );
+}

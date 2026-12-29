@@ -1,0 +1,36 @@
+:root {
+  --bg: #ff5a36;
+  --panel: #18120f;
+  --ink: #18120f;
+  --mute: #3d1d12;
+  --faint: #e0451f;
+  --red: #ff5a36;
+  --blue: #2b3bff;
+  --gold: #ffe14d;
+  --cream: #fff4e2;
+  --str: #9be8ad;
+  --key: #ff9d85;
+  --type: #a9b4ff;
+}
+#stage {
+  background: var(--bg);
+}
+.panel {
+  color: var(--cream);
+  border-radius: 0;
+}
+.kw {
+  font-weight: 900;
+  letter-spacing: -0.055em;
+  line-height: 0.92;
+  white-space: nowrap;
+}
+.kw i {
+  display: inline-block;
+  font-style: normal;
+  white-space: pre;
+}
+.big {
+  font-weight: 900;
+  letter-spacing: -0.05em;
+}

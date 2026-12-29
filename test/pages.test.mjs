@@ -128,7 +128,7 @@ test('readable text in every design, light and dark', () => {
     ])
       for (const b of bs) assert.ok(cr(v[a], v[b]) >= min, `${d} ${m}: ${a} on ${b} is ${cr(v[a], v[b]).toFixed(2)}`);
   }
-  assert.equal(n, 20);
+  assert.equal(n, 32);
 });
 test('nothing sticks out on a phone, a tablet and a wide screen; no plain browser controls', async () => {
   const { p, errors, close } = await browser(s.url + '/');

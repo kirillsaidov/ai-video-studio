@@ -293,7 +293,9 @@ function problems() {
     if (b.width > 1) items.push({ s: s.slice(0, 40), b, e: n.parentElement, a: n.parentElement.closest('.a') });
   }
   for (const { s, b, e } of items) {
-    if (b.left < -2 || b.top < -2 || b.right > 1922 || b.bottom > 1082) out.push(`text runs off the picture: "${s}"`);
+    // data-moves: words that are on their way in, or a band that runs through the picture
+    if (!e.closest('[data-moves]') && (b.left < -2 || b.top < -2 || b.right > 1922 || b.bottom > 1082))
+      out.push(`text runs off the picture: "${s}"`);
     const p = e.closest('.panel');
     if (p) {
       const q = p.getBoundingClientRect();

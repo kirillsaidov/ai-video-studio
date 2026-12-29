@@ -26,6 +26,8 @@ function hi(src) {
   }
   return o + esc(src.slice(i));
 }
+// Parts measure their text while a scene is built, so the letters have to be there first
+const fontsReady = () => Promise.all([...document.fonts].map(f => f.load().catch(() => {})));
 const SCENES = [];
 function scene(build) {
   SCENES.push(build);

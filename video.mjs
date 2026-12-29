@@ -427,6 +427,7 @@ async function open(b, guide, extra = '', scale = 1) {
   p.on('pageerror', e => die('scenes.js: ' + e.message));
   await confine(p, [ROOT + '/engine', ROOT + '/node_modules', V, STYLE.dir], ALONE());
   await p.goto(`file://${ROOT}/engine/page.html?video=${name}&base=${encodeURIComponent(`file://${V}/`)}${extra}`);
+  await p.evaluate(() => fontsReady());
   if (guide) await p.evaluate(() => document.body.classList.add('guide'));
   return p;
 }

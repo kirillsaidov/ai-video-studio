@@ -573,3 +573,632 @@
 [data-design='contrast'] .panel {
   border: 1px solid var(--edge);
 }
+/* six designs that also differ in shape: borders, letters, shadows and grounds */
+[data-design='glass'][data-mode='light'] {
+  color-scheme: light;
+  --bg: #e8eefb;
+  --panel: #f6f9ff;
+  --raise: #dfe7f8;
+  --hover: #ccd8f0;
+  --line: #cfd9ee;
+  --edge: #6f7fa3;
+  --ink: #14203b;
+  --mute: #4a5878;
+  --accent: #3f63e0;
+  --on-accent: #ffffff;
+  --accent-ink: #2c4cc0;
+  --red: #c4304a;
+  --bad: #b01f3a;
+  --green: #12694a;
+  --well: #dde6f7;
+  --scene: #c3d2f7;
+  --title: #dcccf8;
+  --picture: #bde3f3;
+  --voice: #bfe8d6;
+  --sound: #f3e0b4;
+  --music: #f5cbe0;
+}
+[data-design='glass'][data-mode='dark'] {
+  color-scheme: dark;
+  --bg: #0f1530;
+  --panel: #1a2244;
+  --raise: #2a3462;
+  --hover: #37437a;
+  --line: #2e3868;
+  --edge: #7483bb;
+  --ink: #f0f3ff;
+  --mute: #a9b4dc;
+  --accent: #9db4ff;
+  --on-accent: #0d1433;
+  --accent-ink: #a9bdff;
+  --red: #c73a55;
+  --bad: #ff9fb0;
+  --green: #86dcb4;
+  --well: #0a0f24;
+  --scene: #34488c;
+  --title: #523f92;
+  --picture: #245f80;
+  --voice: #22664f;
+  --sound: #655522;
+  --music: #713462;
+}
+[data-design='glass'] {
+  --r: 16px;
+}
+[data-design='brutalist'][data-mode='light'] {
+  color-scheme: light;
+  --bg: #fffbea;
+  --panel: #ffffff;
+  --raise: #ffe45c;
+  --hover: #ffd000;
+  --line: #111111;
+  --edge: #111111;
+  --ink: #111111;
+  --mute: #474747;
+  --accent: #ff5b2e;
+  --on-accent: #111111;
+  --accent-ink: #a82a00;
+  --red: #c62015;
+  --bad: #b01208;
+  --green: #10613a;
+  --well: #f3edd2;
+  --scene: #9fc0ff;
+  --title: #d7b0ff;
+  --picture: #96e2ff;
+  --voice: #9deca9;
+  --sound: #ffe066;
+  --music: #ffa8d6;
+}
+[data-design='brutalist'][data-mode='dark'] {
+  color-scheme: dark;
+  --bg: #111111;
+  --panel: #1c1c1c;
+  --raise: #3b3a10;
+  --hover: #55530f;
+  --line: #f5f0dc;
+  --edge: #f5f0dc;
+  --ink: #fffbea;
+  --mute: #c9c4ae;
+  --accent: #ffd93b;
+  --on-accent: #111111;
+  --accent-ink: #ffd93b;
+  --red: #d0342a;
+  --bad: #ff9a8c;
+  --green: #7fe0a0;
+  --well: #000000;
+  --scene: #26489c;
+  --title: #5e3094;
+  --picture: #0f5f86;
+  --voice: #1c6634;
+  --sound: #6b5700;
+  --music: #8a2360;
+}
+[data-design='brutalist'] {
+  --r: 0px;
+}
+[data-design='blueprint'][data-mode='light'] {
+  color-scheme: light;
+  --bg: #eaf1fb;
+  --panel: #f5f9ff;
+  --raise: #d6e4f7;
+  --hover: #c1d5f0;
+  --line: #a9c2e4;
+  --edge: #4a74ab;
+  --ink: #0c2c5a;
+  --mute: #35557f;
+  --accent: #0f4c9c;
+  --on-accent: #ffffff;
+  --accent-ink: #0f4c9c;
+  --red: #b93226;
+  --bad: #a5281d;
+  --green: #14623f;
+  --well: #dde8f7;
+  --scene: #bcd4f4;
+  --title: #d3ccf2;
+  --picture: #b2ddee;
+  --voice: #b9e2cd;
+  --sound: #efe2b2;
+  --music: #f0cbdb;
+}
+[data-design='blueprint'][data-mode='dark'] {
+  color-scheme: dark;
+  --bg: #0b2a55;
+  --panel: #103465;
+  --raise: #1a4580;
+  --hover: #235596;
+  --line: #2e5d99;
+  --edge: #7ba6de;
+  --ink: #eaf3ff;
+  --mute: #b0cbee;
+  --accent: #ffffff;
+  --on-accent: #0b2a55;
+  --accent-ink: #cfe3ff;
+  --red: #c8433a;
+  --bad: #ffb0a6;
+  --green: #a3e3bf;
+  --well: #082148;
+  --scene: #235da0;
+  --title: #4b4c9f;
+  --picture: #17688c;
+  --voice: #1d6a5c;
+  --sound: #655a28;
+  --music: #713a68;
+}
+[data-design='blueprint'] {
+  --r: 0px;
+}
+[data-design='newspaper'][data-mode='light'] {
+  color-scheme: light;
+  --bg: #fbf9f4;
+  --panel: #fffefb;
+  --raise: #ece8de;
+  --hover: #ddd8ca;
+  --line: #1b1b1b;
+  --edge: #6b675e;
+  --ink: #161616;
+  --mute: #55524b;
+  --accent: #161616;
+  --on-accent: #fbf9f4;
+  --accent-ink: #9b1c1c;
+  --red: #9b1c1c;
+  --bad: #9b1c1c;
+  --green: #23603c;
+  --well: #f1eee5;
+  --scene: #d9d9d6;
+  --title: #d6cfdd;
+  --picture: #cddadf;
+  --voice: #cedccd;
+  --sound: #e8dfc2;
+  --music: #e6cfd2;
+}
+[data-design='newspaper'][data-mode='dark'] {
+  color-scheme: dark;
+  --bg: #181715;
+  --panel: #201f1c;
+  --raise: #33312c;
+  --hover: #423f39;
+  --line: #d9d4c7;
+  --edge: #8d887c;
+  --ink: #f3efe4;
+  --mute: #b5afa1;
+  --accent: #f3efe4;
+  --on-accent: #181715;
+  --accent-ink: #ff9d92;
+  --red: #b8362b;
+  --bad: #ff9d92;
+  --green: #96d1a8;
+  --well: #100f0e;
+  --scene: #44443f;
+  --title: #4b4155;
+  --picture: #36494f;
+  --voice: #3a503d;
+  --sound: #554b2c;
+  --music: #573a40;
+}
+[data-design='newspaper'] {
+  --r: 0px;
+}
+[data-design='console'][data-mode='light'] {
+  color-scheme: light;
+  --bg: #c9ccd1;
+  --panel: #dcdfe3;
+  --raise: #edeff1;
+  --hover: #f8f9fa;
+  --line: #a9adb4;
+  --edge: #5e646d;
+  --ink: #17191d;
+  --mute: #41464e;
+  --accent: #e2630c;
+  --on-accent: #1b0b00;
+  --accent-ink: #8a3500;
+  --red: #b52d20;
+  --bad: #951d12;
+  --green: #125638;
+  --well: #b9bdc3;
+  --scene: #a9c0df;
+  --title: #c6b4de;
+  --picture: #a2d0e0;
+  --voice: #a6d6b7;
+  --sound: #ead192;
+  --music: #e4b0c6;
+}
+[data-design='console'][data-mode='dark'] {
+  color-scheme: dark;
+  --bg: #1d1f22;
+  --panel: #282b2f;
+  --raise: #383c42;
+  --hover: #474c54;
+  --line: #0e0f11;
+  --edge: #7d848f;
+  --ink: #eceef0;
+  --mute: #a9afb8;
+  --accent: #ff8a2b;
+  --on-accent: #1c0d00;
+  --accent-ink: #ff9d4d;
+  --red: #c23c2e;
+  --bad: #ff9e91;
+  --green: #7fd89c;
+  --well: #121315;
+  --scene: #2b4468;
+  --title: #463a68;
+  --picture: #22566a;
+  --voice: #235a40;
+  --sound: #63501b;
+  --music: #643450;
+}
+[data-design='console'] {
+  --r: 5px;
+}
+[data-design='sketch'][data-mode='light'] {
+  color-scheme: light;
+  --bg: #fdfcf7;
+  --panel: #ffffff;
+  --raise: #eef0e8;
+  --hover: #e0e4d8;
+  --line: #c9c9be;
+  --edge: #7a7a70;
+  --ink: #24272e;
+  --mute: #575b63;
+  --accent: #ffd84d;
+  --on-accent: #24272e;
+  --accent-ink: #2f5fae;
+  --red: #c4453a;
+  --bad: #b0342a;
+  --green: #2a6a41;
+  --well: #f4f3ea;
+  --scene: #c9dcf5;
+  --title: #e0d2f3;
+  --picture: #c6e6ef;
+  --voice: #cce9ce;
+  --sound: #f8e8ae;
+  --music: #f6d0dc;
+}
+[data-design='sketch'][data-mode='dark'] {
+  color-scheme: dark;
+  --bg: #22252b;
+  --panel: #2a2e35;
+  --raise: #3a3f48;
+  --hover: #4a505b;
+  --line: #474d57;
+  --edge: #858c99;
+  --ink: #f4f3ec;
+  --mute: #b9bdc6;
+  --accent: #ffe27a;
+  --on-accent: #24272e;
+  --accent-ink: #a9cbff;
+  --red: #c5493e;
+  --bad: #ffa79e;
+  --green: #9adcae;
+  --well: #1a1c21;
+  --scene: #35517e;
+  --title: #533f78;
+  --picture: #27596b;
+  --voice: #2c5e42;
+  --sound: #655522;
+  --music: #6b3a50;
+}
+[data-design='sketch'] {
+  --r: 14px;
+}
+/* Glass: panels like frosted glass over soft light */
+[data-design='glass'] {
+  --shadow: 0 18px 50px #1a2a5a40;
+}
+html[data-design='glass'] body {
+  background:
+    radial-gradient(60vw 50vh at 8% 0, #7ea0ff38, transparent 70%),
+    radial-gradient(50vw 60vh at 95% 12%, #d58cff30, transparent 70%),
+    radial-gradient(60vw 50vh at 60% 100%, #5fe0d02e, transparent 70%), var(--bg);
+  background-attachment: fixed;
+}
+html[data-design='glass']
+  :is(.nav, #top, .panel, #cards li, .tunes li, .run, .pop, dialog, #scenes, #side, #film .lib, #film .props) {
+  background-color: color-mix(in srgb, var(--panel) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border-color: color-mix(in srgb, var(--edge) 35%, transparent);
+}
+html[data-design='glass'] :is(.pop, dialog) {
+  background-color: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+html[data-design='glass']
+  button:not(.iconbtn, .bare, .block, .path, .pickbtn, [role='menuitem'], .primary, .danger, .rec, [role='tab']) {
+  box-shadow:
+    inset 0 1px 0 #ffffff40,
+    0 1px 2px #0002;
+}
+html[data-design='glass'] button.primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
+}
+html[data-design='glass'] :is(button, a.button):not(.iconbtn, .block, .path, .bare, [role='menuitem'], .shot) {
+  border-radius: 99px;
+}
+html[data-design='glass'] .designs button {
+  border-radius: var(--r);
+}
+
+/* Brutalist: thick frames, hard shadows, loud letters */
+[data-design='brutalist'] {
+  --shadow: 8px 8px 0 var(--edge);
+  --size: 15px;
+  --head: Inter, 'Arial Black', sans-serif;
+}
+html[data-design='brutalist'] :is(h1, h2) {
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: -0.03em;
+}
+html[data-design='brutalist'] h3 {
+  font-weight: 800;
+}
+html[data-design='brutalist']
+  :is(button, a.button):not(.iconbtn, .bare, .block, .path, .shot, [role='menuitem'], .mark, .days button) {
+  border: 2px solid var(--edge);
+  font-weight: 700;
+  padding-block: 5px;
+  box-shadow: 3px 3px 0 var(--edge);
+}
+html[data-design='brutalist'] :is(button, a.button):active:not(:disabled, .iconbtn, .bare, .block, .path) {
+  translate: 3px 3px;
+  box-shadow: none;
+}
+html[data-design='brutalist'] :is(.panel, #cards.grid li, .tunes li, .run, .pop, dialog, .assets figure) {
+  border: 3px solid var(--edge);
+}
+html[data-design='brutalist'] :is(#cards.grid li, .tunes li, .assets figure) {
+  box-shadow: 5px 5px 0 var(--edge);
+}
+html[data-design='brutalist'] :is(#top, .nav) {
+  border-bottom: 4px solid var(--edge);
+}
+html[data-design='brutalist'] :is(input, textarea, .pickbtn) {
+  border-width: 2px !important;
+}
+
+/* Blueprint: a drawing table with a grid, thin and dashed lines */
+[data-design='blueprint'] {
+  --shadow: 0 0 0 1px var(--edge);
+  --head: JB, monospace;
+}
+html[data-design='blueprint'] body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--line) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--line) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(color-mix(in srgb, var(--line) 18%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--line) 18%, transparent) 1px, transparent 1px);
+  background-size:
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px;
+}
+html[data-design='blueprint'] :is(h1, h2, h3) {
+  letter-spacing: 0.02em;
+}
+html[data-design='blueprint'] :is(h1, .page h2) {
+  text-transform: uppercase;
+  font-size: 20px;
+}
+html[data-design='blueprint']
+  :is(button, a.button):not(
+    .iconbtn,
+    .bare,
+    .block,
+    .path,
+    .shot,
+    .primary,
+    .danger,
+    .rec,
+    [role='menuitem'],
+    .mark,
+    .days button
+  ) {
+  background: none;
+  border: 1px dashed var(--edge);
+  padding-block: 6px;
+}
+html[data-design='blueprint']
+  :is(button, a.button):not(.iconbtn, .bare, .block, .path, .shot, .primary, .danger, .rec):hover:not(:disabled),
+html[data-design='blueprint'] :is([aria-pressed='true'], [aria-selected='true']):not(.iconbtn) {
+  background: var(--raise);
+  border-style: solid;
+}
+html[data-design='blueprint'] :is(.panel, #cards.grid li, .tunes li, .run, .assets figure) {
+  border: 1px solid var(--edge);
+  outline: 1px solid color-mix(in srgb, var(--edge) 40%, transparent);
+  outline-offset: 3px;
+}
+
+/* Newspaper: columns, rules and serif letters */
+[data-design='newspaper'] {
+  --shadow: 0 2px 0 var(--line), 0 12px 30px #0002;
+  --font: Georgia, 'Times New Roman', serif;
+  --head: 'Playfair Display', 'Bodoni 72', Didot, Georgia, 'Times New Roman', serif;
+  --size: 16px;
+}
+html[data-design='newspaper'] h1 {
+  font-weight: 900;
+  font-size: 34px;
+  letter-spacing: -0.02em;
+}
+html[data-design='newspaper'] #top h1 {
+  font-size: 22px;
+}
+html[data-design='newspaper'] .page h2 {
+  font-weight: 900;
+  border-top: 4px double var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
+  font-size: 28px;
+}
+html[data-design='newspaper'] :is(.nav, #top) {
+  border-bottom: 4px double var(--line);
+}
+html[data-design='newspaper'] :is(.nav a, [role='tab'], #top [data-view]) {
+  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+html[data-design='newspaper'] :is([role='tab'][aria-selected='true'], .nav a[aria-current]) {
+  background: none;
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+html[data-design='newspaper'] [role='tab'] {
+  background: none;
+}
+html[data-design='newspaper']
+  :is(button, a.button):not(
+    .iconbtn,
+    .bare,
+    .block,
+    .path,
+    .shot,
+    .primary,
+    .danger,
+    .rec,
+    [role='menuitem'],
+    [role='tab'],
+    .mark,
+    .days button,
+    .pickbtn
+  ) {
+  background: none;
+  border: 1px solid var(--ink);
+  padding-block: 6px;
+}
+html[data-design='newspaper']
+  :is(button, a.button):not(.iconbtn, .bare, .block, .path, .shot, .primary, .danger, .rec):hover:not(:disabled) {
+  background: var(--raise);
+}
+html[data-design='newspaper'] [aria-pressed='true']:not(.iconbtn) {
+  background: var(--hover) !important;
+}
+html[data-design='newspaper'] :is(.tunes li, #cards.grid li, .run, .panel) {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line);
+  box-shadow: none;
+}
+
+/* Console: metal, pressed keys and lamps, like a mixing desk */
+[data-design='console'] {
+  --shadow: 0 14px 34px #0008, inset 0 1px 0 #ffffff30;
+  --size: 14px;
+}
+html[data-design='console'] body {
+  background:
+    repeating-linear-gradient(90deg, #ffffff06 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, color-mix(in srgb, var(--bg) 94%, #fff), var(--bg)) fixed;
+}
+html[data-design='console'] :is(#top, .nav, .panel, .tunes li, .run, #cards.grid li, #film .tools) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 90%, #fff), var(--panel));
+  box-shadow:
+    inset 0 1px 0 #ffffff2e,
+    0 2px 5px #0005;
+}
+html[data-design='console'] :is(h2, h3, legend, .field) {
+  letter-spacing: 0.02em;
+}
+html[data-design='console'] h3 {
+  text-transform: uppercase;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+}
+html[data-design='console']
+  :is(button, a.button):not(
+    .iconbtn,
+    .bare,
+    .block,
+    .path,
+    .shot,
+    [role='menuitem'],
+    [role='tab'],
+    .mark,
+    .days button
+  ) {
+  background-image: linear-gradient(180deg, #ffffff38, #ffffff00 45%, #00000024);
+  box-shadow:
+    inset 0 1px 0 #ffffff50,
+    0 1px 0 #0009,
+    0 2px 4px #0006;
+}
+html[data-design='console']
+  :is(button, a.button):active:not(:disabled, .iconbtn, .bare, .block, .path, [role='menuitem']) {
+  box-shadow: inset 0 2px 5px #0009;
+  background-image: none;
+}
+html[data-design='console']
+  :is([role='tab'][aria-selected='true'], .chips [aria-pressed='true'], .seg [aria-pressed='true']) {
+  box-shadow:
+    inset 0 2px 5px #0005,
+    inset 0 -4px 0 var(--accent);
+  background-image: none;
+}
+html[data-design='console']
+  :is(input:not([type='range'], [type='checkbox'], [type='radio']), textarea, .pickbtn, #film .board) {
+  box-shadow: inset 0 2px 4px #0005;
+}
+
+/* Sketch: drawn with a pencil on dotted paper */
+[data-design='sketch'] {
+  --shadow: 5px 7px 0 #0002;
+  --head: Hand, cursive;
+}
+html[data-design='sketch'] body {
+  background:
+    radial-gradient(color-mix(in srgb, var(--edge) 32%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    var(--bg);
+}
+html[data-design='sketch'] :is(h1, h2, h3) {
+  font-weight: 700;
+  line-height: 1.1;
+}
+html[data-design='sketch'] :is(h1, .page h2) {
+  font-size: 38px;
+}
+html[data-design='sketch'] #top h1 {
+  font-size: 26px;
+}
+html[data-design='sketch'] :is(.page h3, .musicpage h3) {
+  font-size: 27px;
+}
+html[data-design='sketch'] dialog h2 {
+  font-size: 32px;
+}
+html[data-design='sketch']
+  :is(button, a.button):not(.iconbtn, .bare, .block, .path, .shot, [role='menuitem'], .mark, .days button) {
+  border: 1.5px solid var(--ink);
+  border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
+  padding-block: 6px;
+}
+html[data-design='sketch']
+  :is(button, a.button):not(
+    .iconbtn,
+    .bare,
+    .block,
+    .path,
+    .shot,
+    .primary,
+    .danger,
+    .rec,
+    [role='menuitem'],
+    .days button,
+    [aria-pressed='true'],
+    [aria-selected='true']
+  ) {
+  background: var(--panel);
+}
+html[data-design='sketch'] :is(.panel, #cards.grid li, .tunes li, .run, .pop, dialog, .assets figure) {
+  border: 2px solid var(--ink);
+  border-radius: 18px 240px 16px 230px / 230px 16px 240px 18px;
+}
+html[data-design='sketch'] :is(.assets figure, #cards.grid li, .pop, dialog, .panel) {
+  border-radius: 14px 26px 12px 22px / 22px 12px 26px 14px;
+}
+html[data-design='sketch'] .tunes li {
+  border-radius: 14px 26px 12px 22px / 22px 12px 26px 14px;
+}
+html[data-design='sketch'] :is(input:not([type='range'], [type='checkbox'], [type='radio']), textarea) {
+  border-color: var(--ink);
+  border-radius: 12px 6px 14px 5px / 6px 14px 5px 12px;
+}
