@@ -97,6 +97,25 @@ export const DESIGNS = {
 };
 // type: text | number | choice | yes. A number may be empty when `empty` says what that means. pick = the list of models that fits; auto = what an empty choice means.
 // when = shown only with this value of another setting. studio = for everyone, so only an admin changes it.
+// What an assistant may do by itself: [name, in words]. Used in Settings and for each project in its chat.
+export const MODES = {
+  plan: ['Plan only', 'Reads and proposes, changes nothing'],
+  video: ['This video', "Changes this video with the studio's commands; everything else is refused"],
+  auto: ['Auto', 'May do more. Claude judges each step itself and blocks risky ones'],
+  full: ['Full access', 'Any command and any file, without asking'],
+};
+const FULL =
+  'The AI can then read, change and delete everything that your user account can, also outside the studio, including saved keys. What it starts by itself is not held by your spending limit. Nobody asks you before.';
+const modes = (...l) => ({
+  type: 'choice',
+  options: Object.fromEntries(l.map(k => [k, MODES[k][0]])),
+  about: Object.fromEntries(l.map(k => [k, MODES[k][1]])),
+  default: 'video',
+  label: 'Permissions',
+  help: 'What it may do without asking, in the chat and in its terminal. Each project can have others: choose them in its chat. Scheduled videos always work with "This video".',
+  person: true,
+  warn: { full: FULL },
+});
 export const SETTINGS = [
   {
     name: 'assistant.tool',
@@ -115,6 +134,7 @@ export const SETTINGS = [
     label: 'Model',
     help: 'Larger models think more thoroughly and use up a plan or a budget sooner. Each project can have another one: choose it in its chat.',
   },
+  { name: 'assistant.claude.mode', when: { 'assistant.tool': 'claude' }, ...modes('plan', 'video', 'auto', 'full') },
   {
     name: 'assistant.model',
     type: 'text',
@@ -124,6 +144,7 @@ export const SETTINGS = [
     label: 'Model',
     help: 'An OpenRouter model. It must be able to see images, or it cannot check pictures and footage.',
   },
+  { name: 'assistant.opencode.mode', when: { 'assistant.tool': 'opencode' }, ...modes('plan', 'video', 'full') },
   {
     name: 'listen.provider',
     type: 'choice',

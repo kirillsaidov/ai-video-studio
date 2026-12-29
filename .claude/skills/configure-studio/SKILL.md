@@ -20,6 +20,7 @@ Not here: style, size, frame rate, quality, voice, pace and language belong to o
 
 ## Models
 The assistant and its usual model: `assistant.tool`, `assistant.claude`, `assistant.model`. One project can have another: `node video.mjs do assistant.choose '{"project":"...","with":"claude","model":"sonnet"}'`; without `with` and `model` it follows the settings again.
+What the assistant may do (`assistant.claude.mode`, `assistant.opencode.mode`, `assistant.permit` for one project) can only be changed by a person: send the user to the button beside the model in the chat, or to Settings. `assistant.list` shows what is chosen.
 `images.model` and `video.model` are normally empty: you choose for each video. `settings models images` and `settings models video` list prices, cheapest first. Set one only if the user wants always the same.
 
 ## D compiler

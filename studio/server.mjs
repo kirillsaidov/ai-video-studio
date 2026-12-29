@@ -1227,10 +1227,10 @@ function term(n, kind, cols, rows) {
     args = [],
     env = { ...process.env, PATH: K.PATH(), STUDIO_USER: C.user() };
   if (Object.hasOwn(A.ASSISTANTS, kind)) {
-    const { model, why } = Chat.assistants(n).find(a => a.id === kind);
+    const { model, why, mode } = Chat.assistants(n).find(a => a.id === kind);
     if (why) throw Error(why);
     const a = A.ASSISTANTS[kind];
-    ({ args, env } = a.panel(n, model));
+    ({ args, env } = a.panel(n, model, mode));
     cmd = K.findBin(a.bin);
   }
   Object.assign(env, { TERM: 'xterm-256color', COLORTERM: 'truecolor' });

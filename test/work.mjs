@@ -7,15 +7,16 @@ import { studio, sleep } from './helpers.mjs';
 const FAKE = F => `#!${process.execPath}
 const fs = require('fs'), a = process.argv.slice(2), get = k => (a.includes(k) ? a[a.indexOf(k) + 1] : undefined),
   out = x => fs.writeSync(1, JSON.stringify(x) + '\\n'), nap = ms => new Promise(r => setTimeout(r, ms));
-if (!get('-p')) { if (process.stdout.isTTY) { console.log('Claude ' + get('--model')); setInterval(() => {}, 1000); } else { console.log('2.1.300 (Claude Code)'); process.exit(); } return; }
+if (!get('-p')) { if (process.stdout.isTTY) { console.log('Claude ' + get('--model') + ' ' + (get('--permission-mode') || 'asks')); setInterval(() => {}, 1000); } else { console.log('2.1.300 (Claude Code)'); process.exit(); } return; }
 const prompt = get('-p'), name = process.cwd().split('/').pop(), session_id = get('--resume') || 'session-' + name;
 const before = fs.existsSync('${F}/log') ? fs.readFileSync('${F}/log', 'utf8').split('\\n').filter(Boolean).map(x => JSON.parse(x)).filter(x => x.name === name).length : 0;
-fs.appendFileSync('${F}/log', JSON.stringify({ name, prompt, model: get('--model'), session: get('--resume'), pid: process.pid, at: Date.now() }) + '\\n');
+fs.appendFileSync('${F}/log', JSON.stringify({ name, prompt, model: get('--model'), mode: get('--permission-mode'), args: a.slice(2), session: get('--resume'), pid: process.pid, at: Date.now() }) + '\\n');
 let l = {}; try { l = JSON.parse(fs.readFileSync('${F}/' + name)); } catch {}
 const x = Array.isArray(l) ? l[Math.min(before, l.length - 1)] : l;
 (async () => {
   if (x.gone && get('--resume')) { console.error('No conversation found with session ID: ' + session_id); process.exit(1); }
-  out({ type: 'system', subtype: 'init', session_id, model: 'claude-' + (get('--model') || 'opus') + '-5-6', apiKeySource: 'none' });
+  out({ type: 'system', subtype: 'init', session_id, model: 'claude-' + (get('--model') || 'opus') + '-5-6', permissionMode: x.mode || get('--permission-mode'), apiKeySource: 'none' });
+  for (const t of x.refused || []) { out({ type: 'assistant', message: { id: 'r' + t, content: [{ type: 'tool_use', id: 'u' + t, name: 'Bash', input: { command: t } }] } }); out({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'u' + t, is_error: true, content: 'Permission to use Bash has been denied. Other text.' }] } }); }
   for (const t of x.steps || []) { out({ type: 'assistant', message: { id: 'm' + t, content: [{ type: 'tool_use', name: 'Bash', input: { command: t } }] } }); await nap(60); }
   if (x.reset) out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: Math.round((Date.now() + x.reset) / 1000) } });
   if (x.die) process.kill(process.pid, 'SIGKILL');
@@ -31,8 +32,9 @@ const fs = require('fs'), a = process.argv.slice(2), get = k => (a.includes(k) ?
 if (a[0] !== 'run') { process.stdout.write('OpenCode ' + JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || '{}').model + '\\n'); setInterval(() => {}, 1000); }
 else {
   const name = process.cwd().split('/').pop();
-  fs.appendFileSync('${F}/log', JSON.stringify({ name, tool: 'opencode', prompt: a.at(-1), model: get('--model'), session: get('--session'), at: Date.now() }) + '\\n');
-  for (const x of [{ type: 'text', sessionID: 'o-' + name, part: { text: 'OpenCode is done with ' + name + '.' } }, { type: 'step_finish', sessionID: 'o-' + name, part: { cost: 0.001 } }]) console.log(JSON.stringify(x));
+  fs.appendFileSync('${F}/log', JSON.stringify({ name, tool: 'opencode', rules: JSON.parse(process.env.OPENCODE_CONFIG_CONTENT).permissions, prompt: a.at(-1), model: get('--model'), session: get('--session'), at: Date.now() }) + '\\n');
+  const no = fs.existsSync('${F}/' + name) ? JSON.parse(fs.readFileSync('${F}/' + name, 'utf8')).refused || [] : [];
+  for (const x of [...no.map(c => ({ type: 'tool_use', sessionID: 'o-' + name, part: { tool: 'shell', state: { input: { command: c }, error: 'Permission denied: shell' } } })), { type: 'text', sessionID: 'o-' + name, part: { text: 'OpenCode is done with ' + name + '.' } }, { type: 'step_finish', sessionID: 'o-' + name, part: { cost: 0.001 } }]) console.log(JSON.stringify(x));
 }
 `;
 const open = [];

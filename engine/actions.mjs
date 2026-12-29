@@ -58,6 +58,11 @@ const mayEdit = n => {
 };
 const TEXT =
   /^(SCRIPT\.md|PLAN\.md|scenes\.js|thumbnail\.js|look\.json|notes\/[^/]+\.(md|txt|json|csv)|code\/check\.json|code\/(?:[\w-]+\/)*[\w.-]+\.(d|di|sdl|json|md|txt|py|js|ts|c|h|cpp|rs|go|java|sh|css|html|csv))$/;
+// An assistant that could widen its own permissions would have none
+const byPerson = c => {
+  if (c.via === 'mcp' || process.env.STUDIO_AI || Spend.unattended())
+    throw Error('Only a person can change what an assistant may do: in the chat of the project, or in Settings.');
+};
 const textFile = (n, f) => {
   exists(n);
   if (!TEXT.test(f || '') || f.includes('..'))
@@ -943,6 +948,15 @@ export const ACTIONS = {
     },
     run: x => Chat.choose(exists(x.project), x.with, x.model),
   },
+  'assistant.permit': {
+    about:
+      'What the assistant may do by itself in a project, from the next task on: plan (reads and proposes), video (changes this video with the commands of the studio), auto (Claude judges each step), full (everything, without asking). Without a mode, as in Settings. Only a person can change this, not an assistant and not another app.',
+    in: { project: P, mode: 'plan|video|auto|full' },
+    run(x, c) {
+      byPerson(c);
+      return Chat.permit(exists(x.project), x.mode);
+    },
+  },
   'assistant.status': {
     about:
       'What the assistant is doing or answered. state: working, waiting (in line), paused (a used-up limit or a lost connection; `why` tells more, and it goes on by itself), asked (it needs an answer: use assistant.ask), done, failed, stopped.',
@@ -1103,8 +1117,13 @@ export const ACTIONS = {
   'settings.set': {
     about: 'Change a setting. An empty value goes back to the usual one.',
     in: { name: 'text* Its name in settings.get', value: 'any The new value; empty for the usual one' },
-    run(x) {
-      if (C.SETTINGS.find(s => s.name === x.name)?.studio) U.needAdmin();
+    run(x, c) {
+      const s = /** @type {any} */ (C.SETTINGS.find(s => s.name === x.name));
+      if (s?.studio) U.needAdmin();
+      if (s?.person) {
+        byPerson(c);
+        if (['auto', 'full'].includes(x.value)) U.need('terminal');
+      }
       if (x.name === 'schedule.on' && x.value && String(x.value) !== 'false') U.need('schedule');
       K.checkSetting(x.name, x.value);
       return { name: x.name, value: C.set(x.name, x.value) };

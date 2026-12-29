@@ -74,9 +74,14 @@ const known = id => {
 };
 const recent = () => C.home() + '/models.json';
 export const assistants = n => {
-  const c = load(n).choice || {};
+  const x = load(n),
+    c = x.choice || {};
   return A.all(c).map(a => ({
     ...a,
+    mode: A.modeFor(a.id, x.mode),
+    modes: A.modesOf(a.id),
+    warn: C.SETTINGS.find(s => s.name === `assistant.${a.id}.mode`).warn,
+    ...(x.mode ? { ownMode: true } : {}),
     ...(a.current && c.tool ? { own: true } : {}),
     ...(a.id === 'opencode' ? { recent: C.readJson(recent(), []) } : {}),
   }));
@@ -94,6 +99,20 @@ export async function choose(n, id, model) {
     await C.locked(recent() + '.lock', () =>
       C.saveJson(recent(), [model, ...C.readJson(recent(), []).filter(m => m !== model)].slice(0, 5)),
     );
+  return { assistants: assistants(n) };
+}
+// What it may do in this project. Without a choice, the project follows Settings.
+export async function permit(n, mode) {
+  if (mode) {
+    const t = load(n).choice?.tool || C.get('assistant.tool'),
+      m = A.modesOf(t).find(m => m.id === mode);
+    if (!m) throw Error(`Choose one of ${Object.keys(C.MODES).join(', ')}.`);
+    if (m.off) throw Error(`"${m.text}" is not possible. ${m.off}.`);
+  }
+  await change(n, x => {
+    if (mode) x.mode = mode;
+    else delete x.mode;
+  });
   return { assistants: assistants(n) };
 }
 // Which one works on a request, with which model
@@ -357,9 +376,11 @@ export async function turn(n, id) {
     stopper = new AbortController();
   if (!me || me.state !== 'working') return;
   process.on('SIGTERM', () => stopper.abort());
-  const on = await put(n, id, m => {
+  let may;
+  const on = await put(n, id, (m, y) => {
     if (m.state !== 'working' || m.halt) return false;
-    Object.assign(m, C.me(), { went: m.did || 0 });
+    // As it is chosen now, also for one that goes on
+    Object.assign(m, C.me(), { went: m.did || 0, mode: (may = A.modeFor(m.tool, y.mode)) });
     return true;
   });
   if (!on) return;
@@ -400,6 +421,7 @@ export async function turn(n, id) {
       prompt: (me.told && session ? '' : missed(x, i, me.tool, !session)) + q,
       session,
       model: me.model,
+      may,
       usd: b.usd,
       web: true,
       chat: true,

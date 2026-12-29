@@ -4,6 +4,7 @@ Videos made from code and narration, or from the user's footage. docs/GUIDE.md d
 User documents: README.md (short), docs/GUIDE.md, DEPLOYMENT.md, FEATURES.md (planned and available); keep them right when something changes.
 Each video is a folder in videos/ (or VIDEOS_DIR). With a script: SCRIPT.md, scenes.js, code/. From footage: edit.json, media.json. Both: PLAN.md, assets/.
 Everything the user can do in the studio is also a command: `node video.mjs`, and `node video.mjs do` for the rest. A new ability is one function in engine/ and one entry in engine/actions.mjs; the page, `node video.mjs do <action>` and MCP (engine/mcp.mjs) all use that entry.
+The only thing kept from the AI: what an assistant may do (`byPerson` in engine/actions.mjs).
 
 ## Making a video
 Skills with the details: plan-video, video-styles, build-scenes, review-video, publish-video, voice-and-music, edit-footage, images-and-clips,

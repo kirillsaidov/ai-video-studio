@@ -88,6 +88,7 @@ export function chat({ $, act, api, get, reload, chosen }) {
     clip = iconButton('clip', 'Add files'),
     pick = el('input'),
     who = el('button', 'who'),
+    perm = el('button', 'perm'),
     chips = el('div', 'attached');
   let name = '',
     timer = 0,
@@ -110,10 +111,11 @@ export function chat({ $, act, api, get, reload, chosen }) {
   pick.type = 'file';
   pick.multiple = true;
   pick.hidden = true;
-  who.type = 'button';
+  who.type = perm.type = 'button';
+  perm.setAttribute('aria-haspopup', 'menu');
   who.setAttribute('aria-haspopup', 'menu');
   const say = el('span', 'dim grow');
-  r.append(clip, who, say, stop, go, pick);
+  r.append(clip, who, perm, say, stop, go, pick);
   form.append(chips, t, r);
   // The script was changed by hand: one suggestion for all changes together
   const news = el('div', 'news'),
@@ -248,6 +250,15 @@ export function chat({ $, act, api, get, reload, chosen }) {
         b.append(w);
       }
     }
+    // Something it was not allowed to do: the way to allow more
+    const no = m.steps?.filter(x => x.tool === 'refused').length;
+    if (final && no && !['working', 'waiting', 'paused'].includes(m.state) && m.mode !== 'full') {
+      const w = el('div', 'answers'),
+        q = el('button', '', 'Change permissions');
+      q.onclick = () => perm.click();
+      w.append(el('span', 'dim', `${no} step${no === 1 ? ' was' : 's were'} not allowed.`), q);
+      b.append(w);
+    }
     if (m.error) b.append(el('p', 'bad', m.error));
     if (m.state === 'stopped') b.append(el('p', 'dim', 'Stopped.'));
     if (final && m.state === 'asked') {
@@ -367,6 +378,14 @@ export function chat({ $, act, api, get, reload, chosen }) {
     );
     who.title = `Assistant and model: ${a ? [a.label, a.model].filter(Boolean).join(', ') : ''}`;
     who.setAttribute('aria-label', who.title);
+    const m = a?.modes?.find(m => m.id === a.mode);
+    perm.hidden = !m;
+    if (m) {
+      perm.replaceChildren(icon('lock'), el('span', '', m.text));
+      perm.classList.toggle('risky', a.mode === 'full');
+      perm.title = `Permissions: ${m.text}. ${m.about}.`;
+      perm.setAttribute('aria-label', perm.title);
+    }
     missing = a && !a.ready ? a : null;
     lack.hidden = !missing;
     if (missing) {
@@ -387,10 +406,36 @@ export function chat({ $, act, api, get, reload, chosen }) {
     go.disabled = open() || !!missing || !t.value.trim();
     changed();
   }
+  // What it may do by itself
+  perm.onclick = () => {
+    const a = now(),
+      take = async m => {
+        if (
+          a.warn?.[m.id] &&
+          !(await ask(a.warn[m.id], { title: `${m.text} in this project?`, yes: 'Allow', danger: true }))
+        )
+          return;
+        keep(P => act('assistant.permit', { project: P.name, mode: m.id }));
+      };
+    menu(perm, [
+      { head: `What ${a.label} may do` },
+      ...a.modes.map(m => ({
+        text: m.text,
+        about: m.off || m.about,
+        off: !!m.off,
+        on: m.id === a.mode,
+        run: () => take(m),
+      })),
+      ...(a.ownMode
+        ? [null, { text: 'As in Settings', run: () => keep(P => act('assistant.permit', { project: P.name })) }]
+        : []),
+    ]);
+  };
   // Holds from the next message on
-  function pickOne(x) {
+  const pickOne = x => keep(P => act('assistant.choose', { project: P.name, ...x }));
+  function keep(does) {
     const P = get();
-    saving = act('assistant.choose', { project: P.name, ...x }).then(
+    saving = does(P).then(
       r => {
         P.assistants = r.assistants.map(a => ({ ...a, running: P.assistants.find(b => b.id === a.id)?.running }));
         if (get() !== P) return;
@@ -512,21 +557,22 @@ export function chat({ $, act, api, get, reload, chosen }) {
     const n = get()?.name;
     if (!n || box.hidden) return;
     let wait = 4000;
+    // At once, so that nothing typed while the conversation loads is lost
+    if (n !== name) {
+      if (name) drafts.set(name, [t.value, files]);
+      [t.value, files] = drafts.get(n) || (name ? ['', []] : [t.value, files]);
+      name = n;
+      last = [];
+      nodes.clear();
+      talk.replaceChildren();
+      grow();
+      attached();
+      choices();
+    }
     try {
       const { messages } = await act('assistant.history', { project: n });
       if (get()?.name !== n) return;
-      if (n !== name) {
-        if (name) drafts.set(name, [t.value, files]);
-        [t.value, files] = drafts.get(n) || ['', []];
-        grow();
-        name = n;
-        nodes.clear();
-        talk.replaceChildren();
-        attached();
-        choices();
-        draw(messages);
-        down();
-      } else draw(messages);
+      draw(messages);
       if (open()) wait = 900;
     } catch (e) {
       say.textContent = e.message;

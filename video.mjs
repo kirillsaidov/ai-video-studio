@@ -268,7 +268,7 @@ if (cmd === 'settings')
     } else if (name === 'set') {
       const { value: v } = await (
         await import('./engine/actions.mjs')
-      ).run('settings.set', { name: a, value: b.join(' ') });
+      ).run('settings.set', { name: a, value: b.join(' ') }, { via: 'command' });
       console.log(`${a} = ${v === null ? '(empty)' : v}`);
     } else if (name === 'key') {
       if (b.length) die('Give the key on standard input, so it does not appear in the list of running programs.');

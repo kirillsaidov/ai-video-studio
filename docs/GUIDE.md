@@ -18,6 +18,19 @@ Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go 
 **AI** opens the assistant: a chat, the assistant in its own terminal, and a plain terminal. Files can be attached to a message. It can do everything the page can.
 The button below the message shows the assistant and its model, for example "Claude Code · Sonnet". Press it to choose another one for this project, from the next message on; the conversation goes on, and another assistant is told what was said before. Without a choice, a project uses what is set in **Settings**. An open terminal keeps its model until you press **Start again**.
 
+The button beside it says what the assistant may do by itself in this project, also from the next message on:
+
+| Permissions | In the chat | In its terminal |
+|---|---|---|
+| **Plan only** | reads and proposes, changes nothing | the same |
+| **This video** (usual) | changes this video with the studio's commands; everything else is refused | asks you |
+| **Auto** | may do more; Claude judges each step itself. Not in OpenCode, and not with every model and plan | the same |
+| **Full access** | any command and any file, without asking | the same |
+
+The usual choice of each assistant is in **Settings**. An open terminal keeps its permissions until **Start again**. When a step was refused, the reply says so; choose other permissions and press **Continue**, or send a new message.
+With **Full access** the AI can read, change and delete everything your user account can, including saved keys, and what it starts by itself is not held by your spending limit. In Docker it reaches the container and the folders shared with it.
+Only a person can change permissions: on the page, or with `node video.mjs do assistant.permit` in their own terminal. Assistants and apps over MCP cannot. **Auto** and **Full access** need the right to use the terminal, and scheduled videos always work with **This video**.
+
 A path in the page opens in your file manager. In Docker that is impossible, so there it is copied instead.
 
 ## Videos with a script
@@ -100,7 +113,7 @@ Nothing optional is downloaded until you choose it. **Settings** shows what is m
 
 - download **Claude Code**, **OpenCode**, a **D compiler** (LDC or DMD, in the version you choose) and **speech recognition**, each with its size
 - enter **keys**: one OpenRouter key for everything, or a separate one for the assistant, voice, speech recognition, images or video
-- choose the assistant and its usual model; each project can have another one, chosen in its chat
+- choose the assistant, its usual model and its permissions; each project can have others, chosen in its chat
 - choose models, or let the AI decide each time which one fits
 - set one **spending limit** for a day, a week or a month
 - choose a design for the studio, light or dark
@@ -138,7 +151,7 @@ With your own voice, it prepares everything and waits for your recordings. You u
 
 - Turn it on once on the Schedule page. Without a spending limit, scheduled videos spend nothing.
 - The studio has to be running at that time. If it was closed, the video starts when you open it again, and one that was cut off continues.
-- The assistant may write only in its project and run the studio's commands. It sees repositories through `video.mjs repo`, which leaves out files that usually hold secrets, such as `.env`, and sees footage through `media`. Reading websites is a separate setting.
+- With the usual permissions, the assistant may write only in its project and run the studio's commands. It sees repositories through `video.mjs repo`, which leaves out files that usually hold secrets, such as `.env`, and sees footage through `media`. Reading websites is a separate setting.
 - For programming videos the studio compiles and runs code the AI wrote. With `npm start` that happens with your user account; in Docker it stays in the container.
 
 ## Other AI apps (MCP)

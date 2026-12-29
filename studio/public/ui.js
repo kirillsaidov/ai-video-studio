@@ -796,6 +796,7 @@ export function menu(anchor, items) {
     b.setAttribute('role', x.on === undefined ? 'menuitem' : 'menuitemradio');
     if (x.on !== undefined) b.setAttribute('aria-checked', !!x.on);
     if (x.title) b.title = x.title;
+    if (x.about) b.append(el('small', '', x.about));
     b.disabled = !!x.off;
     b.onclick = () => {
       p.hidePopover();

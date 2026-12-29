@@ -93,17 +93,35 @@ export function settingsPage({ $, api, post, act: run }) {
     i.id = 'set-' + s.name;
     i.setAttribute('aria-label', s.label);
     if (s.studio && !D.admin) i.disabled = true;
-    i.onchange = () =>
+    i.onchange = async () => {
+      if (
+        s.warn?.[i.value] &&
+        !(await ask(s.warn[i.value], { title: `${s.options[i.value]}?`, yes: 'Allow', danger: true }))
+      ) {
+        i.value = s.value;
+        return;
+      }
       act(i, n, async () => {
         D = await post('settings', { name: s.name, value: s.type === 'yes' ? i.checked : i.value });
         if (['choice', 'yes'].includes(s.type) || s.pick || s.group === 'limits') draw();
         else note(n, 'Saved.');
       });
+    };
     if (s.type === 'yes') {
       l.className = 'yes';
       l.append(i, t);
     } else l.append(t, i);
-    w.append(l, el('p', 'dim', s.help + (s.empty ? ` Empty: ${s.empty[0].toLowerCase() + s.empty.slice(1)}` : '')), n);
+    w.append(
+      l,
+      el(
+        'p',
+        'dim',
+        (s.about?.[s.value] ? s.about[s.value] + '. ' : '') +
+          s.help +
+          (s.empty ? ` Empty: ${s.empty[0].toLowerCase() + s.empty.slice(1)}` : ''),
+      ),
+      n,
+    );
     return w;
   }
   function keyField(k) {

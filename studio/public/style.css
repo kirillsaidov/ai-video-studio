@@ -3594,7 +3594,7 @@ dialog.versions {
   gap: 6px;
   align-items: center;
 }
-#say .who {
+#say :is(.who, .perm) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -3602,13 +3602,30 @@ dialog.versions {
   max-width: 260px;
   font-size: 14px;
 }
-#say .who span {
+#say :is(.who, .perm) span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-#say .who .icon {
+#say :is(.who, .perm) .icon {
   flex: none;
+}
+#say .perm {
+  flex: 0 1 auto;
+}
+#say .risky {
+  color: var(--bad);
+}
+.menu button:has(> small) {
+  flex-wrap: wrap;
+  gap: 1px;
+  max-width: 330px;
+  white-space: normal;
+}
+.menu button > small {
+  flex: 1 0 100%;
+  font-size: 13px;
+  color: var(--mute);
 }
 .menu .head {
   display: grid;
