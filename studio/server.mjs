@@ -384,11 +384,6 @@ const context = (req, via) => ({
           .reverse()
           .map(j => ({ ...j, who: U.find(j.user)?.login || '' }))
       : J.list(C.user()),
-  terms: () =>
-    [...terms.keys()]
-      .map(k => k.split('/'))
-      .filter(([u, , kind]) => u === C.user() && Object.hasOwn(A.ASSISTANTS, kind))
-      .map(([, project, kind]) => ({ project, kind, label: A.ASSISTANTS[kind].label })),
   stopJob: id => {
     if (id !== 'all' && !J.list(C.user()).some(j => j.id === id)) throw Error('There is no such job.');
     J.stop(C.user(), id === 'all' ? undefined : id);
@@ -481,7 +476,7 @@ function project(n) {
       ...common(n),
       ...assets(n),
       speech: Speech.providers(),
-      assistants: A.all(),
+      assistants: helpers(n),
     };
   }
   const T = L.timings(n),
@@ -516,10 +511,12 @@ function project(n) {
     script: (({ count, text, undo }) => ({ count, text, undo }))(Script.changes(n)),
     ...assets(n),
     speech: Speech.providers(),
-    assistants: A.all(),
+    assistants: helpers(n),
   };
 }
 // ---- downloads
+// The assistants for a project, and which of them has a terminal that is still running
+const helpers = n => Chat.assistants(n).map(a => ({ ...a, running: terms.has(`${C.user()}/${n}/${a.id}`) }));
 // Everything the timeline page shows
 // The tracks of a video with a script: its scenes, voice and music, and what lies over them
 const tracks = n => {
@@ -1224,17 +1221,16 @@ const pty = await import('node-pty').then(
 const terms = new Map(),
   wss = new WebSocketServer({ noServer: true, maxPayload: 1e6 });
 function term(n, kind, cols, rows) {
-  if (kind === 'ai') kind = C.get('assistant.tool');
   const id = `${C.user()}/${n}/${kind}`;
   if (terms.has(id)) return terms.get(id);
   let cmd = process.env.SHELL || 'bash',
     args = [],
     env = { ...process.env, PATH: K.PATH(), STUDIO_USER: C.user() };
   if (Object.hasOwn(A.ASSISTANTS, kind)) {
-    const no = A.blocked(kind);
-    if (no) throw Error(no);
+    const { model, why } = Chat.assistants(n).find(a => a.id === kind);
+    if (why) throw Error(why);
     const a = A.ASSISTANTS[kind];
-    ({ args, env } = a.panel(n));
+    ({ args, env } = a.panel(n, model));
     cmd = K.findBin(a.bin);
   }
   Object.assign(env, { TERM: 'xterm-256color', COLORTERM: 'truecolor' });
@@ -1268,19 +1264,13 @@ server.on('upgrade', (req, sock, head) => {
     u.pathname !== '/term' ||
     !me?.rights.terminal ||
     !C.asUser(me.id, () => L.exists(n)) ||
-    !['ai', 'shell', ...Object.keys(A.ASSISTANTS)].includes(kind)
+    !['shell', ...Object.keys(A.ASSISTANTS)].includes(kind)
   )
     return sock.destroy();
   wss.handleUpgrade(req, sock, head, ws =>
     C.asUser(me.id, () => {
       if (!pty) {
         ws.send('The terminal could not be loaded. Run "npm install" again.\r\n');
-        return ws.close(4001);
-      }
-      const as = kind === 'ai' ? C.get('assistant.tool') : kind,
-        no = Object.hasOwn(A.ASSISTANTS, as) && A.ASSISTANTS[as].ready();
-      if (no) {
-        ws.send(no + '\r\n');
         return ws.close(4001);
       }
       const size = (k, d) => Math.max(2, Math.min(500, +u.searchParams.get(k) || d));

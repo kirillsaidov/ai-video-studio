@@ -1,6 +1,6 @@
 // The assistant without a terminal: write what should happen, see what it does, answer its questions.
 import { recent } from '/engine/dates.mjs';
-import { el, ask, icon, iconButton, toast } from '/studio/ui.js';
+import { el, ask, chooser, icon, iconButton, menu, toast } from '/studio/ui.js';
 import { markdown } from '/studio/markdown.js';
 const TOOLS = {
   Bash: 'Ran',
@@ -27,6 +27,17 @@ const TOOLS = {
   ToolSearch: 'Looked for a tool:',
   refused: 'Not allowed',
 };
+// "claude-opus-5-6-20260901" and "opus" and "maker/model" in short words
+const modelName = m =>
+  /^claude-/.test(m || '')
+    ? m
+        .replace(/^claude-|-\d{8}|\[1m\]$/g, '')
+        .replace(/-(\d+)-(\d+)$/, ' $1.$2')
+        .replace(/-(\d+)$/, ' $1')
+        .replace(/^./, c => c.toUpperCase())
+    : /\//.test(m || '')
+      ? m.split('/').pop()
+      : (m || '').replace(/^./, c => c.toUpperCase());
 const IDEAS = {
   script: [
     'Write a script about ',
@@ -66,7 +77,7 @@ function answers(m) {
     ? ['Yes', 'No']
     : [];
 }
-export function chat({ $, act, api, get, reload }) {
+export function chat({ $, act, api, get, reload, chosen }) {
   const box = $('chat'),
     talk = el('div'),
     form = el('form'),
@@ -76,7 +87,7 @@ export function chat({ $, act, api, get, reload }) {
     stop = el('button', '', 'Stop'),
     clip = iconButton('clip', 'Add files'),
     pick = el('input'),
-    who = el('select'),
+    who = el('button', 'who'),
     chips = el('div', 'attached');
   let name = '',
     timer = 0,
@@ -85,7 +96,8 @@ export function chat({ $, act, api, get, reload }) {
     nodes = new Map(),
     files = [],
     last = [],
-    missing = '';
+    missing = null, // the assistant of this project, when it cannot work yet
+    saving = Promise.resolve();
   const drafts = new Map();
   talk.id = 'talk';
   talk.setAttribute('aria-live', 'polite');
@@ -98,7 +110,8 @@ export function chat({ $, act, api, get, reload }) {
   pick.type = 'file';
   pick.multiple = true;
   pick.hidden = true;
-  who.setAttribute('aria-label', 'Assistant');
+  who.type = 'button';
+  who.setAttribute('aria-haspopup', 'menu');
   const say = el('span', 'dim grow');
   r.append(clip, who, say, stop, go, pick);
   form.append(chips, t, r);
@@ -122,8 +135,14 @@ export function chat({ $, act, api, get, reload }) {
       }
     }),
   );
-  box.append(talk, news, form);
-  const ready = () => !!get()?.assistants?.some(a => a.ready);
+  // The assistant that is chosen cannot work: what is missing, and the way out
+  const lack = el('div', 'news');
+  lack.hidden = true;
+  lack.setAttribute('role', 'status');
+  box.append(talk, news, lack, form);
+  const now = () => get()?.assistants?.find(a => a.current),
+    ready = () => !!now()?.ready;
+  let dot = false; // a reply was not read yet
   function changed() {
     const c = get()?.script;
     if (name === get()?.name && busy()) stale = c;
@@ -131,17 +150,20 @@ export function chat({ $, act, api, get, reload }) {
     news.hidden = !on;
     if (on) newsText.textContent = `You changed the script: ${c.text}.`;
     for (const b of [$('toggleterm'), document.querySelector('.tabs [data-kind=chat]')])
-      b.classList.toggle('hasnews', on);
-    $('toggleterm').title = on
-      ? 'The script was changed. The AI can check the pictures.'
-      : 'Open or close the AI panel';
+      b.classList.toggle('hasnews', on || dot);
+    $('toggleterm').title = dot
+      ? 'There is a new reply'
+      : on
+        ? 'The script was changed. The AI can check the pictures.'
+        : 'Open or close the AI panel';
   }
   async function check() {
     if (open()) return;
     look.disabled = true;
     say.textContent = '';
     try {
-      await act('script.check', { project: get().name, ...(who.value ? { with: who.value } : {}) });
+      await saving;
+      await act('script.check', { project: get().name });
       await poll();
       down();
     } catch (x) {
@@ -156,7 +178,7 @@ export function chat({ $, act, api, get, reload }) {
     down = () => (talk.scrollTop = talk.scrollHeight);
   t.addEventListener('input', () => {
     grow();
-    go.disabled = open() || !t.value.trim();
+    go.disabled = open() || !!missing || !t.value.trim();
   });
   const busy = () => last.at(-1)?.state === 'working',
     // Also in line or paused: it goes on by itself, so nothing else can be sent
@@ -173,7 +195,10 @@ export function chat({ $, act, api, get, reload }) {
       head = el('div', 'who');
     if (mine) face.textContent = 'You';
     else face.append(icon('ai'));
-    head.append(el('b', '', mine ? 'You' : label(m.tool)), el('time', '', recent(m.at)));
+    head.append(
+      el('b', '', mine ? 'You' : [label(m.tool), modelName(m.ran || m.model)].filter(Boolean).join(' · ')),
+      el('time', '', recent(m.at)),
+    );
     b.append(head);
     d.append(face, b);
     const body = el('div', 'body');
@@ -289,7 +314,7 @@ export function chat({ $, act, api, get, reload }) {
         t.value = x;
         grow();
         t.focus();
-        go.disabled = open() || !t.value.trim();
+        go.disabled = open() || !!missing || !t.value.trim();
       };
       l.append(b);
     }
@@ -321,8 +346,8 @@ export function chat({ $, act, api, get, reload }) {
     const b = open();
     stop.hidden = !b;
     go.hidden = b;
-    go.disabled = b || !t.value.trim();
-    say.textContent = missing || (ms.at(-1)?.state === 'asked' ? 'It needs your answer.' : '');
+    go.disabled = b || !!missing || !t.value.trim();
+    say.textContent = '';
     changed();
     if (end) down();
     clock();
@@ -335,16 +360,90 @@ export function chat({ $, act, api, get, reload }) {
     tick = setTimeout(clock, 1000);
   }
   function choices() {
-    const l = (get()?.assistants || []).filter(a => a.ready),
-      keep = localStorage.chatWith;
-    who.replaceChildren(...l.map(a => new Option(a.label, a.id)));
-    who.value = l.some(a => a.id === keep) ? keep : l.find(a => a.current)?.id || l[0]?.id || '';
-    who.hidden = l.length < 2;
-    missing = (!l.length && get()?.assistants?.find(a => a.current)?.why) || '';
-    if (missing) say.textContent = missing;
+    const a = now();
+    who.replaceChildren(
+      el('span', '', a ? [a.label, modelName(a.model)].filter(Boolean).join(' · ') : 'Assistant'),
+      icon('down'),
+    );
+    who.title = `Assistant and model: ${a ? [a.label, a.model].filter(Boolean).join(', ') : ''}`;
+    who.setAttribute('aria-label', who.title);
+    missing = a && !a.ready ? a : null;
+    lack.hidden = !missing;
+    if (missing) {
+      const b = el('button', 'primary', missing.pick ? 'Choose a model' : 'Open Settings'),
+        others = get().assistants.filter(x => x.ready);
+      b.onclick = () => (missing.pick ? models(missing) : (location.hash = '#settings'));
+      lack.replaceChildren(
+        el('span', 'grow', `${missing.label} cannot work yet. ${missing.why}`),
+        b,
+        ...others.map(x => {
+          const o = el('button', '', `Use ${x.label}`);
+          o.onclick = () => pickOne({ with: x.id });
+          return o;
+        }),
+      );
+    }
     t.disabled = clip.disabled = !!missing;
+    go.disabled = open() || !!missing || !t.value.trim();
+    changed();
   }
-  who.onchange = () => (localStorage.chatWith = who.value);
+  // Holds from the next message on
+  function pickOne(x) {
+    const P = get();
+    saving = act('assistant.choose', { project: P.name, ...x }).then(
+      r => {
+        P.assistants = r.assistants.map(a => ({ ...a, running: P.assistants.find(b => b.id === a.id)?.running }));
+        if (get() !== P) return;
+        choices();
+        chosen();
+        if (!missing) t.focus();
+      },
+      e => toast(e.message, true),
+    );
+  }
+  async function models(a) {
+    who.disabled = true;
+    try {
+      const { models: l } = await act('models.list', { kind: 'chat' });
+      who.disabled = false;
+      if (get() && !box.hidden)
+        chooser(who, {
+          label: 'Search the models',
+          items: l,
+          value: a.model,
+          take: model => pickOne({ with: a.id, model }),
+        });
+    } catch (e) {
+      toast(e.message, true);
+    }
+    who.disabled = false;
+  }
+  who.onclick = () => {
+    const l = [];
+    for (const a of get()?.assistants || []) {
+      if (l.length) l.push(null);
+      const off = !a.ready && !a.pick,
+        take = model => () => pickOne({ with: a.id, model }),
+        on = m => a.current && a.model === m;
+      l.push({ head: a.label, note: off ? a.why : '' });
+      if (off) {
+        l.push({ text: 'Set up', run: () => (location.hash = '#settings') });
+        continue;
+      }
+      if (a.models) {
+        for (const [m, text] of Object.entries(a.models)) l.push({ text, on: on(m), run: take(m || 'default') });
+        // A full name, chosen with a command
+        if (a.model && !Object.hasOwn(a.models, a.model))
+          l.push({ text: modelName(a.model), title: a.model, on: on(a.model), run: take(a.model) });
+      } else {
+        for (const m of [...new Set([a.usual, a.current && a.model, ...(a.recent || [])])].filter(Boolean))
+          l.push({ text: modelName(m), title: m, on: on(m), run: take(m) });
+        l.push({ text: 'All models …', run: () => models(a) });
+      }
+    }
+    if (get()?.assistants?.some(a => a.own)) l.push(null, { text: 'As in Settings', run: () => pickOne({}) });
+    menu(who, l);
+  };
   function attached() {
     chips.replaceChildren(
       ...files.map((f, i) => {
@@ -436,14 +535,14 @@ export function chat({ $, act, api, get, reload }) {
   }
   async function send(text, f) {
     text = text.trim();
-    if (!text || open()) return false;
+    if (!text || open() || missing) return false;
     go.disabled = true;
     say.textContent = '';
     try {
+      await saving;
       await act('assistant.ask', {
         project: get().name,
         text,
-        ...(who.value ? { with: who.value } : {}),
         ...(f?.length ? { files: f } : {}),
       });
       await poll();
@@ -494,6 +593,20 @@ export function chat({ $, act, api, get, reload }) {
     changed,
     check,
     ready,
+    choices,
+    // Whether this reply is on the screen; then it is read
+    async shows(id) {
+      const on = () => !box.hidden && box.offsetParent && !document.hidden,
+        has = () => name === get()?.name && last.at(-1)?.id === id && !open();
+      if (!on()) return false;
+      if (!has()) await poll();
+      return !!on() && has();
+    },
+    unread(on) {
+      if (dot === on) return;
+      dot = on;
+      changed();
+    },
     busy: () => name === get()?.name && busy(),
     show(on) {
       box.hidden = !on;

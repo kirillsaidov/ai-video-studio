@@ -6,11 +6,14 @@ export function sidePanel(app) {
   // ---------- the assistant as a conversation, in its own terminal, and a plain terminal
   let ws = null,
     fitter = null;
-  // One tab for every assistant that is set up. When none is, the chosen one says what is missing.
+  // The terminal of the chosen assistant, and of another one only while it is running
   function aiTabs() {
     const l = app.P.assistants || [],
-      show = l.some(a => a.ready) ? l.filter(a => a.ready) : l.filter(a => a.current),
-      bar = document.querySelector('#side .tabs');
+      show = l.filter(a => a.current || a.running),
+      bar = document.querySelector('#side .tabs'),
+      sig = JSON.stringify([app.P.name, show, may('terminal')]);
+    if (bar.dataset.sig === sig) return;
+    bar.dataset.sig = sig;
     bar.querySelectorAll('[data-tool]').forEach(b => b.remove());
     for (const a of show) {
       const b = el('button', '', a.label);
@@ -20,8 +23,11 @@ export function sidePanel(app) {
       b.onclick = () => tab(a.id);
       bar.querySelector('[data-kind=shell]').before(b);
     }
-    if (app.kind === 'ai') app.kind = l.find(a => a.current)?.id || 'chat';
     if (!['chat', 'shell'].includes(app.kind) && !show.some(a => a.id === app.kind)) app.kind = 'chat';
+    for (const b of bar.querySelectorAll('[data-kind]')) {
+      b.setAttribute('aria-pressed', b.dataset.kind === app.kind);
+      b.hidden = b.dataset.kind !== 'chat' && !may('terminal');
+    }
   }
   const tab = k => {
     localStorage.kind = k;
@@ -101,11 +107,16 @@ export function sidePanel(app) {
       )),
       t = app.xt,
       tell = x => s.readyState === 1 && s.send(JSON.stringify(x));
-    s.onmessage = e => t.write(e.data);
+    const mine = app.P.assistants?.find(a => a.id === k);
+    s.onmessage = e => {
+      t.write(e.data);
+      if (mine?.ready) mine.running = true;
+    };
     s.onopen = () => tell({ cols: t.cols, rows: t.rows });
     t.onData(d => tell({ d }));
     t.onResize(({ cols, rows }) => tell({ cols, rows }));
     s.onclose = () => {
+      if (mine) mine.running = false;
       if (ws === s) $('restart').hidden = false;
     };
   }

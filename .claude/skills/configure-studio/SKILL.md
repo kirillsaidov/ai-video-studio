@@ -19,6 +19,7 @@ Go through these one at a time. Ask what the user wants, recommend one choice wi
 Not here: style, size, frame rate, quality, voice, pace and language belong to one video. Use `node video.mjs project <video>`. Music is never a setting; choose it for the video or follow the user's words.
 
 ## Models
+The assistant and its usual model: `assistant.tool`, `assistant.claude`, `assistant.model`. One project can have another: `node video.mjs do assistant.choose '{"project":"...","with":"claude","model":"sonnet"}'`; without `with` and `model` it follows the settings again.
 `images.model` and `video.model` are normally empty: you choose for each video. `settings models images` and `settings models video` list prices, cheapest first. Set one only if the user wants always the same.
 
 ## D compiler

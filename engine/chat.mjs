@@ -67,11 +67,44 @@ export function why(m) {
     return m.why ? `${m.why} It goes on as soon as there is room.` : 'Waiting for another assistant to finish.';
   return m.state === 'paused' ? `${m.why} It goes on by itself at ${D.recent(m.until, Zone.home())}.` : '';
 }
-// Which assistant may work for this user, and why not
-export function tool(want) {
-  const id = want || C.get('assistant.tool');
+// ---- the assistant and the model of a project: chosen in its chat, otherwise as in Settings
+const known = id => {
   if (!Object.hasOwn(A.ASSISTANTS, id)) throw Error('There is no such assistant.');
-  const no = A.blocked(id);
+  return id;
+};
+const recent = () => C.home() + '/models.json';
+export const assistants = n => {
+  const c = load(n).choice || {};
+  return A.all(c).map(a => ({
+    ...a,
+    ...(a.current && c.tool ? { own: true } : {}),
+    ...(a.id === 'opencode' ? { recent: C.readJson(recent(), []) } : {}),
+  }));
+};
+// Without anything, the project follows Settings again
+export async function choose(n, id, model) {
+  if (id) known(id);
+  if (!id && model !== undefined) id = load(n).choice?.tool || C.get('assistant.tool');
+  if (model !== undefined) model = A.modelFor(id, model);
+  await change(n, x => {
+    if (id) x.choice = { tool: id, ...(model !== undefined ? { model } : {}) };
+    else delete x.choice;
+  });
+  if (id === 'opencode' && model)
+    await C.locked(recent() + '.lock', () =>
+      C.saveJson(recent(), [model, ...C.readJson(recent(), []).filter(m => m !== model)].slice(0, 5)),
+    );
+  return { assistants: assistants(n) };
+}
+// Which one works on a request, with which model
+function which(n, want, model) {
+  const c = load(n).choice || {},
+    id = known(want || c.tool || C.get('assistant.tool'));
+  return { id, model: A.modelFor(id, model ?? (id === c.tool ? c.model : undefined)) };
+}
+// Which assistant may work for this user, and why not
+export function tool(id, model) {
+  const no = A.blocked(known(id), A.modelFor(id, model));
   if (no) throw Error(no);
   return id;
 }
@@ -79,8 +112,9 @@ export function tool(want) {
 export async function ask(
   n,
   text,
-  /** @type {{with?: string, files?: string[], task?: string, check?: boolean}} */ {
+  /** @type {{with?: string, model?: string, files?: string[], task?: string, check?: boolean}} */ {
     with: want,
+    model,
     files = [],
     task,
     check,
@@ -91,7 +125,8 @@ export async function ask(
   if (!text) throw Error('Write what the assistant should do.');
   if (text.length > 20000) throw Error('This is too long. Put the details into a file of the project.');
   if (!L.exists(n)) throw Error(`There is no project called "${n}".`);
-  const t = tool(want);
+  const w = which(n, want, model),
+    t = tool(w.id, w.model);
   if (C.key('anthropic') || t === 'opencode') U.need('generate');
   const id = crypto.randomUUID().slice(0, 8);
   await change(n, x => {
@@ -107,7 +142,7 @@ export async function ask(
         ...(files.length ? { files } : {}),
         at: Date.now(),
       },
-      { id, role: 'assistant', tool: t, text: '', steps: [], state: 'waiting', at: Date.now() },
+      { id, role: 'assistant', tool: t, model: w.model, text: '', steps: [], state: 'waiting', at: Date.now() },
     );
     x.messages = x.messages.slice(-200);
   });
@@ -121,7 +156,7 @@ export async function resume(n) {
   const m = load(n).messages.at(-1);
   if (m?.role !== 'assistant' || !['paused', 'failed', 'stopped', 'waiting'].includes(m.state))
     throw Error('There is nothing to continue in this project.');
-  const t = tool(m.tool);
+  const t = tool(m.tool, m.model);
   if (C.key('anthropic') || t === 'opencode') U.need('generate');
   const check = await change(n, x => {
     const q = x.messages.at(-1);
@@ -250,7 +285,8 @@ async function launch(n, id) {
   // What was allowed when it was sent may not be any more
   let no = '';
   try {
-    const t = tool(load(n).messages.find(m => m.id === id)?.tool);
+    const m = load(n).messages.find(m => m.id === id),
+      t = tool(m.tool, m.model);
     if (C.key('anthropic') || t === 'opencode') U.need('generate');
   } catch (e) {
     no = e.message;
@@ -274,7 +310,7 @@ async function launch(n, id) {
   return true;
 }
 // Without what only the studio needs
-export const shown = ({ pid, born, kid, task, went, did, last, halt, ...m }) => ({
+export const shown = ({ pid, born, kid, task, went, did, last, halt, told, ...m }) => ({
   ...m,
   ...(why(m) ? { why: why(m) } : {}),
 });
@@ -293,6 +329,26 @@ export const clear = n => {
   });
 };
 const HOURS = 12;
+// What was said since this assistant last took part, for one that joins a conversation of another. The newest is the most important.
+function missed(x, i, t, all) {
+  let from = 0;
+  if (!all)
+    x.messages.slice(0, i).forEach((m, k) => {
+      if (m.role === 'assistant' && m.tool === t && (m.from || m.ended)) from = k + 1;
+    });
+  const l = [];
+  let left = 12000;
+  for (const m of x.messages.slice(from, i - 1).reverse()) {
+    const s = (m.role === 'user' ? m.text : m.answer || m.text || m.error || '').trim(),
+      cut = s.length > 1500 ? s.slice(0, 1500) + ' ...' : s;
+    if (!cut) continue;
+    if ((left -= cut.length) < 0) break;
+    l.unshift(`${m.role === 'user' ? 'User' : 'Assistant'}: ${cut}`);
+  }
+  return l.length
+    ? `This conversation went on without you, with another assistant or in another session. What was said, shortened:\n\n${l.join('\n\n')}\n\nThat was the past. This is the request now:\n\n`
+    : '';
+}
 export async function turn(n, id) {
   const x = load(n),
     i = x.messages.findIndex(m => m.id === id),
@@ -341,8 +397,9 @@ export async function turn(n, id) {
   const spend = b.id;
   const work = session =>
     A.work(n, me.tool, {
-      prompt: q,
+      prompt: (me.told && session ? '' : missed(x, i, me.tool, !session)) + q,
       session,
+      model: me.model,
       usd: b.usd,
       web: true,
       chat: true,
@@ -351,7 +408,12 @@ export async function turn(n, id) {
       minutes: Math.max(1, HOURS * 60 - (me.worked || 0) / 6e4),
       quiet: 60,
       onStart: kid => later(m => (m.kid = kid)),
-      onSession: s => later((m, x) => (x.sessions[me.tool] = s)),
+      onSession: (s, ran) =>
+        later((m, x) => {
+          x.sessions[me.tool] = s;
+          m.told = true;
+          if (ran) m.ran = ran;
+        }),
       onEvent: e => {
         if (e.text || e.tool) later(m => Object.assign(m, { did: (m.did || 0) + 1, last: Date.now() }));
         if (e.text) later(m => (m.text = (m.text ? m.text + '\n\n' : '') + e.text));

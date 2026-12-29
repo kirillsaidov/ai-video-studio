@@ -781,11 +781,21 @@ export function menu(anchor, items) {
       u.append(el('li', 'line'));
       continue;
     }
+    // A title for what follows, with a note when it cannot be used
+    if (x.head) {
+      const h = el('li', 'head');
+      h.append(el('b', '', x.head));
+      if (x.note) h.append(el('span', '', x.note));
+      u.append(h);
+      continue;
+    }
     const l = el('li'),
       b = el('button', x.danger ? 'danger' : '', x.keys ? '' : x.text);
     if (x.keys) b.append(el('span', '', x.text), el('kbd', '', x.keys));
     b.type = 'button';
-    b.setAttribute('role', 'menuitem');
+    b.setAttribute('role', x.on === undefined ? 'menuitem' : 'menuitemradio');
+    if (x.on !== undefined) b.setAttribute('aria-checked', !!x.on);
+    if (x.title) b.title = x.title;
     b.disabled = !!x.off;
     b.onclick = () => {
       p.hidePopover();
@@ -811,7 +821,65 @@ export function menu(anchor, items) {
       if (!a || a === document.body || u.contains(a)) anchor.focus?.();
     },
   });
-  u.querySelector('button')?.focus();
+  (u.querySelector('[aria-checked=true]') || u.querySelector('button'))?.focus();
+}
+// A long list to choose from, with a search: [{id, name, note}]
+export function chooser(anchor, { label, items, value, take }) {
+  const w = el('div', 'chooser'),
+    q = el('input', 'find'),
+    u = el('ul', 'options menu'),
+    b = l => l.querySelector('button');
+  q.type = 'search';
+  q.placeholder = 'Search';
+  q.setAttribute('aria-label', label);
+  for (const x of items) {
+    const l = el('li'),
+      c = el('button');
+    c.type = 'button';
+    c.append(el('span', '', x.name), el('small', '', x.note || ''));
+    c.title = x.id;
+    if (x.id === value) c.setAttribute('aria-current', 'true');
+    c.onclick = () => {
+      p.hidePopover();
+      take(x.id);
+    };
+    l.append(c);
+    u.append(l);
+  }
+  const none = el('p', 'dim', 'Nothing found');
+  none.hidden = true;
+  w.append(q, u, none);
+  const all = [...u.children],
+    shown = () => all.filter(l => !l.hidden);
+  q.oninput = () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    all.forEach((l, i) => {
+      const t = `${items[i].name} ${items[i].id} ${items[i].note || ''}`.toLowerCase();
+      l.hidden = !words.every(x => t.includes(x));
+    });
+    none.hidden = !!shown().length;
+  };
+  w.onkeydown = e => {
+    const l = shown(),
+      i = l.findIndex(x => b(x) === document.activeElement),
+      k = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (k && l.length) {
+      e.preventDefault();
+      if (i + k < 0) q.focus();
+      else b(l[Math.min(l.length - 1, i + k)]).focus();
+    } else if (e.key === 'Enter' && document.activeElement === q && l[0]) {
+      e.preventDefault();
+      b(l[0]).click();
+    }
+  };
+  const p = pop(anchor, w, {
+    width: 340,
+    onclose() {
+      const a = document.activeElement;
+      if (!a || a === document.body || w.contains(a)) anchor.focus?.();
+    },
+  });
+  q.focus();
 }
 // A bar between two parts of the page: drag it, or use the arrow keys; a double-click brings back the usual size. The size is remembered in this browser.
 export function resizer(at, { name, label, side, min, max, size, changed }) {

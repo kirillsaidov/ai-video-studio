@@ -150,7 +150,7 @@ export const ff = (...a) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', 
 export const probe = f =>
   JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_format', '-show_streams', '-of', 'json', f]));
 // The same page in Firefox, with a made-up microphone that hums
-export async function firefox(url, { prefs = {} } = {}) {
+export async function firefox(url, { prefs = {}, side } = {}) {
   const { firefox: F } = await import('playwright-core');
   const b = await F.launch({
       firefoxUserPrefs: {
@@ -164,9 +164,10 @@ export async function firefox(url, { prefs = {} } = {}) {
     errors = [];
   p.setDefaultTimeout(20000);
   p.on('pageerror', e => errors.push(e.message));
-  await p.addInitScript(() => {
-    if (window === top) localStorage.side = '0';
-  });
+  if (!side)
+    await p.addInitScript(() => {
+      if (window === top) localStorage.side = '0';
+    });
   await p.goto(url);
   return { p, errors, close: () => b.close() };
 }

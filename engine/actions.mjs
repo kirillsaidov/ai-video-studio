@@ -910,12 +910,15 @@ export const ACTIONS = {
     in: {
       project: P,
       text: 'text* What it should do',
-      with: 'claude|opencode Another assistant than the one in Settings',
+      with: 'claude|opencode Another assistant than the one chosen for the project, only for this task',
+      model:
+        'text Another model, only for this task: fable, opus, sonnet, haiku or default for Claude Code, the id of an OpenRouter model for OpenCode',
       files: 'list Files of the project it should look at',
     },
     run: x =>
       Chat.ask(exists(x.project), x.text, {
         with: x.with,
+        model: x.model,
         files: [x.files || []]
           .flat()
           .slice(0, 20)
@@ -923,10 +926,22 @@ export const ACTIONS = {
       }),
   },
   'assistant.list': {
-    about: 'The assistants of the studio, which are set up, and which one is chosen.',
+    about:
+      'The assistants of the studio, which are set up, and which one works with which model: in a project, or without one as in Settings. own: chosen for this project.',
     read: true,
-    in: {},
-    run: () => ({ assistants: A.all() }),
+    in: { project: 'text The name of a project' },
+    run: x => ({ assistants: x.project ? Chat.assistants(exists(x.project)) : A.all() }),
+  },
+  'assistant.choose': {
+    about:
+      'Choose the assistant and the model for a project, from the next task on. The conversation goes on. With neither, the project follows Settings again.',
+    in: {
+      project: P,
+      with: 'claude|opencode',
+      model:
+        'text fable, opus, sonnet, haiku or default for Claude Code; for OpenCode the id of a model from models.list with kind chat. Without it, the one in Settings',
+    },
+    run: x => Chat.choose(exists(x.project), x.with, x.model),
   },
   'assistant.status': {
     about:
@@ -959,15 +974,15 @@ export const ACTIONS = {
   },
   'work.list': {
     about:
-      'Everything that is being done in all projects: tasks of the assistant, scheduled videos and videos being made. `cards` has one entry for each project as the Work page shows it, with its status and the actions that stop or continue it; `items` has every single task. group: needs (waits for an answer), working, waiting (in line or paused), ended. Finished ones are on a card until the project was opened.',
+      'Everything that is being done in all projects: tasks of the assistant, scheduled videos and videos being made. `cards` has one entry for each project as the Work page shows it: what goes on there, and what the user has not read yet (unread), with the actions that stop, continue or mark it; `items` has every single task. group: needs (a scheduled video waits for an answer), working, waiting (in line or paused), ended.',
     read: true,
     in: { brief: 'yes Without steps and answers' },
-    run: (x, c) => Work.list({ brief: x.brief, jobs: c.jobs?.(), terms: c.terms?.() }),
+    run: (x, c) => Work.list({ brief: x.brief, jobs: c.jobs?.() }),
   },
   'work.seen': {
-    about: 'Note that the user has seen what is finished, so it is no longer shown on the Work page.',
-    in: { project: 'text Only what belongs to this project', id: 'text Only this one, if it has no project' },
-    run: x => Work.seen(x.project, x.id),
+    about: 'Mark as read: the Work page no longer shows it. Without values, everything that is finished.',
+    in: { project: 'text Only what belongs to this project', id: 'text Only this one, by its id in `items`' },
+    run: (x, c) => Work.seen({ project: x.project, id: x.id, jobs: c.jobs?.() }),
   },
   'assistant.history': {
     about: 'The conversation about a project.',

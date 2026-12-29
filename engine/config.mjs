@@ -107,6 +107,15 @@ export const SETTINGS = [
     help: 'Works in the panel and makes scheduled videos.',
   },
   {
+    name: 'assistant.claude',
+    type: 'choice',
+    options: { '': 'Default of your plan', fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' },
+    default: '',
+    when: { 'assistant.tool': 'claude' },
+    label: 'Model',
+    help: 'Larger models think more thoroughly and use up a plan or a budget sooner. Each project can have another one: choose it in its chat.',
+  },
+  {
     name: 'assistant.model',
     type: 'text',
     default: '',

@@ -15,7 +15,8 @@ Deleted projects wait in the trash until you empty it. An exported project is on
 
 Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go back to; the clock beside it lists them. Leaving a project asks nothing: what changed is kept as a version too. Only if something could not be saved, or while you record, the studio asks first; what you were just typing is saved before leaving. Recordings are never deleted by going back.
 
-**AI** opens the assistant: a chat, a tab for each assistant that is set up, and a terminal. Files can be attached to a message. It can do everything the page can.
+**AI** opens the assistant: a chat, the assistant in its own terminal, and a plain terminal. Files can be attached to a message. It can do everything the page can.
+The button below the message shows the assistant and its model, for example "Claude Code · Sonnet". Press it to choose another one for this project, from the next message on; the conversation goes on, and another assistant is told what was said before. Without a choice, a project uses what is set in **Settings**. An open terminal keeps its model until you press **Start again**.
 
 A path in the page opens in your file manager. In Docker that is impossible, so there it is copied instead.
 
@@ -99,6 +100,7 @@ Nothing optional is downloaded until you choose it. **Settings** shows what is m
 
 - download **Claude Code**, **OpenCode**, a **D compiler** (LDC or DMD, in the version you choose) and **speech recognition**, each with its size
 - enter **keys**: one OpenRouter key for everything, or a separate one for the assistant, voice, speech recognition, images or video
+- choose the assistant and its usual model; each project can have another one, chosen in its chat
 - choose models, or let the AI decide each time which one fits
 - set one **spending limit** for a day, a week or a month
 - choose a design for the studio, light or dark
@@ -114,17 +116,17 @@ ElevenLabs does not report costs in dollars, so enter your own price per 1,000 c
 
 ## Work
 
-**Work** shows a card for each project where something is going on, with a short status: the AI is working, a video is being made, it waits, or it needs your answer. A click opens the project with its chat, where you see the details and answer; **Stop** and **Continue** are on the card. A finished one stays until you open the project or press **Clear finished**.
+**Work** shows a row for each project where something is going on, or where something is new that you have not read: a reply of the AI, a problem, or a finished video. A click opens the project with its chat; **Stop** and **Continue** are in the row. A reply counts as read as soon as you see it in the chat, a video when you open its project. **✓** and **Mark all as read** remove rows without opening them. A question of a scheduled video is answered on the **Schedule** page.
 
 - A task goes on when you open another project, close the page or sign out. Give one to project A, one to project B, and edit project C meanwhile.
 - Three assistants work at the same time (**Settings > Assistants working at the same time**). Further tasks wait in line. In one project, one task runs at a time.
 - After a restart of the studio or the computer, tasks continue in the same conversation, and **Make video** starts again with the pictures it already has. Work that costs money, such as a generated picture, is not repeated by itself.
 - After a lost connection it tries again after 1, 5 and then every 15 minutes. When the limit of your Claude plan is used up, it continues after the reset. After a day of waiting it stops and says so.
 - It never continues by itself after **Stop**, when it asks you something, when a login is missing, or when your spending limit is reached. A task ends after 12 hours of work, or when nothing was heard from it for an hour.
-- The number at **Work** counts what needs you and what finished and was not opened yet. **Notify me** turns on notifications of the browser, while the studio is open in a tab. Browsers allow them only on `localhost` or over HTTPS.
+- The number at **Work** counts what you have not read. **Notify me** turns on notifications of the browser, while the studio is open in a tab. Browsers allow them only on `localhost` or over HTTPS.
 - Programs in a terminal tab also run on when the page is closed, but end when the studio is restarted.
 
-For an AI or a script: `node video.mjs do work.list`, `assistant.continue`, `assistant.stop`.
+For an AI or a script: `node video.mjs do work.list`, `work.seen`, `assistant.continue`, `assistant.stop`.
 
 ## Scheduled videos
 

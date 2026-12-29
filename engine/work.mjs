@@ -21,26 +21,50 @@ const NAMES = {
   transcribe: 'Recognizing speech',
   components: 'Downloading',
 };
+const READY = {
+  final: 'The video is ready',
+  guide: 'The guide video is ready',
+  clean: 'The video is ready',
+  thumbnail: 'The thumbnail is ready',
+  speak: 'The voice is ready',
+  music: 'The music is ready',
+  compose: 'The music is ready',
+  image: 'The picture is ready',
+  clip: 'The clip is ready',
+  media: 'The footage is added',
+  transcribe: 'The speech is recognized',
+};
 const DAYS = 14 * 864e5,
   file = () => C.home() + '/seen.json',
   // The first time, nothing that is already finished counts as new
   marks = () => {
     const x = C.readJson(file(), null);
     if (x) return x;
-    const y = { at: Date.now(), projects: {} };
+    const y = { at: Date.now(), ids: {} };
     C.saveJson(file(), y);
     return y;
   };
-// id: one that has no project, such as a scheduled video that has not begun
-export function seen(project, id) {
-  const x = marks();
-  if (project) x.projects[project] = Date.now();
-  else if (id) (x.ids ??= {})[id] = Date.now();
-  else Object.assign(x, { at: Date.now(), projects: {} });
-  C.saveJson(file(), x);
+// What has an end the user should know of: a reply, a problem, a finished video, a question of a scheduled one. Not what they stopped themselves.
+// A download, or work in a project that is gone, has nothing to open.
+const news = x =>
+  (x.group === 'needs' || (x.group === 'ended' && x.state !== 'stopped')) && (!!x.project || x.type === 'schedule');
+// Read is one end of one task: when it goes on and ends again, that is new
+const unread = (x, { at = 0, projects = {}, ids = {} }) =>
+  news(x) && x.ended > Math.max(at, projects[x.project] || 0, Date.now() - DAYS) && ids[x.id] !== x.ended;
+export function seen(/** @type {{project?: string, id?: string, jobs?: any[]}} */ { project, id, jobs } = {}) {
+  const x = marks(),
+    all = gather({ brief: true, jobs }),
+    ids = {};
+  for (const y of all) {
+    const now = (!project && !id) || (id ? y.id === id : y.project === project);
+    // Marks of tasks that are no longer there go
+    if (now && news(y)) ids[y.id] = y.ended;
+    else if (x.ids?.[y.id]) ids[y.id] = x.ids[y.id];
+  }
+  C.saveJson(file(), { ...x, ids });
 }
 const GROUP = {
-  asked: 'needs',
+  asked: 'ended',
   working: 'working',
   waiting: 'waiting',
   paused: 'waiting',
@@ -52,9 +76,8 @@ const time = ms => {
   const m = Math.floor(ms / 60000);
   return m < 1 ? 'under 1 min' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
 };
-const ENDS = { done: 'Finished', failed: 'Stopped by a problem', stopped: 'Stopped' };
 // What comes first, on the page and within a project
-const rank = x => ({ needs: 0, working: x.type === 'job' ? 2 : 1, waiting: 3, ended: 4, terminal: 5 })[x.group];
+const rank = x => ({ needs: 0, ended: 1, working: x.type === 'job' ? 3 : 2, waiting: 4 })[x.group];
 const status = x =>
   x.group === 'needs'
     ? 'Needs your answer'
@@ -63,12 +86,14 @@ const status = x =>
         ? `${x.title}, ${Math.round((x.part || 0) * 100)}%`
         : `AI is working, ${time(x.worked)}`
       : x.group === 'ended'
-        ? ENDS[x.state]
-        : x.group === 'terminal'
-          ? 'Open in a terminal'
-          : x.state === 'paused'
-            ? `Paused until ${D.recent(x.until, Zone.home())}`
-            : 'Waiting in line';
+        ? x.state === 'failed'
+          ? 'Stopped by a problem'
+          : x.type === 'assistant'
+            ? 'New reply'
+            : (x.type === 'job' && READY[x.cmd]) || 'The video is ready'
+        : x.state === 'paused'
+          ? `Paused until ${D.recent(x.until, Zone.home())}`
+          : 'Waiting in line';
 // The actions that stop one, or let it go on
 const stops = x =>
   x.type === 'assistant'
@@ -80,7 +105,7 @@ const goesOn = x =>
     : x.type === 'schedule' && ['failed', 'stopped'].includes(x.state)
       ? { do: 'schedule.continue', with: { id: x.id } }
       : null;
-// One card for each project, with the most important of what is going on there
+// One card for each project: the most important that is unread, and what is going on
 function cards(l) {
   const by = new Map();
   for (const x of l) {
@@ -89,8 +114,10 @@ function cards(l) {
   }
   return [...by.values()]
     .map(all => {
-      const x = all.sort((a, b) => rank(a) - rank(b) || b.at - a.at)[0],
-        next = goesOn(x),
+      all.sort((a, b) => rank(a) - rank(b) || (b.ended || b.at) - (a.ended || a.at));
+      const x = all[0],
+        live = all.filter(y => ['working', 'waiting'].includes(y.group)),
+        next = live.length && x !== live[0] ? null : goesOn(x),
         why = x.error || (x.group === 'waiting' && typeof x.say === 'string' ? x.say : '');
       return {
         id: x.project || x.id,
@@ -99,21 +126,27 @@ function cards(l) {
         type: x.type,
         group: x.group,
         state: x.state,
-        status: status(x),
+        status: status(x) + (live.length && x !== live[0] ? `. ${status(live[0])}` : ''),
         at: x.ended || x.at,
         ...(why ? { why } : {}),
-        // Where it is answered or seen
-        open: x.type === 'schedule' && (x.group === 'needs' || !x.project) ? 'schedule' : x.project ? 'project' : '',
+        // Where it is answered or read
+        open:
+          x.type === 'schedule' && (x.group === 'needs' || x.state === 'failed' || !x.project)
+            ? 'schedule'
+            : x.project
+              ? 'project'
+              : '',
         ...(next ? { next } : {}),
-        ...(!next && ['working', 'waiting'].includes(x.group)
-          ? { stop: all.filter(y => ['working', 'waiting'].includes(y.group)).map(stops) }
+        ...(!next && live.length ? { stop: live.map(stops) } : {}),
+        ...(x.unread
+          ? { unread: true, seen: { do: 'work.seen', with: x.project ? { project: x.project } : { id: x.id } } }
           : {}),
         ...(x.project ? { cover: Lib.cover(x.project), kind: L.kind(x.project) } : {}),
       };
     })
-    .sort((a, b) => rank(a) - rank(b) || (a.group === 'ended' ? b.at - a.at : a.at - b.at));
+    .sort((a, b) => +!!b.unread - +!!a.unread || rank(a) - rank(b) || (a.unread ? b.at - a.at : a.at - b.at));
 }
-export function list(/** @type {{brief?: boolean, jobs?: any[], terms?: any[]}} */ { brief, jobs, terms = [] } = {}) {
+function gather({ brief, jobs }) {
   const l = [];
   for (const { project, text, m } of Chat.latest()) {
     const s = m.steps?.at(-1);
@@ -188,34 +221,15 @@ export function list(/** @type {{brief?: boolean, jobs?: any[], terms?: any[]}} 
       say: j.state === 'running' || j.state === 'waiting' ? j.text : '',
       ...(j.error ? { error: j.error } : {}),
     });
-  const { at, projects, ids = {} } = marks(),
-    old = Date.now() - DAYS;
-  const ended = l
-    .filter(x => x.group === 'ended' && x.ended > old)
-    .sort((a, b) => b.ended - a.ended)
-    .slice(0, 30);
-  // New until its project was opened. A download, or work in a project that is gone, has nothing to open.
-  for (const x of ended)
-    x.fresh =
-      (!!x.project || x.type === 'schedule') && x.ended > Math.max(at, projects[x.project] || 0, ids[x.id] || 0);
+  return l;
+}
+export function list(/** @type {{brief?: boolean, jobs?: any[]}} */ { brief, jobs } = {}) {
+  const l = gather({ brief, jobs }),
+    m = marks(),
+    by = (a, b) => b.ended - a.ended;
+  for (const x of l) x.unread = unread(x, m);
   const live = l.filter(x => x.group !== 'ended').sort((a, b) => a.at - b.at),
-    state = {},
-    open = terms.filter(t => L.exists(t.project));
-  const show = cards([
-    ...live,
-    ...ended.filter(x => x.fresh),
-    ...open.map(t => ({ type: 'terminal', group: 'terminal', state: 'open', project: t.project, at: 0 })),
-  ]);
-  for (const g of ['waiting', 'working', 'needs'])
-    for (const x of live)
-      if (x.group === g && x.project && (x.type !== 'job' || g === 'working'))
-        state[x.project] = { group: g, type: x.type };
-  return {
-    cards: show,
-    items: [...live, ...ended],
-    projects: state,
-    // What a person stopped is no news
-    count: show.filter(x => x.group === 'needs' || (x.group === 'ended' && x.state !== 'stopped')).length,
-    terminals: open,
-  };
+    ended = l.filter(x => x.group === 'ended' && x.ended > Date.now() - DAYS).sort(by),
+    show = cards([...live.filter(x => x.group !== 'needs' || x.unread), ...ended.filter(x => x.unread)]);
+  return { cards: show, items: [...live, ...ended.slice(0, 30)], count: show.filter(x => x.unread).length };
 }

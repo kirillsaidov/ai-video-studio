@@ -818,8 +818,7 @@ output {
   font-size: 30px;
   letter-spacing: -0.02em;
 }
-#setup,
-#making {
+#setup {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -830,8 +829,7 @@ output {
   margin-bottom: 18px;
   flex-wrap: wrap;
 }
-#setup p,
-#making p {
+#setup p {
   flex: 1;
   min-width: 200px;
 }
@@ -864,36 +862,6 @@ output {
 }
 #towork[hidden] {
   display: none;
-}
-#cards .mark {
-  grid-row: 1;
-  grid-column: 1;
-  align-self: end;
-  justify-self: start;
-  position: relative;
-  margin: 4px;
-  padding: 1px 8px;
-  border-radius: 99px;
-  border: 1px solid var(--line);
-  background: var(--bg);
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 18px;
-  white-space: nowrap;
-}
-#cards .mark.needs {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-#cards .mark[hidden] {
-  display: none;
-}
-#cards:not(.grid) .mark {
-  grid-row: 1/3;
-}
-#cards.grid .mark {
-  margin: 8px;
 }
 .finder {
   display: flex;
@@ -938,23 +906,23 @@ output {
 .chips button.over {
   outline: 2px solid var(--accent-ink);
 }
-:is(#cards, #workcards) {
+:is(#cards, #worklist) {
   list-style: none;
   margin: 0 0 24px;
   padding: 0;
   border-top: 1px solid var(--line);
 }
-:is(#cards, #workcards) li {
+:is(#cards, #worklist) li {
   border-bottom: 1px solid var(--line);
   display: flex;
   align-items: center;
   gap: 8px;
   padding-right: 4px;
 }
-:is(#cards, #workcards) li:hover {
+:is(#cards, #worklist) li:hover {
   background: var(--panel);
 }
-:is(#cards, #workcards) a {
+:is(#cards, #worklist) a {
   flex: 1;
   min-width: 0;
   display: grid;
@@ -965,7 +933,7 @@ output {
   text-decoration: none;
   align-items: center;
 }
-:is(#cards, #workcards) .cover {
+:is(#cards, #worklist) .cover {
   grid-row: 1/3;
   aspect-ratio: 16/9;
   width: 100%;
@@ -978,28 +946,28 @@ output {
   color: var(--mute);
   font-size: 13px;
 }
-:is(#cards, #workcards) b {
+:is(#cards, #worklist) b {
   font-size: 18px;
   overflow-wrap: anywhere;
   align-self: end;
 }
-:is(#cards, #workcards) a > .about {
+:is(#cards, #worklist) a > .about {
   align-self: start;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-:is(#cards, #workcards) a > .len {
+:is(#cards, #worklist) a > .len {
   grid-row: 1;
   grid-column: 3;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-:is(#cards, #workcards) a > .where {
+:is(#cards, #worklist) a > .where {
   grid-column: 3;
   text-align: right;
   align-self: start;
 }
-:is(#cards, #workcards) .empty {
+:is(#cards, #worklist) .empty {
   padding: 34px 8px;
   color: var(--mute);
   display: block;
@@ -3101,23 +3069,23 @@ kbd {
   }
 }
 @media (max-width: 600px) {
-  :is(#cards, #workcards) a {
+  :is(#cards, #worklist) a {
     grid-template-columns: 76px minmax(0, 1fr);
     gap: 2px 12px;
     padding: 10px 4px;
   }
-  :is(#cards, #workcards) a > .len {
+  :is(#cards, #worklist) a > .len {
     grid-column: 2;
     grid-row: auto;
     text-align: left;
   }
-  :is(#cards, #workcards) a > .where {
+  :is(#cards, #worklist) a > .where {
     display: none;
   }
-  :is(#cards, #workcards) a > .about {
+  :is(#cards, #worklist) a > .about {
     grid-column: 2;
   }
-  :is(#cards, #workcards) .cover {
+  :is(#cards, #worklist) .cover {
     grid-row: 1/4;
     align-self: start;
   }
@@ -3597,8 +3565,74 @@ dialog.versions {
   gap: 6px;
   align-items: center;
 }
-#say .pick {
-  max-width: 150px;
+#say .who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 260px;
+  font-size: 14px;
+}
+#say .who span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#say .who .icon {
+  flex: none;
+}
+.menu .head {
+  display: grid;
+  gap: 2px;
+  max-width: 300px;
+  padding: 7px 11px 4px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.menu button[aria-checked] {
+  position: relative;
+  padding-left: 30px;
+}
+.menu button[aria-checked='true']::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: calc(50% - 6px);
+  width: 5px;
+  height: 9px;
+  border: solid var(--accent-ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.chooser {
+  width: min(420px, 88vw);
+}
+.sheetpop .chooser {
+  width: 100%;
+}
+.chooser .find {
+  width: 100%;
+  max-width: none;
+  margin-bottom: 6px;
+}
+.chooser .options {
+  max-height: 46vh;
+  overflow: auto;
+}
+.chooser .options button {
+  display: grid;
+  gap: 1px;
+  white-space: normal;
+}
+.chooser small {
+  font-size: 13px;
+  color: var(--mute);
+}
+.chooser [aria-current] span {
+  font-weight: 600;
+}
+.chooser > p {
+  padding: 10px 12px;
 }
 #say .send {
   background: var(--accent);
@@ -3794,25 +3828,25 @@ dialog.versions {
 #how button[aria-pressed='true'] {
   background: var(--bg);
 }
-:is(#cards, #workcards) li {
+:is(#cards, #worklist) li {
   position: relative;
 }
-:is(#cards, #workcards) .tick {
+:is(#cards, #worklist) .tick {
   margin: 0 0 0 6px;
   opacity: 0;
   flex: none;
 }
-:is(#cards, #workcards) li:hover .tick,
-:is(#cards, #workcards) .tick:focus-visible,
-.picking :is(#cards, #workcards) .tick {
+:is(#cards, #worklist) li:hover .tick,
+:is(#cards, #worklist) .tick:focus-visible,
+.picking :is(#cards, #worklist) .tick {
   opacity: 1;
 }
 @media (hover: none) {
-  :is(#cards, #workcards) .tick {
+  :is(#cards, #worklist) .tick {
     opacity: 1;
   }
 }
-:is(#cards, #workcards) li.on {
+:is(#cards, #worklist) li.on {
   background: color-mix(in srgb, var(--accent) 16%, var(--bg));
 }
 #dirs li.over {
@@ -3834,13 +3868,13 @@ dialog.versions {
   width: 26px;
   height: 26px;
 }
-:is(#cards, #workcards).grid {
+#cards.grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 18px;
   border: 0;
 }
-:is(#cards, #workcards).grid li {
+#cards.grid li {
   display: block;
   border: 1px solid var(--line);
   border-radius: calc(var(--r) * 1.1);
@@ -3848,28 +3882,28 @@ dialog.versions {
   overflow: hidden;
   background: var(--panel);
 }
-:is(#cards, #workcards).grid li:hover {
+#cards.grid li:hover {
   border-color: var(--edge);
 }
-:is(#cards, #workcards).grid li.on {
+#cards.grid li.on {
   border-color: var(--accent-ink);
   box-shadow: 0 0 0 1px var(--accent-ink);
 }
-:is(#cards, #workcards).grid a {
+#cards.grid a {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 3px 10px;
   padding: 0 0 12px;
   height: 100%;
   align-content: start;
 }
-:is(#cards, #workcards).grid .cover {
+#cards.grid .cover {
   grid-row: auto;
   grid-column: 1/-1;
   border: 0;
   border-radius: 0;
   border-bottom: 1px solid var(--line);
 }
-:is(#cards, #workcards).grid .cover.blank span {
+#cards.grid .cover.blank span {
   display: block;
   font-size: 15px;
   color: var(--ink);
@@ -3877,39 +3911,39 @@ dialog.versions {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-:is(#cards, #workcards).grid b {
+#cards.grid b {
   padding-left: 12px;
   font-size: 16px;
   margin-top: 6px;
 }
-:is(#cards, #workcards).grid a > .len {
+#cards.grid a > .len {
   grid-column: 2;
   grid-row: 2;
   padding-right: 12px;
   align-self: end;
 }
-:is(#cards, #workcards).grid a > .about {
+#cards.grid a > .about {
   grid-column: 1/-1;
   padding: 0 12px;
   font-size: 14px;
 }
-:is(#cards, #workcards).grid a > .where {
+#cards.grid a > .where {
   grid-column: 1/-1;
   text-align: left;
   padding: 0 12px;
   font-size: 13px;
 }
-:is(#cards, #workcards).grid a > .where:empty {
+#cards.grid a > .where:empty {
   display: none;
 }
-:is(#cards, #workcards).grid .tick {
+#cards.grid .tick {
   position: absolute;
   left: 10px;
   top: 10px;
   margin: 0;
   z-index: 1;
 }
-:is(#cards, #workcards).grid li > .iconbtn {
+#cards.grid li > .iconbtn {
   position: absolute;
   right: 8px;
   top: 8px;
@@ -3917,53 +3951,74 @@ dialog.versions {
   opacity: 0;
   z-index: 1;
 }
-:is(#cards, #workcards).grid li:hover > .iconbtn,
-:is(#cards, #workcards).grid li > .iconbtn:focus-visible {
+#cards.grid li:hover > .iconbtn,
+#cards.grid li > .iconbtn:focus-visible {
   opacity: 1;
 }
 @media (hover: none) {
-  :is(#cards, #workcards).grid li > .iconbtn {
+  #cards.grid li > .iconbtn {
     opacity: 1;
   }
 }
-:is(#cards, #workcards).grid .empty {
+#cards.grid .empty {
   grid-column: 1/-1;
   border: 0;
   background: none;
   padding: 34px 8px;
 }
-/* The Work page: the same cards with a status and a button */
-#workcards {
+/* The Work page: narrow rows with a status and buttons */
+#worklist {
   margin-top: 6px;
 }
-#workcards:empty {
+#worklist:empty {
   display: none;
 }
-#workcards.grid li {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
+#worklist a {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 1px 14px;
+  padding: 9px 8px;
 }
-#workcards.grid a {
-  flex: 1;
-  height: auto;
+#worklist b {
+  font-size: 16px;
 }
-#workcards.grid a > .about {
+#worklist :is(b, .about) {
+  grid-column: 2;
+}
+#worklist a > .about {
+  font-size: 14px;
   color: var(--mute);
 }
-#workcards.grid .is-needs .about {
+#worklist a > .len {
+  grid-column: 3;
+  grid-row: 1/3;
+  font-size: 14px;
+}
+#worklist .cover .icon {
+  width: 18px;
+  height: 18px;
+}
+#worklist .unread .about {
   color: var(--accent-ink);
   font-weight: 600;
 }
-#workcards.grid .was-done .about {
-  color: var(--green);
-}
-#workcards.grid .was-failed .about {
+#worklist .was-failed .about {
   color: var(--bad);
 }
-#workcards .do {
-  padding: 0 12px 12px;
+#worklist .do {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: none;
+}
+@media (max-width: 600px) {
+  #worklist a {
+    grid-template-columns: 56px minmax(0, 1fr);
+    padding: 9px 0 9px 4px;
+  }
+  #worklist a > .len {
+    display: none;
+  }
 }
 #picked {
   position: sticky;
@@ -3983,11 +4038,11 @@ dialog.versions {
   display: none;
 }
 @media (max-width: 600px) {
-  :is(#cards, #workcards).grid {
+  #cards.grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
-  :is(#cards, #workcards).grid a > .len {
+  #cards.grid a > .len {
     text-align: right;
   }
   .homehead h1 {

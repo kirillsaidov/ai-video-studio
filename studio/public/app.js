@@ -371,7 +371,8 @@ function show() {
   $('watch').hidden = !app.P.output.some(f => f.startsWith('final'));
   $('make').disabled = !!left || busyHere();
   $('make').title = left ? `${left} sentence${left > 1 ? 's' : ''} still to record` : '';
-  app.talk?.changed();
+  app.talk?.choices();
+  aiTabs();
   buttons();
 }
 function list() {
@@ -750,7 +751,7 @@ const { isFilm, pollJob, watch } = share(making(app));
 
 const { aiTabs, closeTerm, drawer, openTerm, side, small, termTheme } = share(sidePanel(app));
 
-const talk = chat({ $, act, api, get: () => app.P, reload: () => reloadP() });
+const talk = chat({ $, act, api, get: () => app.P, reload: () => reloadP(), chosen: () => aiTabs() });
 app.talk = talk;
 Object.assign(app, { pick, small, drawer, stop });
 share(scriptEditor(app));
@@ -846,7 +847,8 @@ const sheets = {
           side(true, true);
         }
       },
-      marks: x => lib.marks(x),
+      shows: id => talk.shows(id),
+      unread: on => talk.unread(on),
     }),
   },
   lib = library({ $, api, post, act, mmss, openPath, sheets });

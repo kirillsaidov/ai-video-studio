@@ -1,118 +1,138 @@
-// The Work page, the marks and messages on the other pages, and a task that waits in its chat
+// The Work page: what goes on and what was not read yet, in rows; messages on the other pages
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { browser, firefox, hasFirefox, sleep } from './helpers.mjs';
 import { make } from './work.mjs';
 const s = await make();
 afterEach(() => s.rest());
-for (const [name, start, on] of [
-  ['Chromium', browser, true],
-  ['Firefox', firefox, hasFirefox()],
-])
-  test(`the page in ${name}`, { skip: !on && 'Firefox is not installed' }, async () => {
+const BOTH = [
+    ['Chromium', browser, true],
+    ['Firefox', firefox, hasFirefox()],
+  ],
+  // Position and size of each row, its picture and its name
+  boxes = (p, ul) =>
+    p.$$eval(ul + ' li', l =>
+      l.map(li => {
+        const r = e => {
+          const { x, y, width: w, height: h } = e.getBoundingClientRect();
+          return { x, y, w, h };
+        };
+        return {
+          li: r(li),
+          pic: r(li.querySelector('.cover')),
+          name: r(li.querySelector('b')),
+          about: r(li.querySelector('.about')),
+        };
+      }),
+    ),
+  row = (p, n) => p.locator('#worklist li', { hasText: n }),
+  chat = (p, text) => p.locator('#chat .msg.ai').getByText(text).waitFor();
+for (const [name, start, on] of BOTH)
+  test(`rows, reading and marking in ${name}`, { skip: !on && 'Firefox is not installed' }, async () => {
     const k = name[0].toLowerCase(),
-      n = x => `${k}-${x}`;
+      n = x => `${k}-${x}`,
+      card = async x => (await s.act('work.list')).cards.find(c => c.project === n(x));
     await s.act('work.seen');
     await s.ask(n('one'), { hold: true, steps: ['node video.mjs review one'] }, 'Improve the pictures');
     await s.ask(n('two'), [{ answer: 'It is ready. Shall I add titles?' }, { hold: true }], 'Check it');
     await s.ask(n('three'), { error: 'fetch failed' }, 'Write the script');
     await s.until(n('two'), 'asked');
     await s.until(n('three'), 'paused');
-    const { p, errors, close } = await start(s.url + '/');
+    const { p, errors, close } = await start(s.url + '/', { side: true });
     try {
-      const card = x => p.locator(`#cards li[data-name="${n(x)}"] .mark`);
-      await card('one').filter({ hasText: 'AI is working' }).waitFor();
-      await card('two').filter({ hasText: 'Needs you' }).waitFor();
-      assert.equal(await p.textContent('#nav .count'), '1');
+      await p.waitForSelector('#cards li a');
+      await p.waitForFunction(() => document.querySelector('#nav .count').textContent === '1');
+      assert.doesNotMatch(
+        await p.textContent('#home'),
+        /AI is working|Needs|New reply/,
+        'videos are only for browsing',
+      );
       await p.click('#nav [data-page=tasks]');
-      const t = x => p.locator('#workcards li', { hasText: n(x) });
+      const t = x => row(p, n(x));
+      await t('two').getByText('New reply').waitFor();
       await t('one').getByText('AI is working, under 1 min').waitFor();
-      await t('two').getByText('Needs your answer').waitFor();
       await t('three')
         .getByText(/Paused until/)
         .waitFor();
       assert.match(await t('three').locator('.about').getAttribute('title'), /connection was lost/);
       assert.doesNotMatch(await p.textContent('#tasks'), /Improve the pictures|Shall I add|review one/, 'no messages');
       await p.shot?.('work-' + k);
-      // Cards of one height, each filled by its picture
-      const [tops, gaps] = await p.$$eval('#workcards li', l => [
-        l.map(e => Math.round(e.getBoundingClientRect().top)),
-        l.map(e => Math.round(e.clientWidth - e.querySelector('.cover').getBoundingClientRect().width)),
-      ]);
-      assert.equal(new Set(tops).size, 1, 'not in one row: ' + tops);
-      assert.ok(
-        gaps.every(g => Math.abs(g) <= 1),
-        'beside the picture: ' + gaps,
-      );
+      const l = await boxes(p, '#worklist');
+      for (const [i, b] of l.entries()) {
+        assert.ok(b.li.h < 72, 'a narrow row: ' + b.li.h);
+        assert.equal(Math.round(b.pic.w), 72);
+        assert.ok(b.name.x > b.pic.x + b.pic.w, 'the name is beside the picture');
+        assert.ok(b.about.x === b.name.x && b.about.y > b.name.y, 'the status is below the name');
+        if (i) assert.ok(b.li.y >= l[i - 1].li.y + l[i - 1].li.h - 1, 'one below the other');
+      }
       // The focus stays while the page looks for news
       await t('one').getByRole('button', { name: 'Stop' }).focus();
       await sleep(2000);
       assert.equal(await p.evaluate(() => document.activeElement.textContent), 'Stop');
       await p.keyboard.press('Enter');
-      await t('one').getByText('Stopped', { exact: true }).waitFor();
-      await t('one').getByRole('button', { name: 'Continue' }).click();
-      await t('one')
-        .getByText(/AI is working/)
-        .waitFor();
-      // A question is answered in the chat
-      await t('two').locator('a').click();
-      await p.locator('#chat .msg.ai').getByText('Shall I add titles?').waitFor();
-      await p.locator('#chat .answers').getByRole('button', { name: 'Yes' }).click();
-      await s.until(n('two'), 'working');
-      // A message on another page when one is finished
-      await p.goto(s.url + '/#settings');
+      await t('one').waitFor({ state: 'detached' });
+      // Marked as read
+      await t('two').getByRole('button', { name: 'as read' }).click();
+      await t('two').waitFor({ state: 'detached' });
+      await p.waitForFunction(() => document.querySelector('#nav .count').hidden);
+      // A reply that comes while its chat is open is read; the user is told nothing
+      await p.goto(s.url + '/#/' + n('one'));
+      await p.waitForSelector('#chat .msg.ai');
+      s.does(n('one'), { answer: 'Hello. What shall I do?', wait: 300 });
+      await p.fill('#say textarea', 'hi');
+      await p.press('#say textarea', 'Enter');
+      await chat(p, 'What shall I do?');
+      await s.when(async () => !(await card('one')), 'read in the chat');
       await sleep(4500);
-      s.go(n('one'));
-      await p.locator('#toast', { hasText: `"${n('one')}" is finished.` }).waitFor();
+      assert.equal(await p.locator('#toast', { hasText: 'New reply' }).count(), 0);
+      await p.click('#back');
+      await p.waitForSelector('#cards li a');
+      assert.ok(await p.locator('#nav .count').isHidden());
+      // One that comes on another page is new, and is read by opening it
+      await s.ask(n('one'), { wait: 300 }, 'Again');
+      await p.locator('#toast', { hasText: `New reply in "${n('one')}".` }).waitFor();
+      assert.equal(await p.textContent('#nav .count'), '1');
       await p.locator('#toast button').click();
-      await p.waitForFunction(x => document.querySelector('#title').textContent === x, n('one'));
-      await p
-        .locator('#chat .msg.ai')
-        .getByText(`Finished with ${n('one')}.`)
-        .waitFor();
-      const card2 = async x => (await s.act('work.list')).cards.find(c => c.project === n(x));
-      await s.when(async () => !(await card2('one')), 'its card is gone after opening');
-      // In the project itself with the AI closed, a message says it
-      await p.evaluate(() =>
-        document.querySelector('#work').classList.contains('noside')
-          ? 0
-          : document.querySelector('#toggleterm').click(),
-      );
-      await s.ask(n('one'), { wait: 5500 }, 'Again');
-      await p.locator('#toast', { hasText: `"${n('one')}" is finished.` }).waitFor();
-      await p.locator('#toast button').click();
-      await p.locator('#chat .msg.ai').nth(1).waitFor();
-      await s.when(async () => !(await card2('one')), 'seen');
+      await chat(p, `Finished with ${n('one')}.`);
+      await s.when(async () => !(await card('one')), 'read after opening');
+      // In the project itself with the AI closed: a message, and a dot until it is opened
+      await p.click('#toggleterm');
+      await s.ask(n('one'), { wait: 300, answer: 'The third answer.' }, 'Once more');
+      await p.waitForSelector('#toggleterm.hasnews');
+      assert.ok((await card('one')).unread);
+      await p.click('#toggleterm');
+      await chat(p, 'The third answer.');
+      await p.waitForSelector('#toggleterm:not(.hasnews)');
+      await s.when(async () => !(await card('one')), 'read with the panel open');
+      // Beside a terminal, the chat is not on the screen
+      await p.click('.tabs [data-kind=shell]');
+      await s.ask(n('one'), { wait: 300, answer: 'The fourth answer.' }, 'And again');
+      await p.waitForSelector('.tabs [data-kind=chat].hasnews');
+      assert.ok((await card('one')).unread);
+      await p.click('.tabs [data-kind=chat]');
+      await s.when(async () => !(await card('one')), 'read in its tab');
       // The paused task in its chat
-      s.does(n('three'), { error: "You've hit your limit" });
       await p.goto(s.url + '/#tasks');
-      await t('three').locator('a').click();
-      await p
-        .locator('#chat .msg.ai .note')
-        .getByText(/goes on by itself at/)
-        .waitFor();
-      assert.ok(await p.locator('#say').getByRole('button', { name: 'Stop' }).isVisible());
       s.does(n('three'), {});
       await s.when(async () => ['paused', 'done'].includes(await s.state(n('three'))), 'a pause');
-      if ((await s.state(n('three'))) === 'paused')
-        await p.locator('#chat').getByRole('button', { name: 'Continue now' }).click();
+      if ((await s.state(n('three'))) === 'paused') await s.act('assistant.continue', { project: n('three') });
       await s.until(n('three'), 'done');
-      s.go(n('two'));
+      await s.ask(n('two'), {}, 'Go');
       await s.until(n('two'), 'done');
-      // Looking at the page does not clear it
-      await p.goto(s.url + '/#tasks');
-      await t('two').getByText('Finished').waitFor();
-      await sleep(3500);
-      assert.ok(await t('two').isVisible());
-      await p.getByRole('button', { name: 'Clear finished' }).click();
+      // Looking at the page does not mark anything
+      await t('two').getByText('New reply').waitFor();
+      await t('three').getByText('New reply').waitFor();
+      await sleep(2500);
+      assert.equal(await p.locator('#worklist li').count(), 2);
+      await p.getByRole('button', { name: 'Mark all as read' }).click();
       await p.getByText('Nothing is going on.').waitFor();
-      assert.ok(await p.locator('#nav .count').isHidden());
       assert.deepEqual(errors, []);
     } finally {
       await close();
     }
   });
 test('notifications of the browser, allowed and refused; a phone', async () => {
+  await s.act('work.seen');
   const { p, errors, close } = await browser(s.url + '/#tasks', { touch: true });
   try {
     await p.addInitScript(() => {
@@ -142,11 +162,13 @@ test('notifications of the browser, allowed and refused; a phone', async () => {
     await p.getByRole('button', { name: 'Notify me' }).click();
     await p.getByRole('button', { name: 'Notifications are on' }).waitFor();
     await s.ask('tel', { wait: 2500 });
-    await p.waitForFunction(() => sent.includes('"tel" is finished.'));
+    await p.waitForFunction(() => sent.includes('New reply in "tel".'));
+    await row(p, 'tel').getByText('New reply').waitFor();
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await p.shot('work-phone');
-    await p.locator('#workcards li', { hasText: 'tel' }).locator('a').click();
-    await p.locator('#chat .msg.ai').getByText('Finished with tel.').waitFor();
+    await row(p, 'tel').locator('a').click();
+    await chat(p, 'Finished with tel.');
+    await s.when(async () => !(await s.act('work.list')).cards.some(c => c.project === 'tel'), 'read');
     assert.deepEqual(errors, []);
   } finally {
     await close();

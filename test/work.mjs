@@ -7,15 +7,15 @@ import { studio, sleep } from './helpers.mjs';
 const FAKE = F => `#!${process.execPath}
 const fs = require('fs'), a = process.argv.slice(2), get = k => (a.includes(k) ? a[a.indexOf(k) + 1] : undefined),
   out = x => fs.writeSync(1, JSON.stringify(x) + '\\n'), nap = ms => new Promise(r => setTimeout(r, ms));
-if (!get('-p')) { console.log('2.1.300 (Claude Code)'); process.exit(); }
+if (!get('-p')) { if (process.stdout.isTTY) { console.log('Claude ' + get('--model')); setInterval(() => {}, 1000); } else { console.log('2.1.300 (Claude Code)'); process.exit(); } return; }
 const prompt = get('-p'), name = process.cwd().split('/').pop(), session_id = get('--resume') || 'session-' + name;
 const before = fs.existsSync('${F}/log') ? fs.readFileSync('${F}/log', 'utf8').split('\\n').filter(Boolean).map(x => JSON.parse(x)).filter(x => x.name === name).length : 0;
-fs.appendFileSync('${F}/log', JSON.stringify({ name, prompt, session: get('--resume'), pid: process.pid, at: Date.now() }) + '\\n');
+fs.appendFileSync('${F}/log', JSON.stringify({ name, prompt, model: get('--model'), session: get('--resume'), pid: process.pid, at: Date.now() }) + '\\n');
 let l = {}; try { l = JSON.parse(fs.readFileSync('${F}/' + name)); } catch {}
 const x = Array.isArray(l) ? l[Math.min(before, l.length - 1)] : l;
 (async () => {
   if (x.gone && get('--resume')) { console.error('No conversation found with session ID: ' + session_id); process.exit(1); }
-  out({ type: 'system', subtype: 'init', session_id, apiKeySource: 'none' });
+  out({ type: 'system', subtype: 'init', session_id, model: 'claude-' + (get('--model') || 'opus') + '-5-6', apiKeySource: 'none' });
   for (const t of x.steps || []) { out({ type: 'assistant', message: { id: 'm' + t, content: [{ type: 'tool_use', name: 'Bash', input: { command: t } }] } }); await nap(60); }
   if (x.reset) out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: Math.round((Date.now() + x.reset) / 1000) } });
   if (x.die) process.kill(process.pid, 'SIGKILL');
@@ -24,6 +24,16 @@ const x = Array.isArray(l) ? l[Math.min(before, l.length - 1)] : l;
   out({ type: 'result', subtype: 'success', is_error: !!x.error, result: x.error || x.answer || 'Finished with ' + name + '.', session_id });
   process.exit(x.error ? 1 : 0);
 })();
+`;
+// OpenCode as well: `run --format json --model m [--session id] prompt`
+const OPEN = F => `#!${process.execPath}
+const fs = require('fs'), a = process.argv.slice(2), get = k => (a.includes(k) ? a[a.indexOf(k) + 1] : undefined);
+if (a[0] !== 'run') { process.stdout.write('OpenCode ' + JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || '{}').model + '\\n'); setInterval(() => {}, 1000); }
+else {
+  const name = process.cwd().split('/').pop();
+  fs.appendFileSync('${F}/log', JSON.stringify({ name, tool: 'opencode', prompt: a.at(-1), model: get('--model'), session: get('--session'), at: Date.now() }) + '\\n');
+  for (const x of [{ type: 'text', sessionID: 'o-' + name, part: { text: 'OpenCode is done with ' + name + '.' } }, { type: 'step_finish', sessionID: 'o-' + name, part: { cost: 0.001 } }]) console.log(JSON.stringify(x));
+}
 `;
 const open = [];
 after(async () => {
@@ -39,6 +49,7 @@ export async function make(set = {}, env = {}) {
   open.push(s);
   fs.mkdirSync(F + '/bin', { recursive: true });
   fs.writeFileSync(F + '/bin/claude', FAKE(F), { mode: 0o755 });
+  fs.writeFileSync(F + '/bin/opencode', OPEN(F), { mode: 0o755 });
   s.env.PLAYWRIGHT_BROWSERS_PATH ??= process.env.HOME + '/.cache/ms-playwright';
   Object.assign(s.env, { PATH: F + '/bin:' + s.env.PATH, HOME: s.dir });
   fs.writeFileSync(s.dir + '/data/settings.json', JSON.stringify({ 'assistant.tool': 'claude', ...set }));

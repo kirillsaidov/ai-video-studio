@@ -98,7 +98,7 @@ test('messages are told apart and formatted, and nothing in them runs', async ()
     await close();
   }
 });
-test('tabs for what is set up, and a choice when there are two', async () => {
+test('the chosen assistant has a tab, and says what is missing', async () => {
   await s.api('projects', { name: 't' });
   const { p, errors, close } = await browser(s.url + '/#/t', { side: true });
   try {
@@ -110,27 +110,28 @@ test('tabs for what is set up, and a choice when there are two', async () => {
       C = { id: 'claude', label: 'Claude Code', ready: true, current: true },
       O = { id: 'opencode', label: 'OpenCode', ready: true },
       tabs = () => p.$$eval('.tabs [data-kind]:not([hidden])', l => l.map(b => b.textContent));
-    await as([C, O]);
+    await as([C, { ...O, running: true }]);
     await p.reload();
     await p.waitForSelector('.tabs [data-kind=opencode]');
     assert.deepEqual(await tabs(), ['Chat', 'Claude Code', 'OpenCode', 'Terminal']);
-    assert.equal(await p.$eval('#say select', e => e.hidden), false);
     await p.unroute('**/api/projects/t');
-    await as([{ ...C, ready: false, why: 'Not installed yet.' }, { ...O }]);
+    await as([
+      { ...C, ready: false, current: false, why: 'Not installed yet.' },
+      { ...O, current: true },
+    ]);
     await p.reload();
     await p.waitForSelector('.tabs [data-kind=opencode]');
     assert.deepEqual(await tabs(), ['Chat', 'OpenCode', 'Terminal']);
-    assert.equal(await p.$eval('#say select', e => e.hidden), true);
     await p.unroute('**/api/projects/t');
     await as([
       { ...C, ready: false, why: 'Not installed yet.' },
       { ...O, ready: false },
     ]);
     await p.reload();
-    await p.waitForFunction(() => /Not installed yet/.test(document.querySelector('#say').textContent));
+    await p.waitForFunction(() => /Not installed yet/.test(document.querySelector('#chat').textContent));
     await p.waitForSelector('.hello');
     await p.waitForTimeout(300);
-    assert.match(await p.textContent('#say'), /Not installed yet/, 'it stays');
+    assert.match(await p.textContent('#chat .news:not([hidden])'), /Not installed yet/, 'it stays');
     assert.ok(await p.isDisabled('#say textarea'));
     assert.deepEqual(errors, []);
   } finally {

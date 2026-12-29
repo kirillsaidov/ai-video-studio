@@ -923,7 +923,7 @@ html[data-design='glass']
     .nav,
     #top,
     .panel,
-    :is(#cards, #workcards) li,
+    :is(#cards, #worklist) li,
     .tunes li,
     .run,
     .pop,
@@ -985,11 +985,10 @@ html[data-design='brutalist'] :is(button, a.button):active:not(:disabled, .iconb
   translate: 3px 3px;
   box-shadow: none;
 }
-html[data-design='brutalist']
-  :is(.panel, :is(#cards, #workcards).grid li, .tunes li, .run, .pop, dialog, .assets figure) {
+html[data-design='brutalist'] :is(.panel, #cards.grid li, .tunes li, .run, .pop, dialog, .assets figure) {
   border: 3px solid var(--edge);
 }
-html[data-design='brutalist'] :is(:is(#cards, #workcards).grid li, .tunes li, .assets figure) {
+html[data-design='brutalist'] :is(#cards.grid li, .tunes li, .assets figure) {
   box-shadow: 5px 5px 0 var(--edge);
 }
 html[data-design='brutalist'] :is(#top, .nav) {
@@ -1048,7 +1047,7 @@ html[data-design='blueprint'] :is([aria-pressed='true'], [aria-selected='true'])
   background: var(--raise);
   border-style: solid;
 }
-html[data-design='blueprint'] :is(.panel, :is(#cards, #workcards).grid li, .tunes li, .run, .assets figure) {
+html[data-design='blueprint'] :is(.panel, #cards.grid li, .tunes li, .run, .assets figure) {
   border: 1px solid var(--edge);
   outline: 1px solid color-mix(in srgb, var(--edge) 40%, transparent);
   outline-offset: 3px;
@@ -1118,7 +1117,7 @@ html[data-design='newspaper']
 html[data-design='newspaper'] [aria-pressed='true']:not(.iconbtn) {
   background: var(--hover) !important;
 }
-html[data-design='newspaper'] :is(.tunes li, :is(#cards, #workcards).grid li, .run, .panel) {
+html[data-design='newspaper'] :is(.tunes li, #cards.grid li, .run, .panel) {
   background: none;
   border: 0;
   border-top: 1px solid var(--line);
@@ -1135,7 +1134,7 @@ html[data-design='console'] body {
     repeating-linear-gradient(90deg, #ffffff06 0 1px, transparent 1px 3px),
     linear-gradient(180deg, color-mix(in srgb, var(--bg) 94%, #fff), var(--bg)) fixed;
 }
-html[data-design='console'] :is(#top, .nav, .panel, .tunes li, .run, :is(#cards, #workcards).grid li, #film .tools) {
+html[data-design='console'] :is(#top, .nav, .panel, .tunes li, .run, #cards.grid li, #film .tools) {
   background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 90%, #fff), var(--panel));
   box-shadow:
     inset 0 1px 0 #ffffff2e,
@@ -1239,11 +1238,11 @@ html[data-design='sketch']
   ) {
   background: var(--panel);
 }
-html[data-design='sketch'] :is(.panel, :is(#cards, #workcards).grid li, .tunes li, .run, .pop, dialog, .assets figure) {
+html[data-design='sketch'] :is(.panel, #cards.grid li, .tunes li, .run, .pop, dialog, .assets figure) {
   border: 2px solid var(--ink);
   border-radius: 18px 240px 16px 230px / 230px 16px 240px 18px;
 }
-html[data-design='sketch'] :is(.assets figure, :is(#cards, #workcards).grid li, .pop, dialog, .panel) {
+html[data-design='sketch'] :is(.assets figure, #cards.grid li, .pop, dialog, .panel) {
   border-radius: 14px 26px 12px 22px / 22px 12px 26px 14px;
 }
 html[data-design='sketch'] .tunes li {

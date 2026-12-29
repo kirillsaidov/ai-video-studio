@@ -32,7 +32,7 @@ const claudeEnv = n => env(n, C.key('anthropic') ? { ANTHROPIC_API_KEY: C.key('a
 // ---- opencode is configured with one environment value, so nothing is written into the video's folder
 // It also trusts the folder of every file named here, so the rules are copied into a folder of their own.
 const HOLD = () => `${C.home()}/assistant`;
-function openConfig(n, permissions, alone) {
+function openConfig(n, permissions, alone, m) {
   fs.mkdirSync(HOLD(), { recursive: true });
   const f = `${HOLD()}/${n}.md`;
   fs.writeFileSync(f, context(n, alone, 'opencode') + '\n\n' + fs.readFileSync(C.ROOT + '/CLAUDE.md', 'utf8'));
@@ -42,11 +42,11 @@ function openConfig(n, permissions, alone) {
     OPENROUTER_API_KEY: C.key('openrouter', 'assistant'),
     OPENCODE_CONFIG_CONTENT: JSON.stringify({
       $schema: 'https://opencode.ai/config.json',
-      model: model(),
+      model: model(m),
       providers: {
         openrouter: {
           settings: { apiKey: '{env:OPENROUTER_API_KEY}', ...(url ? { baseURL: url } : {}) },
-          models: { [C.get('assistant.model')]: {} },
+          models: { [m]: {} },
         },
       },
       skills: [C.ROOT + '/.claude/skills'],
@@ -55,12 +55,31 @@ function openConfig(n, permissions, alone) {
     }),
   };
 }
-const model = () => {
-  const m = C.get('assistant.model');
-  if (!m) throw Error('Choose a model for OpenCode in Settings.');
+const model = m => {
   if (!C.key('openrouter', 'assistant')) throw Error('Add your OpenRouter key in Settings first.');
+  if (!m) throw Error('Choose a model for OpenCode.');
   return 'openrouter/' + m;
 };
+// The model from Settings, used where nothing else is chosen. '' = the default of the Claude plan
+const usual = tool => C.get(tool === 'claude' ? 'assistant.claude' : 'assistant.model');
+// The model as it is written down: a name from the menu or a full name. '' or "default" = the usual one of the plan
+export function modelFor(tool, m) {
+  if (m === undefined || m === null) return usual(tool);
+  m = String(m).trim();
+  if (m === '' || m === 'default') return tool === 'claude' ? '' : usual(tool);
+  if (
+    tool === 'claude'
+      ? !(Object.hasOwn(MODELS, m) || /^claude-[\w.-]{1,60}(\[1m\])?$/.test(m))
+      : !/^[\w~][\w.~:/-]{1,99}$/.test(m)
+  )
+    throw Error(
+      tool === 'claude'
+        ? `Claude Code has no such model. Choose one of ${Object.keys(MODELS).filter(Boolean).join(', ')}, or default.`
+        : 'This is not the name of a model at OpenRouter, such as maker/model.',
+    );
+  return m;
+}
+export const MODELS = C.SETTINGS.find(s => s.name === 'assistant.claude').options;
 // The skills as a folder of their own, so that an assistant on its own does not need the studio's folder, where .env and the keys can be
 function skillsFor(n) {
   const d = L.dir(n) + '/build/assistant';
@@ -124,8 +143,9 @@ export const ASSISTANTS = {
     bin: 'claude',
     ready: () =>
       K.installed('claude') ? '' : 'Claude Code is not installed yet. Add it in Settings, under AI assistant.',
-    panel: n => ({
+    panel: (n, m) => ({
       args: [
+        ...(m ? ['--model', m] : []),
         '--add-dir',
         C.ROOT,
         ...(readable().length ? ['--allowedTools', ...readable().map(d => `Read(/${d}/**)`)] : []),
@@ -135,10 +155,11 @@ export const ASSISTANTS = {
       env: claudeEnv(n),
     }), // reading only: Read(//absolute/path/**)
     // No direct access to repositories and footage: commands such as grep -r would also read files with secrets. `repo` and `media` show the rest.
-    run: (n, { prompt, session, usd, web, mode }) => ({
+    run: (n, { prompt, session, usd, web, mode, model: m }) => ({
       args: [
         '-p',
         prompt,
+        ...(m ? ['--model', m] : []),
         '--output-format',
         'stream-json',
         '--verbose',
@@ -171,6 +192,7 @@ export const ASSISTANTS = {
     read(x, r) {
       if (x.type === 'system' && x.subtype === 'init') {
         r.session = x.session_id;
+        r.model = x.model;
         r.billed = !!x.apiKeySource && x.apiKeySource !== 'none';
       }
       if (x.type === 'assistant' && r.billed && x.message?.usage) {
@@ -208,43 +230,48 @@ export const ASSISTANTS = {
   opencode: {
     label: 'OpenCode',
     bin: 'opencode',
-    ready() {
+    ready(m = usual('opencode')) {
       if (!K.installed('opencode')) return 'OpenCode is not installed yet. Add it in Settings, under AI assistant.';
       try {
-        model();
+        model(m);
         return '';
       } catch (e) {
         return e.message;
       }
     },
-    panel: n => ({
+    panel: (n, m) => ({
       args: ['--standalone'],
       env: env(
         n,
-        openConfig(n, [
-          rule('*', '*', 'allow'),
-          ...outside(n, 'ask'),
-          rule('edit', '*', 'ask'),
-          rule('edit', L.dir(n) + '/*', 'allow'),
-          rule('shell', '*', 'ask'),
-          rule('shell', V() + ' *', 'allow'),
-          rule('shell', '*>*', 'ask'),
-          ...['*.env', '*keys.json*'].map(p => rule('read', p, 'ask')),
-        ]),
+        openConfig(
+          n,
+          [
+            rule('*', '*', 'allow'),
+            ...outside(n, 'ask'),
+            rule('edit', '*', 'ask'),
+            rule('edit', L.dir(n) + '/*', 'allow'),
+            rule('shell', '*', 'ask'),
+            rule('shell', V() + ' *', 'allow'),
+            rule('shell', '*>*', 'ask'),
+            ...['*.env', '*keys.json*'].map(p => rule('read', p, 'ask')),
+          ],
+          undefined,
+          m,
+        ),
       ),
     }),
-    run: (n, { prompt, session, web, mode }) => ({
+    run: (n, { prompt, session, web, mode, model: m }) => ({
       args: [
         'run',
         '--standalone',
         '--format',
         'json',
         '--model',
-        model(),
+        model(m),
         ...(session ? ['--session', session] : []),
         prompt,
       ],
-      env: env(n, openConfig(n, openRules(n, web), mode)),
+      env: env(n, openConfig(n, openRules(n, web), mode, m)),
     }),
     read(x, r) {
       r.session = x.sessionID || r.session;
@@ -283,21 +310,33 @@ export function stepAbout(tool, input = {}, fault) {
     .replaceAll(C.ROOT + '/', '')
     .slice(0, 200);
 }
-// All of them: which are set up, and which is chosen in Settings
-export const all = () =>
+// All of them: which are set up, and which is chosen, in a project or in Settings. pick = only the model is missing, which can be chosen at once
+export const all = (/** @type {{tool?: string, model?: string}} */ chosen = {}) =>
   Object.entries(ASSISTANTS).map(([id, a]) => {
-    const why = blocked(id);
-    return { id, label: a.label, ready: !why, ...(why ? { why } : {}), current: id === C.get('assistant.tool') };
+    const current = id === (chosen.tool || C.get('assistant.tool')),
+      m = modelFor(id, current && chosen.tool ? chosen.model : undefined),
+      why = blocked(id, m);
+    return {
+      id,
+      label: a.label,
+      ready: !why,
+      ...(why ? { why } : {}),
+      ...(why && !m && !blocked(id, 'any/model') ? { pick: true } : {}),
+      current,
+      model: m,
+      usual: usual(id),
+      ...(id === 'claude' ? { models: MODELS } : {}),
+    };
   });
 export const current = () => {
   const id = C.get('assistant.tool');
   return { id, label: ASSISTANTS[id].label };
 };
 // Why this user cannot work with an assistant, or ''
-export const blocked = id =>
+export const blocked = (id, m) =>
   C.user() && id === 'claude' && !C.key('anthropic')
     ? 'Choose OpenCode in Settings, or add an Anthropic key: the Claude plan of this computer belongs to its owner.'
-    : ASSISTANTS[id].ready();
+    : ASSISTANTS[id].ready(m);
 // Errors that pass by themselves: a used-up plan, a lost connection, a service with too much to do. {kind, why, until?}, or null for all others.
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 export function passing(error, reset = 0, now = Date.now()) {
@@ -374,13 +413,15 @@ export function work(
     quiet = 0, // ends when nothing was heard for so many minutes
     onStart = () => {},
     onSession = () => {},
+    model: want,
   },
 ) {
   const a = ASSISTANTS[tool],
-    no = blocked(tool);
+    m = modelFor(tool, want),
+    no = blocked(tool, m);
   if (no) return Promise.resolve({ error: no, cost: 0, login: true });
   prompt = prompt.replace(/^-/, ' -');
-  const { args, env: e } = a.run(n, { prompt, session, usd, web, mode: chat ? 'chat' : true });
+  const { args, env: e } = a.run(n, { prompt, session, usd, web, mode: chat ? 'chat' : true, model: m });
   return new Promise(done => {
     const r = {
       session,
@@ -409,7 +450,10 @@ export function work(
       heard = () => {
         clearTimeout(silence);
         if (quiet) silence = setTimeout(() => stop('Nothing was heard from it for a long time.'), quiet * 6e4);
-        if (r.session && r.session !== told) onSession((told = r.session));
+        if (r.session && `${r.session} ${r.model}` !== told) {
+          told = `${r.session} ${r.model}`;
+          onSession(r.session, r.model);
+        }
       };
     if (c.pid) onStart({ pid: c.pid, born: C.born(c.pid) });
     heard();

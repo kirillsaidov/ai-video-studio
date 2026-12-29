@@ -234,29 +234,25 @@ test('the Work page, its number, and the marks on the videos', async () => {
     };
   for (const n of ['wa', 'wb', 'wc', 'wd']) await act('projects.create', { name: n });
   await act('work.list', {});
-  one('wa', { state: 'asked', answer: 'Shall I go on?', ended: at });
+  one('wa', { state: 'asked', answer: 'Shall I go on?', ended: Date.now() + 1000 });
   one('wb', { state: 'paused', why: 'The connection was lost.', until: Date.now() + 36e5 });
   one('wc', { state: 'failed', error: 'Something went wrong.', ended: Date.now() + 1000 });
   one('wd', { state: 'done', answer: 'Done.', ended: Date.now() + 1000 });
   const { p, close } = await browser(s.url + '/');
   try {
-    await p.waitForSelector('#cards .mark.needs');
-    await each(p, [
-      ['needs you', '#cards .mark.needs'],
-      ['waiting', '#cards .mark.waiting'],
-      ['the number', '.nav .count'],
-    ]);
+    await p.waitForSelector('.nav .count:not([hidden])');
+    await each(p, [['the number', '.nav .count']]);
     await p.goto(s.url + '/#tasks');
-    await p.waitForSelector('#workcards .is-needs');
+    await p.waitForSelector('#worklist .unread');
     await each(
       p,
       [
-        ['a name', '#workcards b'],
-        ['needs you', '#workcards .is-needs .about'],
-        ['waiting', '#workcards .is-waiting .about'],
-        ['a problem', '#workcards .was-failed .about'],
-        ['finished', '#workcards .was-done .about'],
-        ['a button', '#workcards .do button'],
+        ['a name', '#worklist b'],
+        ['a new reply', '#worklist .was-asked .about'],
+        ['waiting', '#worklist .is-waiting .about'],
+        ['a problem', '#worklist .was-failed .about'],
+        ['the time', '#worklist .unread .len'],
+        ['a button', '#worklist .do button:not(.iconbtn)'],
       ],
       'd-work',
     );

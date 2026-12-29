@@ -55,7 +55,7 @@ test('what is finished counts as new until it was seen', async () => {
   assert.match(l.items[0].answer, /Finished with/);
   assert.deepEqual(l.cards, []);
 });
-test('one card for each project, with the most important status and what can be done', async () => {
+test('one row for each project: what is unread, and what goes on', async () => {
   const cards = async () => (await s.act('work.list', { brief: true })).cards,
     one = async n => (await cards()).find(c => c.project === n);
   await s.ask('k1', { hold: true }, 'A secret task text');
@@ -67,7 +67,7 @@ test('one card for each project, with the most important status and what can be 
   await s.until('k4', 'failed');
   assert.deepEqual(
     (await cards()).map(c => c.project),
-    ['k3', 'k1', 'k2', 'k4'],
+    ['k4', 'k3', 'k1', 'k2'],
   );
   let c = await one('k1');
   assert.equal(c.status, 'AI is working, under 1 min');
@@ -77,29 +77,35 @@ test('one card for each project, with the most important status and what can be 
   assert.match(c.status, /^Paused until \d\d:\d\d$/);
   assert.match(c.why, /connection was lost/);
   assert.equal(c.next.do, 'assistant.continue');
-  assert.equal((await one('k3')).status, 'Needs your answer');
+  c = await one('k3');
+  assert.deepEqual([c.status, c.unread, c.open], ['New reply', true, 'project']);
   c = await one('k4');
   assert.deepEqual([c.status, c.why, c.next.do], ['Stopped by a problem', 'It broke.', 'assistant.continue']);
   assert.equal((await s.act('work.list')).count, 2);
-  // Stopped by the user: a card, but no news
+  // Stopped by the user: nothing to tell
   await s.act('assistant.stop', { project: 'k1' });
-  assert.equal((await one('k1')).status, 'Stopped');
+  assert.equal(await one('k1'), undefined);
   assert.equal((await s.act('work.list')).count, 2);
   await s.act('work.seen', { project: 'k4' });
+  assert.equal(await one('k4'), undefined);
+  // When it goes on and fails again, that is new
+  await s.act('assistant.continue', { project: 'k4' });
+  await s.when(async () => (await one('k4'))?.unread, 'the second problem');
+  await s.act('work.seen', { id: s.raw('k4').id });
   assert.equal(await one('k4'), undefined);
   // Several things in one project are one card; without a project there is one of its own
   const at = Date.now();
   const code = `process.stdout.write(JSON.stringify((await import('${ROOT}/engine/work.mjs')).list({brief:true,jobs:[
     {id:'j1',project:'k3',cmd:'final',state:'running',p:.45,at:1,began:1},{id:'j2',project:'k4',cmd:'final',state:'running',p:.45,at:${at},began:${at}},
     {id:'j3',project:'k4',cmd:'guide',state:'waiting',at:${at}},{id:'j4',project:'',cmd:'components',state:'running',p:.1,at:${at},began:${at}},
-    {id:'j5',project:'',cmd:'components',state:'done',at:${at},ended:${at + 9e5}}],terms:[{project:'k4',kind:'claude'},{project:'a',kind:'claude'}]})))`;
+    {id:'j5',project:'',cmd:'components',state:'done',at:${at},ended:${at + 9e5}}]})))`;
   const out = JSON.parse(
       execFileSync(process.execPath, ['--input-type=module', '-e', code], { env: s.env }).toString(),
     ).cards,
     of = n => out.filter(c => c.id === n);
   assert.deepEqual(
     of('k3').map(c => c.status),
-    ['Needs your answer'],
+    ['New reply. Making the video, 45%'],
   );
   assert.deepEqual(
     of('k4').map(c => [c.status, c.stop.length]),
@@ -110,11 +116,6 @@ test('one card for each project, with the most important status and what can be 
     [['Studio', 'Downloading, 10%', '']],
   );
   assert.equal(of('j5').length, 0);
-  assert.deepEqual(
-    of('a').map(c => c.status),
-    ['Open in a terminal'],
-  );
-  assert.equal(out.at(-1).id, 'a');
 });
 test('the computer stops in the middle: tasks go on in the same conversation', async () => {
   await s.ask('r1', { hold: true, steps: ['one', 'two'] }, 'Make the first video');
@@ -259,8 +260,8 @@ test('a question waits for the user; a lost conversation is begun anew', async (
   await sleep(600);
   assert.equal(s.asked('g').length, 1);
   const l = await s.act('work.list');
-  assert.equal(l.items.find(x => x.project === 'g').group, 'needs');
-  assert.equal(l.projects.g.group, 'needs');
+  assert.equal(l.items.find(x => x.project === 'g').group, 'ended');
+  assert.equal(l.cards.find(x => x.project === 'g').status, 'New reply');
   await s.act('assistant.ask', { project: 'g', text: 'Yes' });
   await s.until('g', 'done');
   s.does('g', { gone: true });
@@ -320,12 +321,23 @@ test('a scheduled video waits as well, and it is no failed attempt', async () =>
   assert.equal((await s.act('work.list')).items[0].group, 'working');
   const { id } = await run();
   await s.act('schedule.stop', { id });
-  // One whose project is gone is seen by its id
-  await s.act('projects.trash', { project: 'short' }).catch(() => {});
-  const c = (await s.act('work.list')).cards[0];
-  assert.deepEqual([c.status, c.next.do], ['Stopped', 'schedule.continue']);
-  await s.act('work.seen', c.project ? { project: c.project } : { id });
-  assert.equal((await s.act('work.list')).cards.length, 0);
+  // What the user stopped is no news
+  assert.deepEqual((await s.act('work.list')).cards, []);
+  // A question and a problem are, until they were seen; each new question again
+  const f = `${s.dir}/data/runs/${id}.json`,
+    put = x => fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f)), ...x })),
+    card = async () => (await s.act('work.list')).cards[0];
+  put({ state: 'waiting', question: { text: 'Which one?' }, log: [{ at: Date.now(), text: 'It asks.' }] });
+  let c = await card();
+  assert.deepEqual([c.status, c.open, c.unread], ['Needs your answer', 'schedule', true]);
+  await s.act(c.seen.do, c.seen.with);
+  assert.equal(await card(), undefined);
+  assert.equal((await s.act('work.list')).items[0].group, 'needs');
+  put({ log: [{ at: Date.now() + 5, text: 'It asks again.' }] });
+  assert.equal((await card()).status, 'Needs your answer');
+  put({ state: 'failed', error: 'It broke.', log: [{ at: Date.now() + 9, text: 'Failed.' }] });
+  c = await card();
+  assert.deepEqual([c.status, c.open, c.next.do], ['Stopped by a problem', 'schedule', 'schedule.continue']);
 });
 test('users have lists of their own and take turns', async () => {
   const s = await make({ 'studio.assistants': 1 }, { ADMIN_PANEL: 'on' }),

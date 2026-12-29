@@ -447,22 +447,5 @@ export function schedulePage({ $, api, post }) {
       shown = '';
       await poll();
     },
-    async hint(at) {
-      const x = await api('schedule').catch(() => null),
-        n = x?.runs.filter(r => r.state === 'waiting').length || 0,
-        w = x?.runs.find(r => r.state === 'running');
-      at.hidden = !n && !w;
-      if (at.hidden) return;
-      const a = el('a', 'button', 'Open');
-      a.href = '#schedule';
-      at.replaceChildren(
-        el(
-          'p',
-          n ? 'note' : 'dim',
-          n ? `${n === 1 ? 'A scheduled video needs' : n + ' scheduled videos need'} you.` : `Being made: ${w.title}`,
-        ),
-        a,
-      );
-    },
   };
 }
