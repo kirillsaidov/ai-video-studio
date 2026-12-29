@@ -1,4 +1,4 @@
-# Video studio
+# AI Video studio
 
 Make YouTube videos on your own computer: by hand, together with an AI, or on a schedule without you.
 
