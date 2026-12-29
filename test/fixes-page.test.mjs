@@ -232,7 +232,11 @@ test('the end of a recording that could not be sent is still there after "Try ag
   await ready(p);
   await p.click('#rec');
   await p.waitForFunction(() => document.body.classList.contains('recording'), null, { timeout: 15000 });
-  await sleep(3600);
+  // The countdown can take longer on a busy computer
+  await p.waitForFunction(() => /^Recording\./.test(document.querySelector('#hint').textContent), null, {
+    timeout: 20000,
+  });
+  await sleep(1500);
   await p.route(/takes\/[^/]+(\/finish|\?at)/, r => r.abort());
   await p.click('#back');
   await answer(p, 'Stop and leave');
