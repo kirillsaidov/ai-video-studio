@@ -142,12 +142,30 @@ export async function dVersions() {
   dList = { at: Date.now(), x: { ldc: ldc.slice(0, 15), dmd: dmd.slice(0, 15) } };
   return dList.x;
 }
-// The Node of the studio comes before the folder of a compiler: /usr/bin can hold an older one, with which its commands fail
+// The Node of the studio comes before the folder of a compiler: /usr/bin can hold an older one, with which its commands fail.
+// It is linked into a folder of its own, because beside it can lie other programs, such as another Claude Code than the user's.
+function nodeOnly() {
+  const d = `${C.DATA}/bin`,
+    f = `${d}/node`,
+    t = `${f}.${process.pid}`;
+  try {
+    if (fs.readlinkSync(f) === process.execPath) return d;
+  } catch {}
+  try {
+    fs.mkdirSync(d, { recursive: true });
+    fs.rmSync(t, { force: true });
+    fs.symlinkSync(process.execPath, t);
+    fs.renameSync(t, f);
+    return d;
+  } catch {
+    return path.dirname(process.execPath);
+  }
+}
 const bins = () =>
   [
     `${where('claude')}/node_modules/.bin`,
     `${where('opencode')}/node_modules/.bin`,
-    path.dirname(process.execPath),
+    nodeOnly(),
     dActive()?.path,
     ...dCompilers()
       .filter(c => c.ours || c.path.startsWith(C.ROOT))

@@ -259,6 +259,7 @@ test('commands of an assistant run with the Node of the studio', async () => {
     .split(':')
     .find(d => fs.existsSync(d + '/node'));
   assert.equal(fs.realpathSync(first + '/node'), fs.realpathSync(process.execPath));
+  assert.deepEqual(fs.readdirSync(first), ['node'], 'nothing else is preferred to what the user has');
 });
 test('without the right to plan, commands cannot either', async () => {
   fs.writeFileSync(
