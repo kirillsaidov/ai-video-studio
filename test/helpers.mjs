@@ -21,6 +21,10 @@ const freePort = () =>
       s.close(() => r(p));
     });
   });
+// A test that breaks off or runs out of time takes its studios with it
+const running = new Set();
+process.on('exit', () => running.forEach(c => c.kill()));
+for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(s, () => process.exit(1));
 // A studio of its own: temporary videos, settings and repositories, and stand-in services
 export async function studio({ keys = true, start = true, env: more = {} } = {}) {
   const dir = fs.mkdtempSync(os.tmpdir() + '/video-studio-test-'),
@@ -70,7 +74,9 @@ export async function studio({ keys = true, start = true, env: more = {} } = {})
   let server,
     log = '';
   const launch = async () => {
-    server = spawn(process.execPath, [ROOT + '/studio/server.mjs'], { env });
+    const c = (server = spawn(process.execPath, [ROOT + '/studio/server.mjs'], { env }));
+    running.add(c);
+    c.on('close', () => running.delete(c));
     server.stderr.on('data', d => (log += d));
     server.stdout.on('data', d => (log += d));
     for (let i = 0; i < 100; i++) {
