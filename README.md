@@ -72,6 +72,11 @@ npm run types    # type check of the shared files
 npm test         # stand-ins for the paid services; needs about 4 GB of free memory
 ```
 
+## Resources
+* Map data: Natural Earth, public domain.
+
 ## License
 
-[MIT](LICENSE). Map data: Natural Earth, public domain.
+[MIT](LICENSE). 
+
+
