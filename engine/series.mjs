@@ -751,7 +751,7 @@ export function view(s, { log = 5, runs = runsOf(s.id) } = {}) {
       ...(HELD(r || {}) ? { record: r.question.text } : {}),
     };
   });
-  const ready = videos.filter(v => ['ready', 'to record'].includes(v.state)).length,
+  const ready = videos.filter(v => v.state === 'ready').length,
     total = videos.filter(v => v.state !== 'left out').length || s.count,
     group =
       s.phase === 'stopped'
@@ -772,9 +772,8 @@ export function view(s, { log = 5, runs = runsOf(s.id) } = {}) {
       if (now?.task === 'plan') return 'Planning the series';
       if (now?.task === 'final') return 'Checking the whole series';
       if (now?.task) return now.title;
-      if (now)
-        return `Video ${s.videos.findIndex(v => v.id === now.video) + 1} of ${s.videos.length}: ${stageOf(now)}${now.tries > 1 ? `, attempt ${now.tries}` : ''}`;
-      if (s.phase === 'done') return 'Complete';
+      if (now) return `"${now.title}": ${stageOf(now)}${now.tries > 1 ? `, attempt ${now.tries}` : ''}`;
+      if (s.phase === 'done') return record ? 'The AI has finished' : 'Complete';
       return s.next > Date.now() ? `Next at ${D.recent(s.next, home())}` : 'Next in line';
     },
     status = doing() + (record ? `. ${record} to record` : '');

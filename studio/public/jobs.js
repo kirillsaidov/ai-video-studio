@@ -1,11 +1,13 @@
-// Scheduled videos: what is planned, what is being made, and what waits for an answer.
+// Jobs: videos and series that the AI makes alone. What is planned, what is being made, and what waits for an answer.
 import { isoTime, moment, recent } from '/engine/dates.mjs';
-import { el, ask, iconButton } from '/studio/ui.js';
+import { el, ask, icon, iconButton } from '/studio/ui.js';
 import { optionForm } from '/studio/options.js';
 import { repeatForm } from '/studio/repeat.js';
-export function schedulePage({ $, api, post }) {
+import { seriesCards } from '/studio/series.js';
+export function jobsPage({ $, api, post, correct }) {
   const run1 = (a, x) => post('do/' + a, x);
-  const box = $('schedule');
+  const box = $('jobs');
+  const opened = new Set();
   let X = null,
     timer = 0,
     shown = '',
@@ -51,10 +53,73 @@ export function schedulePage({ $, api, post }) {
     };
   const act = (what, x) => async () => {
     X = await post('schedule/' + what, x);
-    for (const t of box.querySelectorAll('.run textarea,.run input')) t.value = '';
+    for (const t of box.querySelectorAll('.answer')) t.value = '';
     shown = '';
     draw();
   };
+  // What is being written is not taken away by what happens meanwhile
+  const typing = () =>
+    [...box.querySelectorAll('.answer')].some(t => t.value.trim()) ||
+    series.busy() ||
+    (document.activeElement?.matches('input,textarea') && !!document.activeElement.closest('.plan'));
+  const record = r => btn('It is recorded', act('answer', { id: r.id, text: '' }));
+  // What the AI asked, and the place for the answer
+  function question(r) {
+    const s = [el('p', 'ask', r.question.text)];
+    if (r.question.need === 'recordings')
+      s.push(row(btn('Continue', act('answer', { id: r.id, text: '' }), 'primary')));
+    else if (r.question.need === 'limit') {
+      const t = el('input', 'answer'),
+        a = el('a', 'button', 'Open Settings');
+      a.href = '#settings';
+      t.type = 'number';
+      t.min = 0;
+      t.step = 0.5;
+      t.placeholder = 'New limit';
+      t.setAttribute('aria-label', 'New limit in US dollars, or empty to try again');
+      s.push(
+        row(
+          t,
+          a,
+          btn('Continue', () => act('answer', { id: r.id, text: t.value })(), 'primary'),
+        ),
+      );
+    } else {
+      const t = el('textarea', 'answer');
+      t.rows = 3;
+      t.setAttribute('aria-label', 'Your answer');
+      s.push(t, row(btn('Answer and continue', () => act('answer', { id: r.id, text: t.value })(), 'primary')));
+    }
+    return s;
+  }
+  function log(id, l, says) {
+    const d = el('details'),
+      o = el('ol', 'log');
+    d.append(el('summary', '', says.slice(0, 130)));
+    for (const x of l.slice().reverse()) o.append(el('li', '', `${recent(x.at)}  ${x.text}`));
+    d.append(o);
+    d.open = opened.has(id);
+    d.ontoggle = () => (d.open ? opened.add(id) : opened.delete(id));
+    return d;
+  }
+  const again = async () => {
+    X = await api('schedule');
+    shown = '';
+    draw();
+  };
+  const series = seriesCards({
+    btn,
+    row,
+    question,
+    record,
+    correct,
+    log,
+    async does(a, x, then) {
+      if (a) await run1(a, x);
+      then?.();
+      await again();
+    },
+  });
   function run(r) {
     const s = el('section', 'run ' + r.state),
       h = el('div', 'row');
@@ -78,53 +143,59 @@ export function schedulePage({ $, api, post }) {
       });
       s.append(o);
     }
-    if (r.question) {
-      s.append(el('p', 'ask', r.question.text));
-      if (r.question.need === 'recordings')
-        s.append(row(btn('Continue', act('answer', { id: r.id, text: '' }), 'primary')));
-      else if (r.question.need === 'limit') {
-        const t = el('input'),
-          a = el('a', 'button', 'Open Settings');
-        a.href = '#settings';
-        t.type = 'number';
-        t.min = 0;
-        t.step = 0.5;
-        t.placeholder = 'New limit';
-        t.setAttribute('aria-label', 'New limit in US dollars, or empty to try again');
-        s.append(
-          row(
-            t,
-            a,
-            btn('Continue', () => act('answer', { id: r.id, text: t.value })(), 'primary'),
-          ),
-        );
-      } else {
-        const t = el('textarea');
-        t.rows = 3;
-        t.setAttribute('aria-label', 'Your answer');
-        s.append(t, row(btn('Answer and continue', () => act('answer', { id: r.id, text: t.value })(), 'primary')));
-      }
-    }
+    if (r.question) s.append(...question(r));
     if (r.error) s.append(el('p', 'bad', r.error));
-    const d = el('details'),
-      last = r.log.at(-1);
-    d.append(
-      el(
-        'summary',
-        '',
+    const last = r.log.at(-1);
+    s.append(
+      log(
+        r.id,
+        r.log,
         `${last && r.state === 'running' ? last.text.slice(0, 110) : 'What happened'}${r.spent ? `  ($${r.spent.toFixed(2)} spent)` : ''}`,
       ),
     );
-    const l = el('ol', 'log');
-    for (const x of r.log.slice().reverse()) l.append(el('li', '', `${recent(x.at)}  ${x.text}`));
-    d.append(l);
-    d.open = opened.has(r.id);
-    d.ontoggle = () => (d.open ? opened.add(r.id) : opened.delete(r.id));
-    s.append(d);
     return s;
   }
-  const opened = new Set();
-  function order(i) {
+  // What is to be made: one video, one again and again, or several that build on each other
+  const KINDS = [
+    ['one', 'video', 'One video', 'Now, or at a time you choose.'],
+    ['again', 'calendar', 'Repeating videos', 'By a rule, for example every Monday. Each one stands alone.'],
+    [
+      'series',
+      'folder',
+      'Series',
+      'Several videos that build on each other, in one folder. You approve the plan first.',
+    ],
+  ];
+  function pick() {
+    const f = el('section', 'order kinds'),
+      l = el('div', 'kindlist');
+    f.append(el('h2', '', 'What should be made?'), l);
+    for (const [k, i, name, about] of KINDS) {
+      const b = el('button', 'kind');
+      b.type = 'button';
+      b.dataset.kind = k;
+      b.append(icon(i), el('b', '', name), el('span', 'dim', about));
+      b.onclick = () => show(order(null, k));
+      l.append(b);
+    }
+    f.append(row(btn('Cancel', close)));
+    return f;
+  }
+  const close = () => {
+      form = null;
+      shown = '';
+      draw();
+    },
+    show = f => {
+      if (form?.isConnected) form.replaceWith(f);
+      else box.querySelector('.sched').prepend(f);
+      form = f;
+      f.querySelector('input,button').focus();
+      f.scrollIntoView({ block: 'nearest' });
+    };
+  function order(i, job) {
+    const many = job === 'series';
+    job ||= ['now', 'once'].includes(i.when.type) ? 'one' : 'again';
     const f = el('form', 'order'),
       inp = (label, node, help, to = f) => {
         const l = el('label', 'field', label);
@@ -140,13 +211,28 @@ export function schedulePage({ $, api, post }) {
         return s;
       },
       o = i || {};
-    f.append(el('h2', '', i ? 'Change the order' : 'New order'));
+    f.append(el('h2', '', i ? 'Change the job' : KINDS.find(k => k[0] === job)[2]));
     const title = inp('Title', el('input')),
       brief = inp(
-        'What the video should be',
+        many ? 'What the series is about' : job === 'again' ? 'What the videos should be' : 'What the video should be',
         el('textarea'),
-        'Say what it is about, who it is for, how long, and what must be in it. Music too, if you have a wish. For a repeating order, describe the series.',
+        many
+          ? 'Say who it is for, what the viewer can do at the end, how long each video is, and what must be in it.'
+          : 'Say what it is about, who it is for, how long, and what must be in it. Music too, if you have a wish.',
       );
+    // A series goes into a folder: one that is there is continued
+    let folder, fresh, number, was;
+    if (many) {
+      folder = inp('Folder', sel([['', 'New folder'], ...X.folders.map(n => ['=' + n, n])], ''));
+      folder.id = 'sfolder';
+      fresh = inp('Name of the new folder', el('input'), 'Empty: the title of the series.');
+      fresh.maxLength = 60;
+      was = el('p', 'dim');
+      was.hidden = true;
+      f.append(was);
+      number = inp('How many videos to make now', el('input'), 'You can add more later.');
+      Object.assign(number, { type: 'number', min: 1, max: 50, step: 1, value: '5', required: true });
+    }
     brief.rows = 6;
     title.required = brief.required = true;
     title.value = o.title || '';
@@ -212,17 +298,22 @@ export function schedulePage({ $, api, post }) {
         up.value = '';
       }
     };
-    const opts = optionForm({
-      api,
-      form: X.options,
-      styles: X.styles,
-      values: {
+    const options = (values, kind) =>
+      optionForm({
+        api,
+        form: X.options,
+        styles: X.styles,
+        values,
+        kind,
+        prefix: 's',
+      });
+    let opts = options(
+      {
         ...o.options,
         ...Object.fromEntries(['voice', 'format', 'repo'].filter(k => o[k] !== undefined).map(k => [k, o[k]])),
       },
-      kind: kind.value === 'script' ? 'script' : 'footage',
-      prefix: 's',
-    });
+      kind.value === 'script' ? 'script' : 'footage',
+    );
     f.append(opts.node);
     const ai = inp(
       'Assistant',
@@ -248,12 +339,10 @@ export function schedulePage({ $, api, post }) {
       type = inp(
         'When',
         sel(
-          [
-            ['now', 'Now'],
-            ['once', 'Once, at'],
-            ['again', 'Again and again'],
-          ],
-          ['now', 'once'].includes(w0.type) ? w0.type : 'again',
+          job === 'again'
+            ? [['again', 'Again and again']]
+            : [['now', 'Now'], ['once', many ? 'At a time' : 'Once, at'], ...(i ? [['again', 'Again and again']] : [])],
+          job === 'again' ? 'again' : w0.type,
         ),
       ),
       at = el('input'),
@@ -263,11 +352,27 @@ export function schedulePage({ $, api, post }) {
       });
     at.setAttribute('aria-label', 'Date and time');
     type.id = 'when';
-    if (i) type.querySelector('[value=now]').remove();
+    if (i && job === 'again') type.prepend(new Option('Once, at', 'once'));
+    if (i) type.querySelector('[value=now]')?.remove();
+    if (job === 'again' && !i) type.closest('.field').hidden = true;
     at.type = 'datetime-local';
     if (w0.at) at.value = isoTime(w0.at);
     const w = row(at);
-    f.append(w, rule.node);
+    f.append(w);
+    let pace;
+    if (many) {
+      type.closest('.field').firstChild.textContent = 'Begin';
+      pace = inp(
+        'After that',
+        sel([
+          ['', 'One video after another'],
+          ['rule', 'One video each time, by a rule'],
+        ]),
+        'With your own voice, the next video does not wait for your recordings.',
+      );
+      pace.id = 'pace';
+    }
+    f.append(rule.node);
     const fit = () => {
       const k = kind.value,
         film = k !== 'script';
@@ -276,23 +381,46 @@ export function schedulePage({ $, api, post }) {
       up.closest('.field').hidden = have.hidden = state.hidden = k !== 'files';
       opts.kind(film ? 'footage' : 'script');
       w.hidden = at.hidden = type.value !== 'once';
-      rule.node.hidden = type.value !== 'again';
+      rule.node.hidden = many ? pace.value !== 'rule' : type.value !== 'again';
+      if (many) fresh.closest('.field').hidden = !!folder.value;
     };
     kind.onchange = type.onchange = fit;
+    if (many) {
+      pace.onchange = fit;
+      let turn = 0;
+      folder.onchange = async () => {
+        fit();
+        const mine = ++turn,
+          d = folder.value ? await run1('series.defaults', { folder: folder.value.slice(1) }).catch(() => ({})) : {};
+        if (mine !== turn) return;
+        was.hidden = !folder.value;
+        if (!folder.value) return;
+        was.textContent = d.videos
+          ? `Continues after ${d.videos === 1 ? 'the video' : `the ${d.videos} videos`} in it. The AI reads ${d.videos === 1 ? 'it' : 'them'} first. The choices below are those of "${d.last}".`
+          : 'There is no video in it yet.';
+        if (!d.videos) return;
+        if (d.kind === 'script') kind.value = 'script';
+        else if (kind.value === 'script') kind.value = X.footage ? 'footage' : 'files';
+        kind.dispatchEvent(new Event('change'));
+        const next = options(
+          { ...d.options, ...Object.fromEntries(['voice', 'format', 'repo'].filter(k => d[k]).map(k => [k, d[k]])) },
+          d.kind,
+        );
+        opts.node.replaceWith(next.node);
+        opts = next;
+        fit();
+      };
+    }
     fit();
     f.append(
       row(
-        btn('Cancel', () => {
-          form = null;
-          shown = '';
-          draw();
-        }),
+        btn('Cancel', close),
         btn(
-          i ? 'Save' : 'Add',
+          i ? 'Save' : many ? 'Plan the series' : 'Add',
           async () => {
             if (!f.reportValidity()) return;
             if (sending) throw Error('Wait until the files are uploaded.');
-            if (kind.value === 'files' && !sent.length) throw Error('Choose the files for the video.');
+            if (kind.value === 'files' && !sent.length) throw Error('Choose the files.');
             if (type.value === 'once' && !at.value) throw Error('Choose the date and time.');
             const order = {
               title: title.value,
@@ -314,6 +442,20 @@ export function schedulePage({ $, api, post }) {
                   ? rule.value()
                   : { type: type.value, ...(type.value === 'once' ? { at: new Date(at.value).toISOString() } : {}) },
             };
+            if (many) {
+              const { when, ...rest } = order;
+              await run1('series.add', {
+                order: {
+                  ...rest,
+                  folder: folder.value.slice(1) || fresh.value.trim() || title.value.trim().slice(0, 60),
+                  count: +number.value,
+                  start: when,
+                  ...(pace.value ? { pace: rule.value() } : {}),
+                },
+              });
+              form = null;
+              return await again();
+            }
             X = await post(i ? 'schedule/edit' : 'schedule/add', i ? { id: i.id, order } : order);
             form = null;
             shown = '';
@@ -326,31 +468,33 @@ export function schedulePage({ $, api, post }) {
     return f;
   }
   function draw() {
-    const sig = JSON.stringify([X.on, X.ready, X.items, X.runs.map(r => ({ ...r, active: 0 }))]);
-    if (form || sig === shown || [...box.querySelectorAll('.run textarea,.run input')].some(t => t.value)) return;
+    const sig = JSON.stringify([
+      X.on,
+      X.ready,
+      X.items,
+      X.folders,
+      X.series.map(s => ({ ...s, now: s.now && { ...s.now, active: 0 } })),
+      X.runs.map(r => ({ ...r, active: 0 })),
+    ]);
+    if (form || sig === shown || typing()) return;
     shown = sig;
+    series.forget(X.series);
     const h = el('header', 'homehead');
-    h.append(el('h1', '', 'Scheduled videos'), el('span', 'grow'));
+    h.append(el('h1', '', 'Jobs'), el('span', 'grow'));
     const w = el('div', 'sched'),
-      open = i => {
-        form?.remove();
-        form = order(i);
-        w.prepend(form);
-        form.querySelector('input').focus();
-        form.scrollIntoView({ block: 'nearest' });
-      };
+      open = i => show(order(i));
     if (X.on)
       h.append(
         btn(
-          'New order',
+          'New job',
           () => {
-            if (!form) open();
+            if (!form) show(pick());
           },
           'primary',
         ),
       );
     if (!X.may) {
-      w.append(el('section', 'allow', 'The admin has not allowed scheduled videos for you.'));
+      w.append(el('section', 'allow', 'The admin has not allowed jobs for you.'));
     } else if (!X.on) {
       const s = el('section', 'allow');
       s.append(
@@ -358,7 +502,7 @@ export function schedulePage({ $, api, post }) {
         el(
           'p',
           '',
-          `It plans, writes and builds the video, and the studio checks every stage. It may read your repositories and footage, write only inside its own video, and run the studio's commands. Everything else is refused.`,
+          `It plans, writes and builds videos, and the studio checks every stage. It may read your repositories and footage, write only inside the video it is making, and run the studio's commands. Everything else is refused.`,
         ),
         el(
           'p',
@@ -369,7 +513,7 @@ export function schedulePage({ $, api, post }) {
         ),
         row(
           btn(
-            'Allow scheduled videos',
+            'Allow jobs',
             async () => {
               await post('settings', { name: 'schedule.on', value: true });
               X = await api('schedule');
@@ -392,6 +536,10 @@ export function schedulePage({ $, api, post }) {
       part = (t, x) => {
         if (x.length) w.append(el('h2', '', t), ...x);
       };
+    part(
+      'Series',
+      X.series.map(s => series.card(s)),
+    );
     part('In progress', now.sort((a, b) => (b.state === 'waiting') - (a.state === 'waiting')).map(run));
     part(
       'Planned',
@@ -416,12 +564,12 @@ export function schedulePage({ $, api, post }) {
       }),
     );
     part('Ready', done.map(run));
-    if (X.on && !X.runs.length && !X.items.length)
+    if (X.on && !X.runs.length && !X.items.length && !X.series.length)
       w.append(
         el(
           'p',
           'dim',
-          'Nothing is planned. An order can be made once, or again and again, for example every weekday at nine. The studio has to be running at that time; if it was closed, the video starts when you open it again. You can also ask the assistant to plan one.',
+          'Nothing is planned. The AI can make one video, videos again and again, for example every weekday at nine, or a series of videos that build on each other. The studio has to be running at that time; if it was closed, the work starts when you open it again. You can also ask the assistant to plan a job.',
         ),
       );
     box.replaceChildren(h, w);
@@ -444,8 +592,10 @@ export function schedulePage({ $, api, post }) {
         )
       )
         return poll();
+      if (series.busy()) return poll();
       form = null;
       shown = '';
+      series.fresh();
       await poll();
     },
   };

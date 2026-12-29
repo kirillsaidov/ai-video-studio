@@ -33,7 +33,7 @@ test('changing a planned video can take choices back', async () => {
   assert.equal(e.options.style, 'stickman');
   assert.equal(e.options['voice.model'], undefined);
   await act('schedule.edit', { id: o.id, order: { voice: 'openrouter', repo: 'demo-lib' } });
-  const { p, errors, close } = await browser(s.url + '/#schedule');
+  const { p, errors, close } = await browser(s.url + '/#jobs');
   try {
     await p.click('text=Edit');
     await p.waitForSelector('form.order');

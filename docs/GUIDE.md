@@ -2,7 +2,7 @@
 
 How to use the studio, page by page. What it is: [README.md](../README.md). How to install it: [DEPLOYMENT.md](../DEPLOYMENT.md).
 
-[Projects](#projects) · [Videos with a script](#videos-with-a-script) · [Videos from footage](#videos-from-footage) · [Video styles](#video-styles) · [Export](#export) · [Settings](#settings) · [Work](#work) · [Scheduled videos](#scheduled-videos) · [Other AI apps (MCP)](#other-ai-apps-mcp) · [Several users](#several-users) · [Files](#files)
+[Projects](#projects) · [Videos with a script](#videos-with-a-script) · [Videos from footage](#videos-from-footage) · [Video styles](#video-styles) · [Export](#export) · [Settings](#settings) · [Work](#work) · [Jobs and series](#jobs-and-series) · [Other AI apps (MCP)](#other-ai-apps-mcp) · [Several users](#several-users) · [Files](#files)
 
 ## Projects
 
@@ -38,7 +38,7 @@ The button beside it says what the assistant may do by itself in this project, a
 
 The usual choice of each assistant is in **Settings**. An open terminal keeps its permissions until **Start again**. When a step was refused, the reply says so; choose other permissions and press **Continue**, or send a new message.
 With **Full access** the AI can read, change and delete everything your user account can, including saved keys, and what it starts by itself is not held by your spending limit. In Docker it reaches the container and the folders shared with it.
-Only a person can change permissions: on the page, or with `node video.mjs do assistant.permit` in their own terminal. Assistants and apps over MCP cannot. **Auto** and **Full access** need the right to use the terminal, and scheduled videos always work with **This video**.
+Only a person can change permissions: on the page, or with `node video.mjs do assistant.permit` in their own terminal. Assistants and apps over MCP cannot. **Auto** and **Full access** need the right to use the terminal, and jobs always work with **This video**.
 
 A path in the page opens in your file manager. In Docker that is impossible, so there it is copied instead.
 
@@ -151,15 +151,39 @@ ElevenLabs does not report costs in dollars, so enter your own price per 1,000 c
 
 For an AI or a script: `node video.mjs do work.list`, `work.seen`, `assistant.continue`, `assistant.stop`, `assistant.edit`, `queue.list`, `queue.next`.
 
-## Scheduled videos
+## Jobs and series
 
-**Schedule** takes an order: what the video is about, made from a script, your footage folder or files you upload there, its style, size and voice, and when: now, once, or again and again.
-A repeating order runs on chosen days of the week (every week, every second one, or for example the first Monday of the month) or days of the month, several times a day, every few hours, or by a cron line; the page shows the next dates. It can end after a date or a number of videos. Times are in the time zone of your browser, which is kept with the order, so "at 9" stays 9 o'clock when the clocks change. **Edit** changes it later. You can also ask the assistant to plan, change or stop one.
+**Jobs** holds the work that the AI does alone. **New job** asks what should be made:
+
+- **One video**, now or at a time.
+- **Repeating videos**, by a rule. Each one stands alone.
+- **Series**: several videos that build on each other, in one folder.
+
+### One video, or videos by a rule
+
+Say what the video is about, made from a script, your footage folder or files you upload there, its style, size and voice, and when.
+A repeating job runs on chosen days of the week (every week, every second one, or for example the first Monday of the month) or days of the month, several times a day, every few hours, or by a cron line; the page shows the next dates. It can end after a date or a number of videos. Times are in the time zone of your browser, which is kept with the job, so "at 9" stays 9 o'clock when the clocks change. **Edit** changes it later. You can also ask the assistant to plan, change or stop one.
 The assistant works through the stages, and the studio checks each one itself, down to the length, sound and picture of the finished file.
 After three failed attempts, or when it cannot go on, the video shows **Needs you** with one question. Your answer continues it.
 With your own voice, it prepares everything and waits for your recordings. You upload the finished video yourself.
 
-- Turn it on once on the Schedule page. Without a spending limit, scheduled videos spend nothing.
+### Series
+
+A folder is a series. Choose one to continue, or name a new one, and say what the series is about, for whom, and how many videos to make now (1 to 50). When you continue a folder, style, size, voice and the other choices are those of its last video, and you can change them.
+
+1. **The plan.** The AI reads the videos that are in the folder and plans the new ones: the thread through the series, and what each video covers, needs from earlier ones and leaves for later. Then it waits for you. Change titles and descriptions, the order, take videos out or add some, or write what should be different and let the AI plan again. **Start making the videos** begins the work.
+2. **The videos**, one after another, or one at each time of a rule. Each goes through the usual stages, and after the script it is compared with the earlier ones: nothing explained twice, contradicted, or used before it was explained. When a video is done, the AI writes notes for the next ones and changes their plan if needed; you see what and why. What you wrote yourself stays, and the AI only suggests a change.
+3. **The last check** reads the whole series and leaves a short report.
+
+- The card shows every video with its stage, what was spent, and what waits for you. **Stop**, **Continue**, **Change plan** for videos that have not begun, and **Add videos** later.
+- With your own voice, the next video does not wait for your recordings. Record when you like, then press **It is recorded** and that video is finished. A question or a problem does hold up the others, because they build on it; **Leave this video out** goes on without it.
+- When something in an earlier video does not fit, the studio corrects it in a step of its own and keeps the version before. It does that only in videos of this job in which you have not recorded anything. For all others you see a suggestion: **Correct with AI** puts it into the chat of that video, where you send it.
+- **Remove** takes a series off the page. The videos and the folder stay.
+- For an AI or a script: `node video.mjs do series.add`, `series.list`, `series.plan`, `series.start`, `series.stop`, `series.continue`, `series.extend`, `series.skip`.
+
+### For all jobs
+
+- Turn them on once on the Jobs page. Without a spending limit, jobs spend nothing. The time limit in **Settings** counts for each video.
 - The studio has to be running at that time. If it was closed, the video starts when you open it again, and one that was cut off continues.
 - With the usual permissions, the assistant may write only in its project and run the studio's commands. It sees repositories through `video.mjs repo`, which leaves out files that usually hold secrets, such as `.env`, and sees footage through `media`. Reading websites is a separate setting.
 - For programming videos the studio compiles and runs code the AI wrote. With `npm start` that happens with your user account; in Docker it stays in the container.
@@ -183,7 +207,7 @@ Off by default: one user, no password. To turn it on, set `ADMIN_PANEL=on` in `.
 - **Users** creates, disables and deletes users, resets passwords, sets rights and spending limits, and shows storage, sessions, work and activity.
 - Every user has own videos and settings. The admin has them too, and does not see the videos of others in the list.
 - Your keys are shared, up to the limit you set. A user's own key replaces them.
-- New users may use paid services within their limit. Scheduling, running code, the terminal and the shared folders are off until you allow them.
+- New users may use paid services within their limit. Jobs, running code, the terminal and the shared folders are off until you allow them.
 - **Someone with the terminal or running code can reach everything the studio can**, also the files of other users. Give these rights only to people you trust.
 - Your Claude plan is only for you. Other users work with OpenCode, or with Claude Code and an Anthropic key.
 
@@ -193,7 +217,7 @@ To open the studio from other devices, see [DEPLOYMENT.md](../DEPLOYMENT.md#othe
 
 ```
 video.mjs        command line; run it without arguments for help
-engine/          everything the studio can do: script timing, timeline, rendering, sound, services, schedule
+engine/          everything the studio can do: script timing, timeline, rendering, sound, services, jobs
 studio/          the web app: server.mjs and public/
 styles/          the video styles
 template/        what a new video starts from
@@ -201,7 +225,7 @@ examples/        a video that shows every ready-made scene part
 test/            npm test, with stand-ins for the paid services; needs about 4 GB of free memory
                  npm run format and npm run types check the code while developing; nothing has to be built
 .claude/skills/  how the assistant plans, builds, edits, checks and publishes
-data/            settings, keys, spending, schedule, downloads (DATA_DIR)
+data/            settings, keys, spending, jobs, downloads (DATA_DIR)
 videos/<name>/
   SCRIPT.md, scenes.js      narration and pictures, in videos with a script
   edit.json, media.json     timeline and footage, in videos from footage

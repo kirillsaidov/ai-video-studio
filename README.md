@@ -20,7 +20,8 @@ It is made for tutorials, explainers and videos cut from footage. It runs locall
 - **Videos from a script**: narration in Markdown, pictures in HTML and JavaScript, your voice recorded over a live preview
 - **Videos from footage**: cuts, titles, voice-over, stabilizing, crossfades, vertical versions; cut by selecting words
 - **AI assistants**: Claude Code or OpenCode, as a chat or in a terminal. Other AI apps connect through MCP
-- **Scheduled videos**: an order such as "every Monday, a short tip about D" is planned, built and checked without you
+- **Series**: say what a series is about and how many videos it has; the AI plans it, you approve the plan, and it makes one video after another, each building on the ones before
+- **Jobs**: an order such as "every Monday, a short tip about D" is planned, built and checked without you
 - **Voice, music, pictures and clips**: your own, made here, or generated through ElevenLabs and OpenRouter, within a spending limit
 - **Result**: 720p to 4K at YouTube's loudness, with thumbnail, captions, chapters and text, in one download
 
@@ -52,7 +53,7 @@ Open <http://localhost:4600> and press **New video**. The assistant, keys and op
 
 | File | About |
 |---|---|
-| [docs/GUIDE.md](docs/GUIDE.md) | Using the studio: projects, recording, footage, styles, schedule, MCP, users, files |
+| [docs/GUIDE.md](docs/GUIDE.md) | Using the studio: projects, recording, footage, styles, jobs and series, MCP, users, files |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Installing, configuring, updating and backing up |
 | [FEATURES.md](FEATURES.md) | What is planned and what is there |
 | [CLAUDE.md](CLAUDE.md) | Rules for AI assistants that work in this folder |

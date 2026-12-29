@@ -26,4 +26,4 @@ if they care, and when. `title` in the order is the name of the video in the stu
 For a repeating order, turn the user's words into a rule (`when`) and check it with `do schedule.preview '{"when":{...}}'`: it says the rule in words and the next five times. Show both to the user before adding.
 Their own videos and photos: names in the footage folder, or files sent for the order (MCP `upload_file` without a project).
 `do schedule.edit` changes an order, `schedule run|remove|stop` do the rest; use them when the user asks in this chat, it is their schedule.
-Without a spending limit in Settings, scheduled videos spend nothing. Scheduled videos work only after the user allows them (`schedule.on`), and the studio has to be running at that time.
+Without a spending limit in Settings, jobs spend nothing. They work only after the user allows them (`schedule.on`), and the studio has to be running at that time.

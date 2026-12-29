@@ -788,7 +788,7 @@ output {
   white-space: nowrap;
 }
 
-/* ---- pages with a menu on top: videos, schedule, settings, users */
+/* ---- pages with a menu on top: videos, jobs, settings, users */
 .nav {
   position: sticky;
   top: 0;
@@ -1263,6 +1263,119 @@ details > summary {
 }
 .log li {
   padding: 2px 0;
+}
+.run > .row h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.order > h2 {
+  margin-top: 0;
+}
+/* What a new job is: one video, videos by a rule, or a series */
+.kindlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.kindlist .kind {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  height: auto;
+  padding: 16px;
+  text-align: left;
+  white-space: normal;
+  border: 1px solid var(--edge);
+}
+.kindlist .kind svg {
+  width: 22px;
+  height: 22px;
+}
+.kindlist .dim {
+  font-weight: 400;
+}
+.series .folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--mute);
+}
+.series .status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 4px 0 8px;
+}
+.series.is-needs .status b {
+  color: var(--accent-ink);
+}
+.series.phase-done .status b {
+  color: var(--green);
+}
+.series .meterbar {
+  margin-bottom: 12px;
+}
+.series .thread,
+.series .report,
+.series .covers {
+  white-space: pre-wrap;
+  max-width: 72ch;
+  margin: 6px 0;
+}
+.series .asks {
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  padding: 10px 14px;
+  margin: 10px 0;
+}
+.series .videos,
+.series .notes {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+}
+.series :is(.videos, .notes) > li {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.series .videos .n {
+  min-width: 1.6em;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.series .videos :is(details, p) {
+  margin-left: calc(1.6em + 10px);
+}
+.series :is(.is-ready, .is-to-record) .state {
+  color: var(--green);
+}
+.series :is(.is-needs-you, .is-failed) .state {
+  color: var(--accent-ink);
+}
+.series .is-working .state {
+  color: var(--ink);
+  font-weight: 600;
+}
+.series .is-left-out .row {
+  opacity: 0.75;
+}
+.plan .videos .row {
+  flex-wrap: nowrap;
+}
+.plan .title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.plan .videos > li > textarea {
+  width: calc(100% - 1.6em - 10px);
+  margin: 4px 0 4px calc(1.6em + 10px);
+}
+.plan .field textarea {
+  width: 100%;
 }
 .allow,
 .order,
@@ -4267,7 +4380,7 @@ dialog.versions {
   }
 }
 #settings,
-#schedule,
+#jobs,
 #users {
   scroll-margin-top: 200px;
 }

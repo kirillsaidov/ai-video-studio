@@ -92,7 +92,7 @@ test('a scene cannot show files from elsewhere', async () => {
   const px = [...fs.readFileSync(s.dir + '/px')];
   assert.ok(px[0] < 120, String(px));
 });
-test('the Schedule page', async () => {
+test('the Jobs page', async () => {
   fs.mkdirSync(s.dir + '/data/runs', { recursive: true });
   fs.writeFileSync(
     s.dir + '/data/runs/aaaa-1.json',
@@ -112,13 +112,15 @@ test('the Schedule page', async () => {
   const { p, errors, close } = await browser(s.url + '/#schedule');
   try {
     await p.waitForSelector('text=Allow an AI to work alone?');
+    assert.equal(new URL(p.url()).hash, '#jobs', 'the old address leads here');
     await p.shot('schedule-off');
     set({ 'limits.amount': 0 });
-    await p.waitForSelector('text=New order');
-    await p.click('text=New order');
+    await p.waitForSelector('text=New job');
+    await p.click('text=New job');
+    await p.shot('job-kinds');
+    await p.click('[data-kind=again]');
     await p.fill('.order input', 'Weekly D tip');
     await p.fill('.order textarea', 'A short tip about D.');
-    await p.selectOption('#when', 'again');
     await p.selectOption('#ssize', '720');
     await p.shot('schedule-form');
     await p.click('.order >> text="Add"');

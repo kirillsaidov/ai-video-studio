@@ -2,7 +2,7 @@ import { here } from '/engine/dates.mjs';
 import { panels } from '/studio/panels.js';
 import { settingsPage } from '/studio/settings.js';
 import { timeline } from '/studio/timeline.js';
-import { schedulePage } from '/studio/schedule.js';
+import { jobsPage } from '/studio/jobs.js';
 import { workPage } from '/studio/work.js';
 import { library } from '/studio/library.js';
 import { mediaPage, wave, peaks } from '/studio/media.js';
@@ -329,8 +329,10 @@ async function route() {
   closeTerm();
   talk.show(false);
   app.script.drop();
-  const page = /^#(tasks|settings|schedule|users)$/.exec(location.hash)?.[1];
-  for (const k of ['tasks', 'settings', 'schedule', 'users']) $(k).hidden = k !== page;
+  // The name of the page before there were series
+  if (location.hash === '#schedule') history.replaceState(null, '', '#jobs');
+  const page = /^#(tasks|settings|jobs|users)$/.exec(location.hash)?.[1];
+  for (const k of ['tasks', 'settings', 'jobs', 'users']) $(k).hidden = k !== page;
   document.querySelectorAll('.pop').forEach(p => p.hidePopover());
   drawer('');
   const name = page || /^#(in\/.*|archived|trash)$/.test(location.hash) ? '' : place().name;
@@ -346,8 +348,7 @@ async function route() {
     app.P = null;
     app.ready = false;
     $('home').hidden = $('work').hidden = true;
-    document.title =
-      { tasks: 'Work', settings: 'Settings', schedule: 'Scheduled videos', users: 'Users' }[page] + ' · Video studio';
+    document.title = { tasks: 'Work', settings: 'Settings', jobs: 'Jobs', users: 'Users' }[page] + ' · Video studio';
     return sheets[page].open();
   }
   app.P = null;
@@ -906,7 +907,17 @@ const ui = panels({
 app.ui = ui;
 const sheets = {
     settings: settingsPage({ $, el, api, post, act }),
-    schedule: schedulePage({ $, el, api, post }),
+    jobs: jobsPage({
+      $,
+      api,
+      post,
+      // What does not fit in a video goes into its chat, to be read and sent there
+      correct: (n, text) => {
+        talk.put(n, text);
+        app.wantChat = n;
+        location.hash = '#/' + n;
+      },
+    }),
     users: usersPage({ $, act }),
     tasks: workPage({
       $,

@@ -45,7 +45,7 @@ export function workPage({ $, act, get, chat, shows, unread }) {
     'Nothing is going on. Give the AI a task in a project: it goes on when you open another project, close this page or sign out, and it is shown here.',
   );
   box.append(head, empty, ul);
-  const href = x => (x.open === 'schedule' ? '#schedule' : x.open ? '#/' + x.project : '');
+  const href = x => (['schedule', 'series'].includes(x.open) ? '#jobs' : x.open ? '#/' + x.project : '');
   function row(x) {
     const li = el('li', `is-${x.group} was-${x.state}${x.unread ? ' unread' : ''}`),
       a = el('a');
@@ -56,7 +56,7 @@ export function workPage({ $, act, get, chat, shows, unread }) {
       c.alt = '';
     } else {
       c = el('span', 'cover blank');
-      c.append(icon(x.kind === 'script' || !x.project ? 'text' : 'video'));
+      c.append(icon(x.type === 'series' ? 'folder' : x.kind === 'script' || !x.project ? 'text' : 'video'));
     }
     a.append(
       c,
@@ -143,20 +143,25 @@ export function workPage({ $, act, get, chat, shows, unread }) {
     for (const x of l) {
       if (was.has(key(x))) continue;
       const name = x.name || x.title,
-        plan = x.type === 'schedule' && (x.group === 'needs' || x.state === 'failed' || !x.project),
+        plan =
+          x.type === 'series' || (x.type === 'schedule' && (x.group === 'needs' || x.state === 'failed' || !x.project)),
         text =
           x.group === 'needs'
-            ? `"${name}" needs your answer.`
+            ? x.state === 'review'
+              ? `The plan of "${name}" is ready and waits for you.`
+              : `"${name}" needs your answer.`
             : x.state === 'failed'
               ? `"${name}" stopped: ${x.error || 'there was a problem.'}`
-              : x.type === 'assistant'
-                ? `New reply in "${name}".`
-                : `"${name}" is ready.`,
+              : x.type === 'series'
+                ? `"${name}": ${x.say}.`
+                : x.type === 'assistant'
+                  ? `New reply in "${name}".`
+                  : `"${name}" is ready.`,
         // The Work page shows it itself, and the bar on top of an open project the end of long work
-        here = !box.hidden || (x.type === 'job' && x.project === get()),
+        here = !box.hidden || (plan && !$('jobs').hidden) || (x.type === 'job' && x.project === get()),
         go = () => {
           if (!plan) chat(x.project);
-          location.hash = plan ? '#schedule' : '#/' + x.project;
+          location.hash = plan ? '#jobs' : '#/' + x.project;
         };
       if (!here || document.hidden) toast(text, x.state === 'failed', { text: 'Open', run: go });
       if (wants() && (document.hidden || !document.hasFocus()))
@@ -209,7 +214,7 @@ export function workPage({ $, act, get, chat, shows, unread }) {
     } catch {}
     if (mine === turn) timer = setTimeout(look, box.hidden ? 4000 : 1500);
   }
-  // What is on the screen is read: a reply in the chat, a video when its project is open, and all of the schedule on its page
+  // What is on the screen is read: a reply in the chat, a video when its project is open, and all jobs on their page
   async function read(l) {
     if (document.hidden) return false;
     const p = get(),
@@ -218,7 +223,8 @@ export function workPage({ $, act, get, chat, shows, unread }) {
       if (
         x.type === 'assistant'
           ? p && x.project === p && (await shows(x.id))
-          : (p && x.project === p && x.group !== 'needs') || (x.type === 'schedule' && !$('schedule').hidden)
+          : (p && x.project === p && x.group !== 'needs') ||
+            (['schedule', 'series'].includes(x.type) && !$('jobs').hidden)
       )
         ids.push(x.id);
     for (const id of ids) await act('work.seen', { id });

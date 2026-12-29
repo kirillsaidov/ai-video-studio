@@ -75,6 +75,7 @@ node video.mjs components [add|remove <name>]    optional downloads; D compilers
 node video.mjs components versions        D compilers that can be downloaded; choose one with: settings set d.active ldc@1.43.0
 
 Videos made on a schedule, by an AI alone (the studio has to be running):
+Series are made with: node video.mjs do series.add, series.list, series.plan, series.start
 node video.mjs schedule                   what is planned, being made, or waiting for an answer
 node video.mjs schedule add '<order>'     without an order, explains it
 node video.mjs schedule run|remove <id>   start a planned one now, or take it off the plan
@@ -206,7 +207,7 @@ if (cmd === 'schedule' || cmd === 'work' || cmd === 'ask')
       }
       const i = await act('schedule.add', { order: x });
       console.log(
-        `Planned: ${i.id}, ${i.next <= Date.now() ? 'as soon as the studio is free' : when(i.next)}.${C.get('schedule.on') ? '' : ' Scheduled videos are still turned off in Settings (schedule.on).'}`,
+        `Planned: ${i.id}, ${i.next <= Date.now() ? 'as soon as the studio is free' : when(i.next)}.${C.get('schedule.on') ? '' : ' Jobs are still turned off in Settings (schedule.on).'}`,
       );
     } else if (name === 'remove') {
       await act('schedule.remove', { id: rest[0] });
@@ -232,7 +233,7 @@ if (cmd === 'schedule' || cmd === 'work' || cmd === 'ask')
     } else if (name === 'log') for (const l of R.load(rest[0]).log) console.log(`${when(l.at)}  ${l.text}`);
     else if (name) die(HELP);
     else {
-      if (!C.get('schedule.on')) console.log('Scheduled videos are turned off in Settings (schedule.on).\n');
+      if (!C.get('schedule.on')) console.log('Jobs are turned off in Settings (schedule.on).\n');
       for (const i of R.items())
         if (i.next)
           console.log(

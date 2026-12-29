@@ -8,7 +8,7 @@ The only thing kept from the AI: what an assistant may do (`byPerson` in engine/
 
 ## Making a video
 Skills with the details: plan-video, video-styles, build-scenes, review-video, publish-video, voice-and-music, edit-footage, images-and-clips,
-configure-studio (settings, keys, downloads), make-video (scheduled videos).
+configure-studio (settings, keys, downloads), make-video (videos made alone, as a job), make-series (several videos that build on each other).
 - Commands that cost money print the price first. Ask the user, then add `--yes`. Never read or print keys.
 - Discuss the plan, then the script, with the user before building scenes. They record the narration themselves in the studio;
   a generated voice is optional and only used when they ask. Recording from a script never uses speech recognition; it is only for footage.

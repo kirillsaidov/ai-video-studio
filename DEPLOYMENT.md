@@ -38,7 +38,7 @@ Then, every time:
 npm start
 ```
 
-Open <http://localhost:4600>. The studio runs as long as this terminal is open; `Ctrl+C` stops it. Scheduled videos are made only while it runs.
+Open <http://localhost:4600>. The studio runs as long as this terminal is open; `Ctrl+C` stops it. Jobs are done only while it runs.
 
 ## Settings in `.env`
 

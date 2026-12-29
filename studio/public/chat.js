@@ -1126,6 +1126,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
     poll();
   };
   return {
+    put,
     changed,
     check,
     ready,

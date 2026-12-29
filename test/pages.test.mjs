@@ -135,7 +135,7 @@ test('nothing sticks out on a phone, a tablet and a wide screen; no plain browse
   try {
     for (const w of [390, 820, 1920]) {
       await p.setViewportSize({ width: w, height: 900 });
-      for (const h of ['#/', '#settings', '#schedule', '#/vid']) {
+      for (const h of ['#/', '#settings', '#jobs', '#/vid']) {
         await p.goto(s.url + '/' + h);
         await sleep(h === '#/vid' ? 900 : 450);
         const bad = await p.evaluate(() =>

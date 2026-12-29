@@ -190,7 +190,7 @@ test('settings and planned videos: samples of the designs, frames and labels', a
     ]);
     assert.ok(round < 30, 'the samples are not ovals: ' + round);
     assert.deepEqual(unnamed, []);
-    await p.goto(s.url + '/#schedule');
+    await p.goto(s.url + '/#jobs');
     await p.waitForSelector('.run');
     const tight = [];
     for (const d of DESIGNS) {
@@ -442,9 +442,10 @@ test('messages that wait, and files of another video', async () => {
   }
 });
 test('an order for a video: chosen days, dates and rules, and lists to choose from', async () => {
-  const { p, close } = await browser(s.url + '/#schedule');
+  const { p, close } = await browser(s.url + '/#jobs');
   try {
-    await p.click('text="New order"');
+    await p.click('text="New job"');
+    await p.click('[data-kind=again]');
     await p.waitForSelector('.order');
     await p.evaluate(() => {
       // The parts of a rule as the page draws them, without going through every rule

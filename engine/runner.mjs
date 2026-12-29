@@ -576,7 +576,7 @@ function brief(r) {
 }
 // Makes one video, stage after stage. Runs in a process of its own: node video.mjs work <run>
 export async function make(id) {
-  if (!C.get('schedule.on')) throw Error('Scheduled videos are not allowed in Settings.');
+  if (!C.get('schedule.on')) throw Error('Jobs are not allowed in Settings.');
   let r = await change(id, r => {
     if (r.state === 'running' && r.pid !== process.pid && r.pid && C.alive(r.pid, r.born))
       throw Error('This video is already being made.');

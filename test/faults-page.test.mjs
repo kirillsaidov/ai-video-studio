@@ -316,21 +316,23 @@ test('Undo and Redo keep the order of recordings and other changes', async () =>
 test('unsaved texts stay', async () => {
   await s.api('do/settings.set', { name: 'schedule.on', value: true });
   await s.api('do/project.set', { project: 'bb', options: { style: 'realistic' } });
-  const { p, errors, close } = await open('#schedule');
-  await p.click('text="New order"');
+  const { p, errors, close } = await open('#jobs');
+  await p.click('text="New job"');
+  await p.click('[data-kind=one]');
   await p.fill('.order textarea >> nth=0', 'A long brief I typed');
   await go(p, '#settings');
   await sleep(300);
-  await go(p, '#schedule');
+  await go(p, '#jobs');
   await sleep(500);
   assert.equal(await p.inputValue('.order textarea >> nth=0'), 'A long brief I typed');
   await p.locator('.order button', { hasText: /^Cancel$/ }).click();
   await s.api('do/schedule.add', {
     order: { title: 'Later', brief: 'Something', when: { type: 'daily', time: '03:00' } },
   });
-  await p.waitForSelector('#schedule button >> text="Edit"');
-  await p.click('text="New order"');
-  await p.locator('#schedule button', { hasText: /^Edit$/ }).click();
+  await p.waitForSelector('#jobs button >> text="Edit"');
+  await p.click('text="New job"');
+  await p.click('[data-kind=one]');
+  await p.locator('#jobs button', { hasText: /^Edit$/ }).click();
   assert.equal(await p.locator('.order').count(), 1);
   await go(p, '#settings');
   await p.waitForSelector('#key-openrouter');

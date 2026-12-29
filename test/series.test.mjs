@@ -258,7 +258,7 @@ test('it stops, survives a restart, asks, and goes on without what does not work
     ['to record', 'left out', 'to record'],
   );
   assert.match(s.steps('Plan').at(-1).prompt, /written by hand/);
-  assert.match(x.status, /Complete\. 2 to record/);
+  assert.match(x.status, /has finished\. 2 to record/);
 });
 test('wrong orders, a folder that is removed, one video at each time', async () => {
   const s = await studio(),

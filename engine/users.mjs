@@ -13,7 +13,7 @@ const FILE = C.DATA + '/users.json',
   DAY = 864e5;
 export const RIGHTS = {
   generate: ['Generate with paid services', 'Pictures, clips, voices and the assistant, within the spending limit.'],
-  schedule: ['Schedule videos', 'An AI works for them without being watched.'],
+  schedule: ['Jobs', 'An AI makes videos and series for them without being watched.'],
   code: ['Run code', 'Compile and run the D programs shown in videos.'],
   folders: ['Use the shared folders', 'See the footage folder and the repositories on this computer.'],
   terminal: [

@@ -223,19 +223,21 @@ for (const [name, open] of [
   ['firefox', firefox],
 ])
   test('the editor in ' + name, { skip: name === 'firefox' && !hasFirefox() && 'no Firefox' }, async () => {
-    const { p, errors, close } = await open(s.url + '/#schedule');
+    const { p, errors, close } = await open(s.url + '/#jobs');
     try {
       await p.route('**/api/schedule', async r => {
         const x = await r.fetch();
         r.fulfill({ response: x, json: { ...(await x.json()), footage: false } });
       });
       await p.reload();
-      await p.click('text=New order');
+      await p.click('text=New job');
+      await p.click('[data-kind=again]');
       await p.selectOption('.order label:has-text("Made from") select', 'footage', { force: true });
       assert.ok(await p.isVisible('text=No footage folder is set'));
       await p.unroute('**/api/schedule');
       await p.reload();
-      await p.click('text=New order');
+      await p.click('text=New job');
+      await p.click('[data-kind=again]');
       await p.fill('.order input', 'Tips ' + name);
       await p.fill('.order textarea', 'Short tips.');
       const pick = (label, v) => p.selectOption(`.order label:has-text("${label}") select`, v, { force: true });
@@ -254,7 +256,6 @@ for (const [name, open] of [
       });
       await p.waitForSelector('.sent li');
       await pick('Made from', 'script');
-      await p.selectOption('#when', 'again', { force: true });
       await p.waitForSelector('.says >> text=Every day at 09:00');
       assert.equal(await p.$$eval('.nexts li', l => l.length), 5);
       await p.click('.seg >> text=Days of the week');
@@ -285,14 +286,14 @@ for (const [name, open] of [
   });
 test('dates and time zones on the page: 24 hours, dd/mm/yyyy, and the zone of the browser', async () => {
   // The studio runs in Berlin, the person sits in Almaty with an American browser
-  const { p, errors, close } = await browser(s.url + '/#schedule', { zone: 'Asia/Almaty' }),
+  const { p, errors, close } = await browser(s.url + '/#jobs', { zone: 'Asia/Almaty' }),
     file = s.dir + '/data/schedule.json',
     all = () => JSON.parse(fs.readFileSync(file));
   try {
-    await p.click('text=New order');
+    await p.click('text=New job');
+    await p.click('[data-kind=again]');
     await p.fill('.order input', 'Zone');
     await p.fill('.order textarea', 'Short tips.');
-    await p.selectOption('#when', 'again', { force: true });
     await p.waitForSelector('.says >> text=Time zone: Asia/Almaty');
     assert.match(await p.textContent('.nexts li'), /^\w{3} \d\d\/\d\d\/\d{4} 09:00$/);
     await p.click('.order >> text="Add"');
