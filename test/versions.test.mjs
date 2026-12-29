@@ -161,7 +161,7 @@ test('the page: saved, Ctrl+S, silent leaving, and a question if something is no
     assert.ok(q[0][3] === q[1][3] && q[1][3] === q[2][3] && q[2][2] < q[1][2] && q[1][2] < q[0][2], 'below each other');
     await p.setViewportSize({ width: 1600, height: 900 });
     await button('Stay');
-    assert.match(p.url(), /#\/page$/);
+    assert.match(p.url(), /#\/page\/tracks$/);
     await p.click('#back');
     await button('Try again');
     await p.waitForTimeout(300);

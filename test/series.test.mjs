@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import { sleep } from './helpers.mjs';
 import { make } from './work.mjs';
 const PLAN = '# Plan\n\n' + 'A fact that was checked in the source. '.repeat(15),
@@ -259,6 +260,14 @@ test('it stops, survives a restart, asks, and goes on without what does not work
   );
   assert.match(s.steps('Plan').at(-1).prompt, /written by hand/);
   assert.match(x.status, /has finished\. 2 to record/);
+  // Finishing one with its recordings can be stopped, and goes on; without recordings it waits again
+  const v = x.videos[0];
+  await s.act('schedule.answer', { id: v.run, text: '' });
+  await s.act('series.stop', { id });
+  assert.deepEqual([(await s.get(id)).phase, (await s.get(id)).videos[0].state], ['done', 'stopped']);
+  await assert.rejects(s.act('series.stop', { id }), /not being made/);
+  await s.act('series.continue', { id });
+  await s.at(id, x => x.videos[0].state === 'to record', 'waits for the voice again');
 });
 test('wrong orders, a folder that is removed, one video at each time', async () => {
   const s = await studio(),
@@ -282,4 +291,44 @@ test('wrong orders, a folder that is removed, one video at each time', async () 
   assert.deepEqual([x.group, x.gone], ['needs', true]);
   x = await s.act('series.folder', { id, folder: 'Coffee' });
   assert.equal(x.gone, undefined);
+});
+const fault = { video: 1, problem: 'Says that water boils at 90', change: 'It boils at 100 degrees' };
+test('a finished video with a generated voice is corrected and made again', async () => {
+  const s = await studio({ 'Fits the series': [fits(), fits(fault)] }, { 'limits.amount': 5 });
+  const id = await s.add({
+    voice: 'openrouter',
+    options: { 'voice.model': 'acme/say', 'voice.voice': 'anna', size: 720 },
+  });
+  await s.at(id, review, 'the plan');
+  await s.act('series.start', { id });
+  let x = await s.at(id, x => x.videos[0].state === 'ready', 'the first video');
+  const f = s.video(x.videos[0].project) + '/output/final.mp4',
+    was = fs.statSync(f).mtimeMs;
+  x = await s.at(id, x => done(x) || x.questions.length, 'the end');
+  assert.equal(x.phase, 'done', JSON.stringify(x.questions));
+  assert.deepEqual([x.ready, x.total, x.status, x.notes.length], [2, 2, 'Complete', 0]);
+  assert.match(fs.readFileSync(s.video(x.videos[0].project) + '/SCRIPT.md', 'utf8'), /corrected/);
+  assert.ok(fs.statSync(f).mtimeMs > was, 'the finished video was made again');
+  assert.ok(x.spent > 0);
+});
+test('a video of the job stays as it is once the user has recorded in it', async () => {
+  const s = await studio({
+    'Fits the series': [fits(), fits(fault)],
+    Script: [{ write: { 'SCRIPT.md': SCRIPT } }, { wait: 4000, write: { 'SCRIPT.md': SCRIPT } }],
+  });
+  const id = await s.add();
+  await s.at(id, review, 'the plan');
+  await s.act('series.start', { id });
+  let x = await s.at(id, x => x.videos[0].state === 'to record' && x.now?.stage === 'Script', 'the second begins');
+  const n = x.videos[0].project;
+  fs.mkdirSync(s.video(n) + '/assets', { recursive: true });
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=d=2', s.video(n) + '/assets/me.wav']);
+  await s.act('voice.upload', { project: n, file: 'assets/me.wav', scene: 1, sentence: 1 });
+  x = await s.at(id, done, 'the end');
+  assert.equal(s.steps('Correction').length, 0);
+  assert.deepEqual(
+    x.notes.map(n => [n.project, n.change]),
+    [[n, 'It boils at 100 degrees']],
+  );
+  assert.match(fs.readFileSync(s.video(n) + '/SCRIPT.md', 'utf8'), /calm/);
 });

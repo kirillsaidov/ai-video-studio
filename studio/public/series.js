@@ -247,11 +247,15 @@ export function seriesCards({ btn, row, question, record, does, correct, log }) 
         }),
       );
     }
-    if (s.phase === 'stopped' || s.questions.some(q => q.state === 'failed'))
+    if (
+      s.phase === 'stopped' ||
+      s.questions.some(q => q.state === 'failed') ||
+      s.videos.some(v => v.state === 'stopped')
+    )
       h.append(btn('Continue', () => does('series.continue', { id: s.id }), 'primary'));
-    if (!['done', 'stopped', 'review'].includes(s.phase))
+    if (s.now || !['done', 'stopped', 'review'].includes(s.phase))
       h.append(btn('Stop', () => does('series.stop', { id: s.id })));
-    if (['done', 'stopped', 'review'].includes(s.phase))
+    if (!s.now && ['done', 'stopped', 'review'].includes(s.phase))
       h.append(
         btn('Remove', async () => {
           if (

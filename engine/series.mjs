@@ -169,7 +169,7 @@ export const plan = (id, { thread, videos, wish }) =>
     }
     if (!s.videos.length) throw Error('There is no plan yet.');
     if (['done', 'final'].includes(s.phase)) throw Error('Every video is made. Add more videos to the series first.');
-    if (s.phase === 'plan') throw Error('The AI is writing the plan. Wait until it is ready.');
+    if ((s.was || s.phase) === 'plan') throw Error('The AI is writing the plan. Wait until it is ready.');
     if (thread !== undefined) s.thread = text(thread, 'The thread', 1, 4000);
     if (videos === undefined) return;
     if (!Array.isArray(videos) || !videos.length || videos.length > 200) throw Error('Give the list of videos.');
@@ -211,13 +211,18 @@ export const extend = (id, { count: n, brief }) =>
     say(s, `${s.count} more video${s.count === 1 ? '' : 's'}.`);
   });
 export async function stop(id) {
+  // After the series is complete, a video whose recordings are there may still be finished
+  const live = runsOf(id).filter(r => ['queued', 'running'].includes(r.state));
   await change(id, s => {
-    if (['done', 'stopped'].includes(s.phase)) throw Error('This series is not being made.');
-    s.was = s.phase;
-    s.phase = 'stopped';
+    if (['done', 'stopped'].includes(s.phase)) {
+      if (!live.length) throw Error('This series is not being made.');
+    } else {
+      s.was = s.phase;
+      s.phase = 'stopped';
+    }
     say(s, 'Stopped.');
   });
-  return runsOf(id).filter(r => ['queued', 'running'].includes(r.state));
+  return live;
 }
 export async function resume(id) {
   const stuck = runsOf(id).filter(r => ['stopped', 'failed'].includes(r.state) && !left(load(id), r));
