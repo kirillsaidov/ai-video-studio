@@ -1,0 +1,177 @@
+// Every design as it appears on the page, light and dark: what is chosen can be told from the rest, and all of it can be read.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import { studio, browser, ready, sleep, ROOT } from './helpers.mjs';
+const s = await studio();
+after(() => s.close());
+const act = async (a, x) => {
+  const r = await s.api('do/' + a, x);
+  if (r.error) throw Error(r.error);
+  return r;
+};
+await act('projects.create', { name: 'one' });
+fs.writeFileSync(
+  s.video('one') + '/SCRIPT.md',
+  '## 1. One\n\nHi everyone. This is the second sentence.\n\n## 2. Two\n\nAnd this is the second scene.\n',
+);
+fs.writeFileSync(s.video('one') + '/scenes.js', 'scene(c=>{c.add("<b>One</b>")});\nscene(c=>{c.add("<b>Two</b>")});\n');
+await act('settings.set', { name: 'schedule.on', value: true });
+await act('timeline.edit', { project: 'one', operations: [{ op: 'title', text: 'T', time: 0 }] });
+const DESIGNS = [
+  ...new Set(
+    [
+      ...fs
+        .readFileSync(ROOT + '/studio/public/themes.css', 'utf8')
+        .matchAll(/\[data-design='(\w+)'\]\[data-mode='\w+'\] \{\s*color-scheme/g),
+    ].map(m => m[1]),
+  ),
+];
+// Runs in the page. The color behind an element is made of everything below it, also when it lets light through.
+const look = wanted => {
+  const x = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', {
+      willReadFrequently: true,
+    }),
+    rgba = c => {
+      x.clearRect(0, 0, 1, 1);
+      x.fillStyle = c;
+      x.fillRect(0, 0, 1, 1);
+      const d = x.getImageData(0, 0, 1, 1).data;
+      return [d[0], d[1], d[2], d[3] / 255];
+    },
+    over = (a, b) => a.slice(0, 3).map((v, i) => v * a[3] + b[i] * (1 - a[3])),
+    // The colors of a gradient, from the first to the last
+    stops = e =>
+      [...getComputedStyle(e).backgroundImage.matchAll(/(?:rgba?|color|oklab|oklch)\([^()]*\)/g)].map(m => rgba(m[0])),
+    back = (e, own) => {
+      const l = [];
+      for (let p = e; p; p = p.parentElement)
+        l.unshift(rgba(getComputedStyle(p).backgroundColor), ...(p === e && own ? [] : stops(p).slice(-1)));
+      return l.reduce((b, a) => over(a, b), [255, 255, 255]);
+    },
+    behind = e => (stops(e).length ? stops(e).map(a => over(a, back(e, true))) : [back(e)]),
+    lum = c => {
+      const v = c.map(q => q / 255).map(q => (q <= 0.03928 ? q / 12.92 : ((q + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    },
+    ratio = (a, b) => {
+      const [p, q] = [lum(a), lum(b)].sort((a, b) => b - a);
+      return (p + 0.05) / (q + 0.05);
+    },
+    mark = e => {
+      const c = getComputedStyle(e);
+      return [back(e).map(Math.round), c.color, c.boxShadow, c.outlineStyle + c.outlineColor].join('|');
+    };
+  const bad = [];
+  for (const [name, on, off] of wanted) {
+    const e = [...document.querySelectorAll(on)].filter(e => e.checkVisibility());
+    if (!e.length) {
+      bad.push(name + ' is not there');
+      continue;
+    }
+    for (const q of e.slice(0, 4)) {
+      const c = Math.min(...behind(q).map(b => ratio(over(rgba(getComputedStyle(q).color), b), b)));
+      if (c < 4.5) bad.push(`${name}: text ${c.toFixed(1)}`);
+    }
+    const o = off && [...document.querySelectorAll(off)].find(e => e.checkVisibility());
+    if (o && mark(o) === mark(e[0])) bad.push(name + ' looks like one that is not chosen');
+  }
+  return bad;
+};
+const each = async (p, wanted, shot) => {
+  const bad = [];
+  for (const d of DESIGNS)
+    for (const m of ['light', 'dark']) {
+      await p.evaluate(([d, m]) => Object.assign(document.documentElement.dataset, { design: d, mode: m }), [d, m]);
+      await sleep(250); // colors change softly
+      bad.push(...(await p.evaluate(look, wanted)).map(b => `${d} ${m}: ${b}`));
+      if (shot) await p.shot(`${shot}-${d}-${m}`);
+    }
+  assert.deepEqual(bad, []);
+};
+test('there are sixteen designs', () => assert.equal(DESIGNS.length, 16));
+test('a project: tabs, scenes and tracks', async () => {
+  const { p, close } = await browser(s.url + '/#/one', { side: true });
+  try {
+    await ready(p);
+    await each(
+      p,
+      [
+        ['the open tab', '#views [aria-selected=true]', '#views [aria-selected=false]'],
+        ['the chosen scene', '.scene.on > button', '.scene:not(.on) > button'],
+        ['the chosen sentence', '.lines .at button', '.lines li:not(.at) button'],
+        ['a button', '#top button:not(.primary, .iconbtn, :disabled)'],
+      ],
+      'd-record',
+    );
+    await p.click('[data-view=tracks]');
+    await p.locator('#film .block.title').click();
+    await each(
+      p,
+      [
+        ['the chosen track', '#film .names .name.chosen', '#film .names .name:not(.chosen)'],
+        ['the chosen thing', '#film .block.on', '#film .block:not(.on)'],
+        ['buttons of the tracks', '#film .tools button:not(:disabled)'],
+      ],
+      'd-tracks',
+    );
+  } finally {
+    await close();
+  }
+});
+test('a project: menus and dialogs', async () => {
+  const { p, close } = await browser(s.url + '/#/one');
+  try {
+    await ready(p);
+    await p.click('[data-view=tracks]');
+    await p.locator('#film .block.title').click({ button: 'right' });
+    await p.waitForSelector('.menu');
+    await each(p, [['an entry of the menu', '.menu button:not(:disabled,[aria-disabled=true])']], 'd-menu');
+    await p.keyboard.press('Escape');
+    await p.click('#versionsbtn button');
+    await p.waitForSelector('dialog[open]');
+    await each(p, [['a dialog', 'dialog h2, dialog p, dialog button:not(:disabled)']], 'd-dialog');
+  } finally {
+    await close();
+  }
+});
+test('an order for a video: chosen days, dates and rules, and lists to choose from', async () => {
+  const { p, close } = await browser(s.url + '/#schedule');
+  try {
+    await p.click('text="New order"');
+    await p.waitForSelector('.order');
+    await p.evaluate(() => {
+      // The parts of a rule as the page draws them, without going through every rule
+      const b = (n, on) => {
+        const e = document.createElement('button');
+        e.textContent = n;
+        e.type = 'button';
+        e.setAttribute('aria-pressed', on);
+        return e;
+      };
+      for (const c of ['toggles', 'days', 'seg']) {
+        const d = document.createElement('div');
+        d.className = c + ' tried';
+        d.append(b('1', true), b('2', false));
+        document.querySelector('.order').prepend(d);
+      }
+    });
+    await each(
+      p,
+      ['toggles', 'days', 'seg'].map(c => [
+        `chosen in ${c}`,
+        `.${c}.tried [aria-pressed=true]`,
+        `.${c}.tried [aria-pressed=false]`,
+      ]),
+      'd-order',
+    );
+    await p.locator('.order .pickbtn').first().click();
+    await p.waitForSelector('.options li');
+    await each(p, [
+      ['the chosen entry of a list', '.options li[aria-selected=true]', '.options li:not([aria-selected=true])'],
+      ['an entry of a list', '.options li:not([aria-disabled=true])'],
+    ]);
+  } finally {
+    await close();
+  }
+});

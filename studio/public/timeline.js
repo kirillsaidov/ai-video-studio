@@ -101,6 +101,8 @@ export function timeline(A) {
   };
   // ---- state
   async function reload() {
+    // What is being dragged must not be drawn anew under the pointer
+    while (tl.dragging) await new Promise(r => setTimeout(r, 60));
     if (!A.P) return;
     const n = A.P.name,
       [x, f] = await Promise.all([
@@ -152,7 +154,13 @@ export function timeline(A) {
   }
   // One change after the other: quick changes, such as arrow keys on a slider, must not overtake each other
   let line = Promise.resolve();
-  const edit = (...a) => (line = line.catch(() => {}).then(() => change(...a)));
+  let waiting = 0;
+  const edit = (...a) => {
+    waiting++;
+    line = line.catch(() => {}).then(() => change(...a));
+    line.catch(() => {}).then(() => waiting--);
+    return line;
+  };
   async function change(ops, pickNew) {
     if (!A.P || !tl.V) return;
     if (tl.playing) stop();
@@ -639,6 +647,14 @@ export function timeline(A) {
     get recording() {
       return !!tl.rec;
     },
+    get waiting() {
+      return waiting > 0;
+    },
+    // When all changes, and a voice-over that was just recorded, have arrived
+    async settled() {
+      await tl.saving;
+      await line.catch(() => {});
+    },
     key,
     get problems() {
       return tl.V?.problems || [];
@@ -649,6 +665,7 @@ export function timeline(A) {
     get busy() {
       return (
         tl.playing ||
+        tl.dragging ||
         (!!document.activeElement?.closest('.props')?.contains(document.activeElement) &&
           /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) ||
         !!root.querySelector('.libbody textarea')

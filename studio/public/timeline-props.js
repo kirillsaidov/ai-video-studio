@@ -1,5 +1,5 @@
 // Tracks: the properties of what is chosen, and recording a voice-over
-import { LINES, clock, layout } from '/engine/layout.mjs';
+import { LINES, clock, fadesOf, layout } from '/engine/layout.mjs';
 import { startTake } from '/studio/take.js';
 export function properties(tl) {
   const {
@@ -260,8 +260,10 @@ export function properties(tl) {
     };
     const fades = () => {
       const sec = v => (v ? v + ' s' : 'None');
-      range('Fades in', 'fadeIn', 0, 15, 0.1, 0, sec);
-      range('Fades out', 'fadeOut', 0, 15, 0.1, 0, sec);
+      const most = Math.max(1, Math.min(60, Math.ceil(o.end - o.start))),
+        { a, z } = fadesOf(o);
+      range('Fades in', 'fadeIn', 0, most, 0.05, a, sec);
+      range('Fades out', 'fadeOut', 0, most, 0.05, z, sec);
     };
     p.append(el('h3', '', o.type ? (o.type === 'shape' ? SHAPES[o.shape] : KINDS[o.type]) : o.src));
     const m = media(o.src);
@@ -584,8 +586,14 @@ export function properties(tl) {
     m.take = null;
     props();
     note('Saving.');
+    const n = A.P?.name;
+    await (tl.saving = keep(k, n));
+  }
+  async function keep(k, n) {
     try {
       const r = await k.finish();
+      A.unsaved(null);
+      if (A.P?.name !== n) return;
       await reload();
       note(
         r.loose
@@ -596,7 +604,8 @@ export function properties(tl) {
         r.loose || k.peak < 0.002,
       );
     } catch (e) {
-      note(e.message, true);
+      A.unsaved({ why: e.message, again: () => (tl.saving = keep(k, n)) });
+      if (A.P?.name === n) note(e.message, true);
     }
   }
   return { finish, props };

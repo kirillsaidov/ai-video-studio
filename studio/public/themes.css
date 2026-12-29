@@ -880,6 +880,26 @@
 [data-design='sketch'] {
   --r: 14px;
 }
+/* All surfaces of Contrast have one color, so what is chosen or under the pointer gets another one */
+html[data-design='contrast']
+  :is(.scene.on > button, .options li.at, #film .media button.on, #film .media button:hover) {
+  background: var(--hover);
+}
+html[data-design='contrast']
+  :is(
+    [aria-pressed='true']:not(.iconbtn, .designs button),
+    [role='tab'][aria-selected='true'],
+    #views [aria-selected='true']
+  ) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+html[data-design='contrast'] .chips button[aria-pressed='true'] small {
+  color: var(--on-accent);
+}
+html[data-design='contrast'] :is(.scene.on > button, .options li[aria-selected='true']) {
+  box-shadow: inset 4px 0 0 var(--accent);
+}
 /* Glass: panels like frosted glass over soft light */
 [data-design='glass'] {
   --shadow: 0 18px 50px #1a2a5a40;
@@ -897,7 +917,7 @@ html[data-design='glass']
   backdrop-filter: blur(18px) saturate(1.4);
   border-color: color-mix(in srgb, var(--edge) 35%, transparent);
 }
-html[data-design='glass'] :is(.pop, dialog) {
+html[data-design='glass'] body :is(.pop, dialog) {
   background-color: color-mix(in srgb, var(--panel) 92%, transparent);
 }
 html[data-design='glass']
@@ -906,7 +926,11 @@ html[data-design='glass']
     inset 0 1px 0 #ffffff40,
     0 1px 2px #0002;
 }
+/* Away from the color of the text, so that it stays readable */
 html[data-design='glass'] button.primary {
+  background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 88%, #000));
+}
+html[data-design='glass'][data-mode='dark'] button.primary {
   background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
 }
 html[data-design='glass'] :is(button, a.button):not(.iconbtn, .block, .path, .bare, [role='menuitem'], .shot) {
@@ -1116,7 +1140,7 @@ html[data-design='console']
     .mark,
     .days button
   ) {
-  background-image: linear-gradient(180deg, #ffffff38, #ffffff00 45%, #00000024);
+  background-image: linear-gradient(180deg, #ffffff38, #ffffff00 45%, #00000014);
   box-shadow:
     inset 0 1px 0 #ffffff50,
     0 1px 0 #0009,
@@ -1201,4 +1225,10 @@ html[data-design='sketch'] .tunes li {
 html[data-design='sketch'] :is(input:not([type='range'], [type='checkbox'], [type='radio']), textarea) {
   border-color: var(--ink);
   border-radius: 12px 6px 14px 5px / 6px 14px 5px 12px;
+}
+
+/* Chosen days and dates look the same in every design */
+html[data-design] body :is(.toggles, .days) button[aria-pressed='true'] {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
 }

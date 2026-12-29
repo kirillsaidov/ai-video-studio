@@ -17,7 +17,8 @@ export function versionList(app) {
   async function keepVersion(name) {
     if (!app.P) return;
     try {
-      await app.ui.flush();
+      const wrong = await app.finishAll();
+      if (wrong.length) throw Error(wrong.join(' '));
       const n = app.P.name;
       await app.act('versions.save', { project: n, ...(name ? { name } : {}) });
       app.P.saved = (await api(`projects/${n}/version`)).saved;
@@ -31,6 +32,7 @@ export function versionList(app) {
     const n = app.P.name;
     if (app.mode !== 'idle') app.stop();
     app.film.stop();
+    await app.finishAll();
     await app.act('versions.restore', { project: n, version: v?.id });
     if (app.P?.name !== n) return;
     refresh(await api('projects/' + n));

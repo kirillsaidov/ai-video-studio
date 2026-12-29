@@ -52,8 +52,13 @@ export function projectPage(app) {
     }
     form.append(r);
     form.oninput = () => (form.dataset.typed = '1');
-    form.onsubmit = async e => {
+    // Like everything else it is saved by itself, as soon as a field is left
+    form.onchange = () => save2().catch(() => {});
+    form.onsubmit = e => {
       e.preventDefault();
+      save2().catch(() => {});
+    };
+    const save2 = (form.save = async () => {
       note.className = 'note';
       try {
         const pictures = [...form.querySelectorAll('input:checked')].map(i => i.value);
@@ -77,8 +82,9 @@ export function projectPage(app) {
       } catch (x) {
         note.className = 'note bad';
         note.textContent = x.message;
+        throw x;
       }
-    };
+    });
     at.replaceChildren(form);
     enhance(at);
   }
@@ -153,5 +159,6 @@ export function projectPage(app) {
     box.replaceChildren(w);
     lookOf(n, looks);
   }
-  return { about2 };
+  const saveLook = () => $('project').querySelector('form[data-typed]')?.save();
+  return { about2, saveLook };
 }

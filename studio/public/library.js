@@ -509,7 +509,7 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
           run: () => archiveAll(l, at.state !== 'archived'),
         },
         null,
-        { text: 'Delete', danger: true, run: () => trashAll(l) },
+        { text: 'Delete', keys: 'Delete', danger: true, run: () => trashAll(l) },
       ]);
     }
     const d = project(p);

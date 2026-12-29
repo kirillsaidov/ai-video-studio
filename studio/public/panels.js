@@ -467,7 +467,7 @@ export function panels(A) {
     }
     if (A.P?.name !== n) return;
     // Nothing is drawn again while nothing changed, so what plays keeps playing and what is typed stays
-    const sig = JSON.stringify([n, x.pieces, A.P.music, A.P.speech]);
+    const sig = JSON.stringify([n, x.pieces, A.P.music, A.P.speech, A.cursor()]);
     if (tunes?.sig === sig && box.childElementCount > 1) return;
     tunes = { project: n, sig, ...x };
     drawMusic(box);
@@ -750,7 +750,7 @@ export function panels(A) {
           ),
           btn(`Put at the cursor (${say(at)})`, () =>
             put(
-              { time: at, ...(p.seconds ? { seconds: p.seconds } : {}) },
+              { time: A.cursor(), ...(p.seconds ? { seconds: p.seconds } : {}) },
               'It lies on the music track. Move it there.',
             ),
           ),
@@ -882,6 +882,12 @@ export function panels(A) {
   }
   return {
     flush: () => put(),
+    // Leaving without saving: what was typed must not reach the next project
+    drop() {
+      clearTimeout(later);
+      dirty = new Set();
+      put = async () => {};
+    },
     speakOver(o) {
       over = o;
       openSpeak();

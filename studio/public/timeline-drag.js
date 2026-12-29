@@ -38,11 +38,26 @@ export function drags(tl) {
       stop: () => cancelAnimationFrame(raf),
     };
   }
+  // From the first press until everything that listens to the release has run
+  for (const x of [tracks, names]) x.addEventListener('pointerdown', () => (tl.dragging = true), true);
+  for (const k of ['pointerup', 'pointercancel'])
+    addEventListener(k, () => setTimeout(() => (tl.dragging = false)), true);
   function drag(e, o, b) {
     if (e.button) return;
     e.preventDefault();
     b.focus({ preventScroll: true });
     if (tl.playing) tl.stop();
+    if (e.pointerType === 'touch' && tl.several) {
+      // A finger that is held or scrolls does not mean this one
+      const x = e.clientX,
+        y = e.clientY;
+      b.onpointerup = v => {
+        b.onpointerup = b.onpointercancel = null;
+        if (!tl.held && Math.hypot(v.clientX - x, v.clientY - y) < 10) choose(o.id, false, true);
+      };
+      b.onpointercancel = () => (b.onpointerup = b.onpointercancel = null);
+      return;
+    }
     if (e.shiftKey || e.ctrlKey || e.metaKey || tl.several) return choose(o.id, false, true);
     const r = b.getBoundingClientRect(),
       x0 = at(e),
@@ -151,6 +166,7 @@ export function drags(tl) {
     b.onpointerup = v => {
       end();
       if (!moved) {
+        if (tl.held) return; // the menu opens, for everything that is chosen
         choose(o.id);
         return tl.seek(Math.max(o.start, Math.min(o.end - 0.02, at(v))));
       }
@@ -237,6 +253,7 @@ export function drags(tl) {
   }
   // On an empty place: a click moves the cursor there, dragging draws a frame that chooses what it touches
   scroll.onpointerdown = e => {
+    scroll.onclick = null; // a finger that scrolled left it behind
     if (e.button || !tl.L?.clips.length || e.target.closest('.block,.mark') || !tracks.contains(e.target)) return;
     const ruler = e.target.closest('.ruler'),
       seek = v => tl.seek(at(v));
@@ -373,7 +390,7 @@ export function drags(tl) {
     f.ondblclick = rename;
     f.onkeydown = e => {
       if (e.key === 'Enter') tl.seek(m.at);
-      if (e.key !== 'Delete') return;
+      if (!['Delete', 'Backspace'].includes(e.key)) return;
       e.preventDefault();
       e.stopPropagation();
       go({ op: 'mark-remove', id: m.id });
@@ -384,7 +401,7 @@ export function drags(tl) {
       whenUp(e, () =>
         menu(point(e, f), [
           { text: 'Rename', run: rename },
-          { text: 'Delete marker', danger: true, run: () => go({ op: 'mark-remove', id: m.id }) },
+          { text: 'Delete marker', keys: 'Delete', danger: true, run: () => go({ op: 'mark-remove', id: m.id }) },
         ]),
       );
     };

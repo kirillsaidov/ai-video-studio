@@ -348,11 +348,18 @@ export function recording(app) {
       const t = mic.take,
         at = app.mode === 'record' && run ? run.from + mic.ctx.currentTime - run.t0 : null;
       mic.take = null;
-      if (at !== null)
-        app.keeping = t.finish(at).then(
-          () => toast('The recording was saved.'),
-          e => toast(e.message, true),
-        );
+      const keep = () =>
+        (app.keeping = t.finish(at).then(
+          () => {
+            app.unsaved = null;
+            toast('The recording was saved.');
+          },
+          e => {
+            app.unsaved = { why: e.message, again: keep };
+            toast(e.message, true);
+          },
+        ));
+      if (at !== null) keep();
       else t.cancel();
     }
     app.mode = 'idle';

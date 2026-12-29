@@ -1423,6 +1423,7 @@ legend {
 }
 .scene.on > button {
   background: var(--panel);
+  box-shadow: inset 3px 0 0 var(--accent);
   font-weight: 600;
 }
 .scene .n {
@@ -1468,6 +1469,7 @@ legend {
 }
 .lines .at button {
   background: var(--raise);
+  box-shadow: inset 3px 0 0 var(--accent-ink);
   color: var(--ink);
 }
 .lines small {

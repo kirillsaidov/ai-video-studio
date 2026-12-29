@@ -42,10 +42,33 @@ const app = {
 // mode: idle | play | count | record | save
 // Requests that change the project are counted, so the top bar can say whether everything is saved
 const CHANGES =
-  /^projects\/[^/]+\/(edit|settings|publish|scenes\/|takes|over\/|files\/upload|media\/|transcripts\/|text)|^do\/(timeline\.edit|voice\.(edit|remove|undo|upload)|text\.write|project\.set|music\.use|files\.(rename|delete)|media\.)/;
+  /^projects\/[^/]+\/(edit|settings|publish|scenes\/|takes|over\/|files\/upload|media\/|transcripts\/|text)|^do\/(timeline\.edit|voice\.(edit|remove|undo|upload)|text\.write|project\.set|publish\.set|look\.set|music\.use|files\.(rename|delete)|media\.)/;
 
 // The studio keeps times in UTC. It learns the zone of this browser for what it calculates or writes itself.
 const ZONE = here();
+// Which values a request changes, without what it writes into them
+const about = o => {
+    const names = (v, at) =>
+      v && typeof v === 'object' && !Array.isArray(v)
+        ? Object.keys(v).map(k => names(v[k], at + '.' + k))
+        : /\.(file|id|name|scene|sentence)$/.test(at)
+          ? at + '=' + v
+          : at;
+    try {
+      return String(names(JSON.parse(o.body), ''));
+    } catch {
+      return '';
+    }
+  },
+  again = async () => {
+    app.again = true;
+    try {
+      for (const [url, opt] of app.failed.splice(0))
+        await api(url, opt).catch(e => e.refused && toast(e.message, true));
+    } finally {
+      app.again = false;
+    }
+  };
 async function api(url, opt = {}) {
   const w = opt.method && opt.method !== 'GET' && CHANGES.test(url);
   if (w) {
@@ -60,9 +83,12 @@ async function api(url, opt = {}) {
     if (r.status === 401 && me?.user) location.reload();
     // A change that was refused is not on the page either. One that could not be saved is.
     if (!r.ok) throw Object.assign(Error(x.error), { refused: r.status < 500 });
+    // Failed changes that this one replaces are done with; the others are sent once more, now that the studio answers
     if (w) {
-      app.unwritten = '';
-      app.failed = [];
+      const same = about(opt);
+      app.failed = app.failed.filter(([u, o]) => u !== url || about(o) !== same);
+      if (!app.failed.length) app.unwritten = '';
+      else if (!app.again) again();
     }
     return x;
   } catch (e) {
@@ -141,13 +167,26 @@ app.lineAt = lineAt;
 // ---------- pages
 // Leaving a project is silent, because everything is saved: what changed becomes a version in passing.
 // A question comes only while a recording runs, or if something could not be saved.
+// What is still being typed or on its way is saved first. Answers what could not be saved.
+async function finishAll() {
+  const e = document.activeElement;
+  if (e?.matches?.('input,textarea,select') && !e.closest('#term,#side')) e.blur();
+  const wrong = [];
+  for (const f of [() => app.keeping, film.settled, () => ui.flush(), () => app.saveLook()])
+    await Promise.resolve()
+      .then(f)
+      .catch(e => wrong.push(e.message));
+  for (let i = 0; i < 100 && app.writing; i++) await new Promise(r => setTimeout(r, 50));
+  return wrong;
+}
+app.finishAll = finishAll;
 async function mayLeave() {
   const old = app.P,
     to = location.hash,
     here = () => app.P?.name === old.name,
     stay = () => (history.replaceState(null, '', '#/' + old.name), false);
   if (!old || decodeURIComponent(to.replace(/^#\/?/, '')) === old.name) return true;
-  if (app.mode === 'record') {
+  if (app.mode === 'record' || film.recording) {
     stay();
     const go = await choose('What you said so far is kept if you leave.', {
       title: 'You are recording',
@@ -156,18 +195,21 @@ async function mayLeave() {
         ['stay', 'Stay'],
       ],
     });
-    if (go === 'stay') return false;
+    if (go === 'stay') return stay(); // also if the address was changed behind the question
   }
   if (app.mode !== 'idle' && app.mode !== 'save') stop(true);
+  film.stop();
   for (;;) {
-    await Promise.allSettled([app.keeping, ui.flush()]);
+    const wrong = await finishAll();
     if (!here()) return true;
-    if (!app.unsaved && !app.failed.length) break;
+    if (!app.unsaved && !app.failed.length && !wrong.length) break;
     stay();
     const a = await choose(
       app.unsaved
         ? `Your last recording could not be saved. ${app.unsaved.why || ''}`
-        : `Your last ${app.failed.length === 1 ? 'change was' : app.failed.length + ' changes were'} not saved. ${app.unwritten}`,
+        : !app.failed.length
+          ? wrong.join(' ')
+          : `Your last ${app.failed.length === 1 ? 'change was' : app.failed.length + ' changes were'} not saved. ${app.unwritten}`,
       {
         title: 'Not everything is saved',
         answers: [
@@ -177,14 +219,17 @@ async function mayLeave() {
         ],
       },
     );
-    if (a === 'stay') return false;
+    if (a === 'stay') return stay();
     if (a === 'go') {
       app.unsaved = null;
       app.failed = [];
+      app.unwritten = '';
+      ui.drop();
+      $('project').querySelector('form[data-typed]')?.remove();
       break;
     }
-    if (app.unsaved) await keepTake(app.unsaved);
-    for (const [url, opt] of app.failed.splice(0)) await api(url, opt).catch(() => {});
+    if (app.unsaved) await (app.unsaved.again ? app.unsaved.again() : keepTake(app.unsaved));
+    await again();
   }
   if (old.saved?.changed) await act('versions.save', { project: old.name, auto: true }).catch(() => {});
   app.P = null;
@@ -610,7 +655,18 @@ addEventListener('keydown', e => {
   }
 });
 addEventListener('beforeunload', e => {
-  if (app.mode === 'record' || app.mode === 'save' || app.unsaved || app.writing) e.preventDefault();
+  if (
+    app.mode === 'record' ||
+    app.mode === 'save' ||
+    app.unsaved ||
+    app.writing ||
+    app.failed.length ||
+    film.recording ||
+    film.waiting ||
+    ui.busy() ||
+    $('project').querySelector('form[data-typed]')
+  )
+    e.preventDefault();
 });
 
 // ---------- reload when Claude or an editor changes the script or the scenes
@@ -670,6 +726,10 @@ const film = timeline({
   },
   get P() {
     return app.P;
+  },
+  // A voice-over that could not be saved, or null when it was
+  unsaved(x) {
+    if (x || app.unsaved?.again) app.unsaved = x;
   },
   took(x) {
     if (x.name === app.P?.name) app.P = x;
@@ -767,7 +827,7 @@ function view(v) {
   if (!app.P) return;
   if (v === 'tracks') film.open().catch(e => toast(e.message, true));
   if (v === 'media') media.open();
-  if (v === 'project') about2();
+  if (v === 'project' && !$('project').querySelector('form[data-typed]')) about2();
   if (v === 'record') barWave();
   ui.show();
 }
@@ -802,7 +862,7 @@ document.querySelectorAll('[data-view]').forEach(b => {
     no();
   };
 });
-const { about2 } = share(projectPage(app));
+const { about2, saveLook } = share(projectPage(app));
 
 // ---------- light and dark, and who is signed in
 const MODES = [
