@@ -1207,6 +1207,9 @@ export const ACTIONS = {
     right: 'schedule',
     in: { id: 'text* The id from schedule.list', text: 'text The answer' },
     run: async x => {
+      const r = R.load(x.id);
+      if (r.series && r.question?.need !== 'recordings' && Series.load(r.series).phase === 'stopped')
+        throw Error('This series is stopped. Continue the series first.');
       await R.answer(x.id, x.text);
     },
   },

@@ -51,7 +51,7 @@ export const HELP = `{"title":"D for beginners","brief":"What the whole series i
   folder: an existing folder is continued, with what its videos cover; a new one is made
   count: how many videos to make now, 1 to ${MOST}
   start: {"type":"now"} or {"type":"once","at":"2027-01-05T09:00"}, when the work begins with the plan
-  pace: without it one video after another; or a rule that repeats, such as {"type":"repeat","times":["09:00"],"weekdays":[1]}, for one video each time
+  pace: without it one video after another; or a rule that repeats, such as {"type":"repeat","times":["09:00"],"weekdays":[1]}, for one video each time. It has no end of its own: count says how many
   kind, format, repo, footage, assistant, voice and options are the same as in an order for one video (see schedule.add) and count for every video.
   When a folder is continued, options that are left out are those of its last video.`;
 const text = (v, what, least, most) => {
@@ -97,6 +97,9 @@ export async function add(x) {
     was = folderNow(name),
     old = was ? defaults(was) : { videos: 0 };
   if (order.when) throw Error('A series has "start" and "pace" instead of "when".');
+  // A model and a voice belong to their service
+  const says = order.voice || order.options?.voice;
+  if (says && old.videos && says !== old.voice) for (const k of ['voice.model', 'voice.voice']) delete old.options[k];
   const o = R.clean(
     old.videos
       ? {
@@ -127,6 +130,9 @@ export async function add(x) {
   if (pace) {
     s.pace = When.clean(pace, home());
     if (!When.repeats(s.pace)) throw Error('"pace" is a rule that repeats, or is left out.');
+    // The number of videos is the end
+    delete s.pace.until;
+    delete s.pace.count;
   }
   return locked(() => {
     fs.mkdirSync(DIR(), { recursive: true });
@@ -302,6 +308,8 @@ const TEXTS = ['SCRIPT.md', 'PLAN.md', 'scenes.js', 'publish.json'];
 function material(s, r) {
   const at = L.dir(r.project) + '/build/series',
     l = earlier(s, r);
+  // Its numbers count for this run, also when a video is deleted meanwhile
+  r.order = l.map(x => x.project);
   fs.rmSync(at, { recursive: true, force: true });
   fs.mkdirSync(at, { recursive: true });
   for (const x of l) {
@@ -361,19 +369,15 @@ export function brief(r) {
   if (r.task === 'fix')
     return `You are correcting one video of a series, without a person watching. Follow the make-series and make-video skills. Change only what is asked.\n\n${head(s)}`;
   const i = s.videos.findIndex(v => v.id === r.video),
-    v = s.videos[i];
+    v = s.videos[i],
+    later = s.videos.slice(i + 1).filter(v => !v.skipped);
+  r.later = later.map(v => v.id);
   return `You are making one video of a series, without a person watching. Follow the make-series and make-video skills.\n\n${head(s)}${all}
 THIS VIDEO, NUMBER ${l.length + 1}
 ${about(v, l.length + 1)}
 
 VIDEOS AFTER THIS
-${
-  s.videos
-    .slice(i + 1)
-    .filter(v => !v.skipped)
-    .map((v, k) => about(v, l.length + 2 + k))
-    .join('\n') || 'This is the last one for now.'
-}
+${later.map((v, k) => about(v, l.length + 2 + k)).join('\n') || 'This is the last one for now.'}
 `;
 }
 const read = (r, f) => {
@@ -419,7 +423,7 @@ const planOf = r => {
 };
 const findingsOf = r => {
   const x = read(r, 'notes/series-check.json'),
-    l = earlier(load(r.series), r);
+    l = (r.order || []).map((project, i) => ({ project, n: i + 1 }));
   if (!Array.isArray(x.findings)) throw Error('notes/series-check.json needs "findings", a list; empty when all fits.');
   return x.findings.slice(0, 30).map((f, i) => {
     const e = l.find(y => y.n === +f?.video);
@@ -437,8 +441,7 @@ const findingsOf = r => {
 const notesOf = r => {
   const x = read(r, 'notes/series.json'),
     s = load(r.series),
-    first = earlier(s, r).length + 1,
-    i = s.videos.findIndex(v => v.id === r.video),
+    first = (r.order || []).length + 1,
     c = {
       covered: strings(x.covered, 'covered'),
       terms: strings(x.terms, 'terms', 80),
@@ -448,18 +451,21 @@ const notesOf = r => {
         .slice(0, 800),
     };
   if (!c.covered.length) throw Error('notes/series.json needs "covered": what this video really explains.');
-  const later = s.videos.slice(i + 1).filter(v => !v.skipped);
+  const later = r.later || [];
   if (x.next !== undefined && !Array.isArray(x.next)) throw Error('"next" is a list of changes to later videos.');
-  const next = (x.next || []).map((n, k) => {
-    const v = later[+n?.video - first - 1];
-    if (!v)
+  const next = (x.next || []).flatMap((n, k) => {
+    const id = later[+n?.video - first - 1];
+    if (!id)
       throw Error(
         later.length
           ? `Change ${k + 1} in "next": "video" is the number of a later video, ${first + 1} to ${first + later.length}.`
           : 'This is the last video, so "next" stays empty.',
       );
+    // The user took it out of the plan meanwhile
+    const v = s.videos.find(v => v.id === id);
+    if (!v) return [];
     return {
-      id: v.id,
+      id,
       why: text(n.why, `"why" of change ${k + 1}`, 5, 600),
       ...entry(
         { ...v, ...Object.fromEntries(['title', 'covers', 'needs', 'leaves'].filter(k => n[k]).map(k => [k, n[k]])) },
@@ -757,7 +763,7 @@ export function view(s, { log = 5, runs = runsOf(s.id) } = {}) {
     };
   });
   const ready = videos.filter(v => v.state === 'ready').length,
-    total = videos.filter(v => v.state !== 'left out').length || s.count,
+    total = videos.length ? videos.filter(v => !['left out', 'removed'].includes(v.state)).length : s.count,
     group =
       s.phase === 'stopped'
         ? 'ended'
@@ -808,7 +814,7 @@ export function view(s, { log = 5, runs = runsOf(s.id) } = {}) {
     corrections: (fixes || []).length,
     spent: [...projects].reduce((a, p) => a + Spend.spentOn(p), 0),
     // What the user has to answer; the answer goes to schedule.answer with this id
-    questions: ask.map(r => ({
+    questions: (s.phase === 'stopped' ? [] : ask).map(r => ({
       id: r.id,
       video: r.video,
       title: r.title,

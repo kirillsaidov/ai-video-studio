@@ -245,6 +245,11 @@ test('it stops, survives a restart, asks, and goes on without what does not work
   await sleep(700);
   assert.equal((await s.get(id)).videos[2].state, 'planned', 'the next waits, because it builds on this one');
   await assert.rejects(s.act('schedule.stop', { id: x.questions[0].id }), /series/);
+  // A question of a stopped series starts nothing
+  await s.act('series.stop', { id });
+  assert.equal((await s.get(id)).questions.length, 0);
+  await assert.rejects(s.act('schedule.answer', { id: x.questions[0].id, text: 'Green' }), /Continue the series first/);
+  assert.equal((await s.act('series.continue', { id })).questions.length, 1);
   // Videos that have begun stay as they are
   await assert.rejects(s.act('series.plan', { id, videos: [x.videos[2]] }), /has begun/);
   await s.act('series.plan', {
@@ -280,12 +285,13 @@ test('wrong orders, a folder that is removed, one video at each time', async () 
   await bad({ colour: 'red' }, /no "colour"/);
   assert.equal((await s.act('series.list')).series.length, 0);
   await s.act('folders.create', { folder: 'Tea' }).catch(() => s.act('folders.create', { name: 'Tea' }));
-  const id = await s.add({ pace: { type: 'repeat', times: ['09:00'] } });
+  const id = await s.add({ pace: { type: 'repeat', times: ['09:00'], count: 1, until: '2090-01-01' } });
   await s.at(id, review, 'the plan');
   await s.act('series.start', { id });
   let x = await s.get(id);
   assert.ok(x.next > Date.now(), 'waits for its time');
   assert.match(x.status, /^Next at/);
+  assert.deepEqual([x.pace.count, x.pace.until], [undefined, undefined]);
   await s.act('folders.remove', { folder: 'Tea' });
   x = await s.get(id);
   assert.deepEqual([x.group, x.gone], ['needs', true]);
@@ -331,4 +337,37 @@ test('a video of the job stays as it is once the user has recorded in it', async
     [[n, 'It boils at 100 degrees']],
   );
   assert.match(fs.readFileSync(s.video(n) + '/SCRIPT.md', 'utf8'), /calm/);
+});
+
+test('what is emptied stays empty, and a model is not taken to another voice service', async () => {
+  const s = await studio();
+  await s.act('projects.create', {
+    name: 'Old one',
+    options: { voice: 'openrouter', 'voice.model': 'acme/say', 'voice.voice': 'anna' },
+  });
+  await s.act('projects.move', { project: 'old-one', folder: 'Tea' });
+  const of = async x => (await s.get(await s.add(x))).options;
+  assert.equal((await of({}))['voice.model'], 'acme/say');
+  assert.equal((await of({ options: { voice: 'openrouter', 'voice.model': '' } }))['voice.model'], undefined);
+  assert.equal((await of({ voice: 'own' }))['voice.model'], undefined);
+});
+test('a video is deleted while the next is made: the numbers stay those the AI was given', async () => {
+  const s = await studio({
+    'Plan of the series': plan('Alpha', 'Beta', 'Gamma'),
+    'Fits the series': [fits(), fits(), { ...fits({ ...fault, video: 2 }), wait: 5000 }],
+  });
+  const id = await s.add({ count: 3 });
+  await s.at(id, review, 'the plan');
+  await s.act('series.start', { id });
+  let x = await s.at(id, x => x.now?.stage === 'Fits the series' && x.videos[2].run, 'the third is compared');
+  await s.when(() => s.steps('Fits the series').length === 3, 'the assistant has its numbers');
+  const [a, b] = x.videos.map(v => v.project);
+  await s.act('projects.trash', { project: a, confirm: true });
+  x = await s.at(id, x => done(x) || x.questions.length, 'the end');
+  assert.equal(x.phase, 'done', JSON.stringify(x.questions));
+  assert.deepEqual(
+    s.steps('Correction').map(q => q.name),
+    [b],
+  );
+  assert.deepEqual([x.videos[0].state, x.total], ['removed', 2]);
 });

@@ -107,17 +107,18 @@ export function seriesCards({ btn, row, question, record, does, correct, log }) 
       return r;
     }
     for (const v of s.videos) if (!v.run) rows.push(video(v));
-    const store = () =>
-      does('series.plan', {
-        id: s.id,
-        thread: thread.value,
-        videos: [...kept.map(v => ({ id: v.id })), ...rows.map(r => r.value())],
-      });
     const done = () => editors.delete(s.id);
-    const save = btn('Save plan', async () => {
-      await store();
-      done();
-    });
+    const store = () =>
+      does(
+        'series.plan',
+        {
+          id: s.id,
+          thread: thread.value,
+          videos: [...kept.map(v => ({ id: v.id })), ...rows.map(r => r.value())],
+        },
+        done,
+      );
+    const save = btn('Save plan', store);
     save.disabled = true;
     const plus = btn('Add a video', () => {
       const r = video({});

@@ -58,10 +58,9 @@ export function jobsPage({ $, api, post, correct }) {
     draw();
   };
   // What is being written is not taken away by what happens meanwhile
-  const typing = () =>
+  const typing = asked =>
     [...box.querySelectorAll('.answer')].some(t => t.value.trim()) ||
-    series.busy() ||
-    (document.activeElement?.matches('input,textarea') && !!document.activeElement.closest('.plan'));
+    (!asked && document.activeElement?.matches('input,textarea') && !!document.activeElement.closest('.plan'));
   const record = r => btn('It is recorded', act('answer', { id: r.id, text: '' }));
   // What the AI asked, and the place for the answer
   function question(r) {
@@ -105,7 +104,7 @@ export function jobsPage({ $, api, post, correct }) {
   const again = async () => {
     X = await api('schedule');
     shown = '';
-    draw();
+    draw(true);
   };
   const series = seriesCards({
     btn,
@@ -348,6 +347,7 @@ export function jobsPage({ $, api, post, correct }) {
       at = el('input'),
       rule = repeatForm({
         act: run1,
+        ends: !many,
         when: ['now', 'once'].includes(w0.type) ? null : { ...w0, zone: w0.zone || X.zone }, // an old order follows the studio's clock
       });
     at.setAttribute('aria-label', 'Date and time');
@@ -435,7 +435,7 @@ export function jobsPage({ $, api, post, correct }) {
                         .map(x => x.trim())
                         .filter(Boolean)
                     : [],
-              options: opts.values({ empty: !!i }),
+              options: opts.values({ empty: !!i || many }),
               assistant: ai.value,
               when:
                 type.value === 'again'
@@ -467,7 +467,8 @@ export function jobsPage({ $, api, post, correct }) {
     );
     return f;
   }
-  function draw() {
+  // asked: the user did something, and wants to see it
+  function draw(asked) {
     const sig = JSON.stringify([
       X.on,
       X.ready,
@@ -476,7 +477,7 @@ export function jobsPage({ $, api, post, correct }) {
       X.series.map(s => ({ ...s, now: s.now && { ...s.now, active: 0 } })),
       X.runs.map(r => ({ ...r, active: 0 })),
     ]);
-    if (form || sig === shown || typing()) return;
+    if (form || sig === shown || typing(asked)) return;
     shown = sig;
     series.forget(X.series);
     const h = el('header', 'homehead');
@@ -572,7 +573,10 @@ export function jobsPage({ $, api, post, correct }) {
           'Nothing is planned. The AI can make one video, videos again and again, for example every weekday at nine, or a series of videos that build on each other. The studio has to be running at that time; if it was closed, the work starts when you open it again. You can also ask the assistant to plan a job.',
         ),
       );
+    // A plan that is being changed is the same as before, so the focus stays in it
+    const at = document.activeElement;
     box.replaceChildren(h, w);
+    if (at?.isConnected && box.contains(at)) at.focus();
   }
   async function poll() {
     clearTimeout(timer);

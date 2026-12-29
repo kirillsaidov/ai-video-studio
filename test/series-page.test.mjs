@@ -50,7 +50,10 @@ for (const [name, opt] of [
   test('a series on the page: ' + name, async () => {
     const s = await make({ 'schedule.on': true });
     s.does('any', { on: ON });
-    await s.act('projects.create', { name: 'Old tea', options: { size: 720 } });
+    await s.act('projects.create', {
+      name: 'Old tea',
+      options: { size: 720, voice: 'openrouter', 'voice.model': 'acme/say' },
+    });
     await s.act('projects.move', { project: 'old-tea', folder: 'Tea' });
     fs.writeFileSync(s.video('old-tea') + '/SCRIPT.md', SCRIPT);
     const { p, errors, close } = await browser(s.url + '/#jobs', opt),
@@ -70,7 +73,10 @@ for (const [name, opt] of [
       await p.fill('.order input[type=number] >> nth=0', '3');
       await p.selectOption('#pace', 'rule', { force: true });
       await p.waitForSelector('.order .says >> text=Every day');
+      assert.equal(await p.isVisible('.order [aria-label=Ends]'), false, 'the number of videos is the end');
       await p.selectOption('#pace', '', { force: true });
+      // Another voice: the old model does not come along
+      await p.selectOption('#svoice', 'own', { force: true });
       await shot('form');
       await p.click('.order >> text="Plan the series"');
       await p.waitForSelector('.series >> text=The plan waits for you', { timeout: 20000 });
@@ -96,7 +102,21 @@ for (const [name, opt] of [
       assert.deepEqual(await titles(), ['Green leaves', 'Water']);
       await p.click('.plan >> text="Start making the videos"');
       await p.waitForSelector('.series .videos >> text=Green leaves');
+      assert.deepEqual(
+        (await s.act('series.list')).series.map(x => [x.voice, x.options['voice.model']]),
+        [['own', undefined]],
+      );
       await p.waitForSelector('.series .is-working .state', { timeout: 9000 });
+      // While the plan is being changed, the rest still shows what happens
+      await p.click('.series >> text="Change plan"');
+      await p.fill('.plan .title', 'Clear water');
+      await p.click('.series >> text="Stop"');
+      await p.waitForSelector('.series .status >> text=Stopped', { timeout: 4000 });
+      assert.deepEqual(await titles(), ['Clear water'], 'and what was typed is there');
+      await p.click('.plan >> text="Save plan"');
+      await p.waitForSelector('.plan', { state: 'detached', timeout: 1500 });
+      await p.waitForSelector('.series .videos >> text=Clear water');
+      await p.click('.series >> text="Continue"');
       await shot('work');
       await p.waitForSelector('.series.phase-done', { timeout: 60000 });
       assert.match(await p.textContent('.series .status'), /has finished\. 2 to record.*0 of 2 ready/);
@@ -119,8 +139,9 @@ for (const [name, opt] of [
       await p.click('.series >> text="Add videos"');
       await p.fill('dialog[open] input', '3');
       await p.click('dialog[open] >> text="Plan them"');
-      // The stand-in plans the same titles again: the studio refuses that, and it asks after three attempts
-      await p.waitForSelector('.series .asks >> text=Two videos are called', { timeout: 20000 });
+      // Three more, and that plan waits as well, after the videos that are there
+      await p.waitForSelector('.series.phase-review .plan li:nth-child(3)', { timeout: 20000 });
+      assert.equal(await p.textContent('.plan .n'), '4');
       await shot('more');
       assert.deepEqual(errors, []);
     } catch (e) {

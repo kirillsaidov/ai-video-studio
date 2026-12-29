@@ -11,7 +11,8 @@ const KINDS = [
   ['hours', 'Every few hours'],
   ['cron', 'Cron line'],
 ];
-export function repeatForm({ act, when }) {
+// ends: false when something else says after how many videos it is over
+export function repeatForm({ act, when, ends: ending = true }) {
   const w = when || {},
     root = el('div', 'repeat'),
     kind = el('div', 'seg'),
@@ -336,6 +337,7 @@ export function repeatForm({ act, when }) {
   }
   says.setAttribute('aria-live', 'polite');
   finish();
+  ends.hidden = !ending;
   root.append(kind, body, ends, says);
   draw();
   return { node: root, value };
