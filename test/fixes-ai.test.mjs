@@ -207,7 +207,7 @@ test('scheduled: answers arrive, a new assistant starts afresh, and music is not
     { ...SCRIPT },
     SCENES,
     TEXT,
-    { error: 'The service is overloaded.' },
+    { error: 'The work broke off.' },
     { run: [`${V} music one-run ambient --length 8`] },
   );
   const o = await act('schedule.add', {

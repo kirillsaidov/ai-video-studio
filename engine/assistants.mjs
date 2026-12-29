@@ -7,6 +7,7 @@ import * as C from './config.mjs';
 import * as K from './components.mjs';
 import * as L from './lib.mjs';
 import * as Styles from './styles.mjs';
+import * as D from './dates.mjs';
 const V = () => `node ${C.ROOT}/video.mjs`;
 const readable = () => [L.reposDir(), L.footage()].filter(d => d && fs.existsSync(d)).map(d => path.resolve(d));
 const rules = (n, repo, film, open) =>
@@ -20,7 +21,7 @@ const styleOf = n => {
 export function context(n, alone, tool) {
   const repo = L.settings(n).repo,
     film = L.kind(n) === 'footage';
-  return `You are running inside the video studio, a local web app, with the video project "${n}" open. Its folder is the current directory. ${film ? 'It is a video made from footage: its timeline is edit.json. Change it only with "' + V() + ' edit", so the user can undo your changes.' : 'The studio shows SCRIPT.md and scenes.js live and reloads them when they change. Over the scenes lie the tracks, the timeline of the video: titles, texts, shapes, pictures, sounds, music and captions, which need no narration. When the user speaks of the tracks or the timeline, change them with "' + V() + ' edit ' + n + '", and leave the script and the scenes as they are.'} Everything the user can do in the studio you can do with "${V()} <command>"; run it without a command to see them all. Commands that cost money tell you the price first: ask the user, then add --yes. Skills are in ${C.ROOT}/.claude/skills, rules in ${C.ROOT}/CLAUDE.md.${styleOf(n)}${alone ? rules(n, repo, film, tool === 'opencode') + (alone === 'chat' ? " The user reads your answers in a chat and cannot see your work, so say in a few plain sentences what you did and what they can look at. If you need a decision, or a command names a price, end your answer with one question; the user's next message answers it." : '') : `${repo && L.reposDir() ? ` The video is about the repository at ${L.reposDir()}/${repo}. Read it, but do not change it unless asked.` : ''}${L.reposDir() && !repo && !film ? ` The user's repositories are in ${L.reposDir()}.` : ''}${L.footage() && film ? ` The user's footage is in ${L.footage()}. Never change it.` : ''}`}`;
+  return `You are running inside the video studio, a local web app, with the video project "${n}" open. Its folder is the current directory. ${film ? 'It is a video made from footage: its timeline is edit.json. Change it only with "' + V() + ' edit", so the user can undo your changes.' : 'The studio shows SCRIPT.md and scenes.js live and reloads them when they change. Over the scenes lie the tracks, the timeline of the video: titles, texts, shapes, pictures, sounds, music and captions, which need no narration. When the user speaks of the tracks or the timeline, change them with "' + V() + ' edit ' + n + '", and leave the script and the scenes as they are.'} Everything the user can do in the studio you can do with "${V()} <command>"; run it without a command to see them all. Commands that cost money tell you the price first: ask the user, then add --yes. Skills are in ${C.ROOT}/.claude/skills, rules in ${C.ROOT}/CLAUDE.md.${styleOf(n)}${alone ? rules(n, repo, film, tool === 'opencode') + (alone === 'chat' ? " The user reads your answers in a chat and cannot see your work, so say in a few plain sentences what you did and what they can look at. Never end while something you started is still running: wait for it, because nobody wakes you when it is finished. If you need a decision, or a command names a price, end your answer with one question; the user's next message answers it." : '') : `${repo && L.reposDir() ? ` The video is about the repository at ${L.reposDir()}/${repo}. Read it, but do not change it unless asked.` : ''}${L.reposDir() && !repo && !film ? ` The user's repositories are in ${L.reposDir()}.` : ''}${L.footage() && film ? ` The user's footage is in ${L.footage()}. Never change it.` : ''}`}`;
 }
 const clean = () =>
   Object.fromEntries(
@@ -190,6 +191,8 @@ export const ASSISTANTS = {
             /denied|not allowed|permission/i.test(JSON.stringify(c.content).slice(0, 400))
           )
             r.say(null, 'refused', undefined, String(c.content?.[0]?.text || c.content).slice(0, 160));
+      if (x.type === 'rate_limit_event' && x.rate_limit_info)
+        r.reset = x.rate_limit_info.status === 'rejected' ? x.rate_limit_info.resetsAt * 1000 || 0 : 0;
       if (x.type === 'result') {
         r.session = x.session_id || r.session;
         if (!r.billed) r.cost = 0;
@@ -295,6 +298,64 @@ export const blocked = id =>
   C.user() && id === 'claude' && !C.key('anthropic')
     ? 'Choose OpenCode in Settings, or add an Anthropic key: the Claude plan of this computer belongs to its owner.'
     : ASSISTANTS[id].ready();
+// Errors that pass by themselves: a used-up plan, a lost connection, a service with too much to do. {kind, why, until?}, or null for all others.
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+export function passing(error, reset = 0, now = Date.now()) {
+  const e = String(error || '');
+  // Money and access do not come back by waiting
+  if (/spend(ing)? limit|budget|credit|balance|billing|payment|log ?in|authenticat|api key|\b40[1-4]\b/i.test(e))
+    return null;
+  if (/usage limit|hit your (\S+ ){0,2}limit|limit reached/i.test(e))
+    return {
+      kind: 'limit',
+      why: 'The usage limit of your AI plan is reached.',
+      until: reset > now ? reset : resetIn(e, now),
+    };
+  if (
+    /overloaded|\b(429|5\d\d)\b|rate.?limit|too many requests|internal server error|temporarily|unavailable|bad gateway|provider returned error/i.test(
+      e,
+    )
+  )
+    return { kind: 'busy', why: 'The AI service has too much to do or does not answer.' };
+  if (
+    /connection|network|socket|fetch failed|timed? ?out|unable to connect|E(CONN\w+|NOTFOUND|AI_AGAIN|TIMEDOUT|HOSTUNREACH|NETUNREACH|PIPE)\b/i.test(
+      e,
+    )
+  )
+    return { kind: 'net', why: 'The connection was lost.' };
+  return null;
+}
+// "resets 3pm (Asia/Almaty)", "resets Dec 31, 3:30pm", "|1767189600". 0 = not said
+function resetIn(e, now) {
+  const s = /\|(\d{10})\b/.exec(e)?.[1];
+  if (s) return +s * 1000 > now ? +s * 1000 : 0;
+  const m =
+    /resets?\s+(?:at\s+|on\s+)?(?:([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:,|\s+at)?\s+)?(\d{1,2})(?::(\d\d))?\s*([ap]m)?(?:\s*\(([\w/+-]+)\))?/i.exec(
+      e,
+    );
+  if (!m) return 0;
+  const zone = m[6] && D.isZone(m[6]) ? m[6] : D.here(),
+    h = m[5] ? (+m[3] % 12) + (/p/i.test(m[5]) ? 12 : 0) : +m[3],
+    mi = +(m[4] || 0),
+    today = D.isoDay(now, zone).split('-').map(Number),
+    month = m[1] ? MONTHS.indexOf(m[1].toLowerCase()) + 1 : 0;
+  if (h > 23 || mi > 59 || (m[1] && !month)) return 0;
+  if (month) {
+    const t = D.instant(today[0], month, +m[2], h, mi, zone);
+    return t > now - 864e5 ? Math.max(t, now) : D.instant(today[0] + 1, month, +m[2], h, mi, zone);
+  }
+  const t = D.instant(...today, h, mi, zone);
+  if (t > now) return t;
+  const next = D.isoDay(now + 864e5, zone)
+    .split('-')
+    .map(Number);
+  return D.instant(...next, h, mi, zone);
+}
+// How long to wait after so many attempts in vain, and when to give up
+const MIN = +process.env.STUDIO_MINUTE || 60000; // shorter in tests
+export const DAY = 24 * 60 * MIN;
+export const again = (p, tries) =>
+  p.until ? p.until + MIN : Date.now() + (p.kind === 'limit' ? 30 : [1, 5][tries] || 15) * MIN;
 // Give an assistant one task without a person. Returns {session, text, cost, error}. cost 0 = covered by a plan.
 export function work(
   n,
@@ -310,6 +371,9 @@ export function work(
     onCost = () => false,
     signal,
     minutes = 60,
+    quiet = 0, // ends when nothing was heard for so many minutes
+    onStart = () => {},
+    onSession = () => {},
   },
 ) {
   const a = ASSISTANTS[tool],
@@ -327,7 +391,9 @@ export function work(
     };
     let buf = '',
       err = '',
-      over = '';
+      over = '',
+      told = '',
+      silence;
     const c = spawn(K.findBin(a.bin), args, {
         cwd: L.dir(n),
         env: { ...e, ...more },
@@ -339,7 +405,14 @@ export function work(
         try {
           process.kill(-c.pid);
         } catch {}
+      },
+      heard = () => {
+        clearTimeout(silence);
+        if (quiet) silence = setTimeout(() => stop('Nothing was heard from it for a long time.'), quiet * 6e4);
+        if (r.session && r.session !== told) onSession((told = r.session));
       };
+    if (c.pid) onStart({ pid: c.pid, born: C.born(c.pid) });
+    heard();
     r.over = () => {
       if (onCost(r.cost) || (usd !== null && r.cost > usd)) stop('The spending limit was reached.');
     };
@@ -355,11 +428,13 @@ export function work(
         try {
           a.read(JSON.parse(l), r);
         } catch {}
+      heard();
     });
     c.stderr.on('data', d => (err = (err + d).slice(-3000)));
     c.on('error', x => (r.error = x.message));
-    c.on('close', k => {
+    c.on('close', (k, sig) => {
       clearTimeout(timer);
+      clearTimeout(silence);
       signal?.removeEventListener('abort', halt);
       if (buf)
         try {
@@ -369,6 +444,9 @@ export function work(
       else if (k && !r.error)
         r.error = err.trim().split('\n').slice(-3).join('\n') || `${a.label} stopped unexpectedly.`;
       done({
+        // Ended from outside, as when the computer shuts down or has no memory left
+        killed: !over && (!!sig || k > 128),
+        ...(!over && r.error ? { pause: passing(r.error, r.reset) } : {}),
         session: r.session,
         text: r.text,
         cost: r.cost ?? 0,

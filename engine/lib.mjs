@@ -88,7 +88,7 @@ export function working(n) {
   const d = dir(n) + '/build',
     f = `${d}/working-${process.pid}`;
   fs.mkdirSync(d, { recursive: true });
-  fs.writeFileSync(f, '');
+  fs.writeFileSync(f, C.born());
   process.on('exit', () => fs.rmSync(f, { force: true }));
 }
 export const inWork = n => {
@@ -97,7 +97,7 @@ export const inWork = n => {
     fs.existsSync(d) &&
     fs.readdirSync(d).some(f => {
       const p = +/^working-(\d+)$/.exec(f)?.[1];
-      return p && p !== process.pid && C.alive(p);
+      return p && p !== process.pid && C.alive(p, fs.readFileSync(`${d}/${f}`, 'utf8'));
     })
   );
 };

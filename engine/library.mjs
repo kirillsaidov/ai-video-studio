@@ -189,7 +189,7 @@ export const idle = n => {
   )
     throw Error('This project is being made right now. Stop that first.');
   if (L.inWork(n)) throw Error('Something is being made in this project right now. Wait, or stop it first.');
-  if (Chat.busy(n)) throw Error('The assistant is working on this project. Stop it first.');
+  if (Chat.open(n)) throw Error('The assistant has not finished its work on this project. Stop it first.');
 };
 // The conversation goes where the project goes. In another folder the assistant cannot resume its session, but the messages stay.
 const chatOf = n => `${C.home()}/chats/${n}.json`,

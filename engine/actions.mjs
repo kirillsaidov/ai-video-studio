@@ -31,6 +31,7 @@ import * as Look from './look.mjs';
 import * as Out from './output.mjs';
 import * as U from './users.mjs';
 import * as Chat from './chat.mjs';
+import * as Work from './work.mjs';
 import * as Script from './script.mjs';
 import * as Bundle from './bundle.mjs';
 import { layout } from './layout.mjs';
@@ -929,7 +930,7 @@ export const ACTIONS = {
   },
   'assistant.status': {
     about:
-      'What the assistant is doing or answered. state: working, asked (it needs an answer: use assistant.ask), done, failed, stopped.',
+      'What the assistant is doing or answered. state: working, waiting (in line), paused (a used-up limit or a lost connection; `why` tells more, and it goes on by itself), asked (it needs an answer: use assistant.ask), done, failed, stopped.',
     read: true,
     in: {
       project: P,
@@ -950,11 +951,29 @@ export const ACTIONS = {
     in: { project: P },
     run: x => Chat.stop(exists(x.project)),
   },
+  'assistant.continue': {
+    about:
+      'Go on with a task of the assistant that is paused, was stopped or failed. It continues in the same conversation. Without this, paused tasks go on by themselves.',
+    in: { project: P },
+    run: x => Chat.resume(exists(x.project)),
+  },
+  'work.list': {
+    about:
+      'Everything that is being done in all projects: tasks of the assistant, scheduled videos and videos being made. group: needs (waits for an answer), working, waiting (in line or paused), ended. Also how many need the user or are new.',
+    read: true,
+    in: { brief: 'yes Without steps and answers' },
+    run: (x, c) => Work.list({ brief: x.brief, jobs: c.jobs?.(), terms: c.terms?.() }),
+  },
+  'work.seen': {
+    about: 'Note that the user has seen what is finished, so it is no longer counted as new.',
+    in: { project: 'text Only the tasks of this project' },
+    run: x => Work.seen(x.project),
+  },
   'assistant.history': {
     about: 'The conversation about a project.',
     read: true,
     in: { project: P },
-    run: x => ({ messages: Chat.load(exists(x.project)).messages.map(({ pid, task, ...m }) => m) }),
+    run: x => ({ messages: Chat.load(exists(x.project)).messages.map(Chat.shown) }),
   },
   'assistant.clear': {
     about: 'Start a new conversation. The project stays as it is.',
@@ -974,6 +993,7 @@ export const ACTIONS = {
         ...r,
         session: undefined,
         pid: undefined,
+        born: undefined,
         log: x.log === 0 ? [] : r.log.slice(-Math.min(300, x.log || 5)),
         stages: R.stagesOf(r.kind),
         spent: r.project ? Spend.spentOn(r.project) : 0,
@@ -1038,7 +1058,7 @@ export const ACTIONS = {
       const r = R.load(x.id);
       await R.markStopped(x.id);
       c.halt?.(x.id);
-      if (r.state === 'running' && r.pid && C.alive(r.pid))
+      if (r.state === 'running' && r.pid && C.alive(r.pid, r.born))
         for (const p of [-r.pid, r.pid])
           try {
             process.kill(p, 'SIGTERM');

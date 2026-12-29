@@ -217,7 +217,7 @@ if (cmd === 'schedule' || cmd === 'work' || cmd === 'ask')
     } else if (name === 'stop') {
       const r = R.load(rest[0]);
       await R.markStopped(r.id);
-      if (r.state === 'running' && r.pid && C.alive(r.pid))
+      if (r.state === 'running' && r.pid && C.alive(r.pid, r.born))
         try {
           process.kill(r.pid, 'SIGTERM');
         } catch {}

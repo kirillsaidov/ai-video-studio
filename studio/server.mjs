@@ -384,6 +384,11 @@ const context = (req, via) => ({
           .reverse()
           .map(j => ({ ...j, who: U.find(j.user)?.login || '' }))
       : J.list(C.user()),
+  terms: () =>
+    [...terms.keys()]
+      .map(k => k.split('/'))
+      .filter(([u, , kind]) => u === C.user() && Object.hasOwn(A.ASSISTANTS, kind))
+      .map(([, project, kind]) => ({ project, kind, label: A.ASSISTANTS[kind].label })),
   stopJob: id => {
     if (id !== 'all' && !J.list(C.user()).some(j => j.id === id)) throw Error('There is no such job.');
     J.stop(C.user(), id === 'all' ? undefined : id);
@@ -1353,9 +1358,18 @@ async function beat() {
     });
 }
 setInterval(beat, +process.env.STUDIO_TICK || 5000);
+// Tasks of the assistants: what waits in line, was paused, or was cut off when the computer stopped
+let tending = false;
+async function tend() {
+  if (tending) return;
+  tending = true;
+  await Chat.beat(true).catch(e => console.error(e.message));
+  tending = false;
+}
+setInterval(tend, +process.env.STUDIO_TICK || 5000);
 const bye = () => {
   for (const u of makers.keys()) halt(undefined, u);
-  J.stopAll();
+  J.leave();
   for (const t of terms.values())
     try {
       t.pty.kill();
@@ -1370,8 +1384,10 @@ server.on('error', e => {
 });
 fs.mkdirSync(L.VIDEOS, { recursive: true });
 L.upgrade();
-server.listen(PORT, HOST, () =>
+server.listen(PORT, HOST, () => {
+  tend();
+  J.restore(u => (U.PANEL ? !!U.actor(u) : !u));
   console.log(
     `Studio: http://localhost:${process.env.PUBLIC_PORT || PORT}\nVideos: ${L.VIDEOS}${L.REPOS ? `\nRepositories: ${L.REPOS}` : ''}${U.PANEL && !U.isSetUp() ? `\n\nCreate the admin in the page. The code is: ${U.setupCode()}` : ''}`,
-  ),
-);
+  );
+});

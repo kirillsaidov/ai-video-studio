@@ -28,6 +28,8 @@ const TOOLS = {
   ask_assistant: 'assistant.ask',
   task_status: 'assistant.status',
   stop_assistant: 'assistant.stop',
+  continue_assistant: 'assistant.continue',
+  list_work: 'work.list',
   list_files: 'files.list',
   read_text: 'text.read',
   write_text: 'text.write',

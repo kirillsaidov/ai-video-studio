@@ -119,7 +119,7 @@ export const begin = (project, own = false) =>
       const free =
         l -
         entries()
-          .filter(e => e.hold && !!e.own === !!own && (!own || (e.user || '') === C.user()) && C.alive(e.pid))
+          .filter(e => e.hold && !!e.own === !!own && (!own || (e.user || '') === C.user()) && C.alive(e.pid, e.born))
           .reduce((a, e) => a + Math.max(0, e.hold - (e.usd || 0)), 0);
       if (free <= 0.005)
         return {
@@ -137,7 +137,7 @@ export const begin = (project, own = false) =>
       ...(C.user() ? { user: C.user() } : {}),
       ...(own && C.user() ? { own: true } : {}),
       usd: 0,
-      ...(usd ? { hold: usd, pid: process.pid } : {}),
+      ...(usd ? { hold: usd, ...C.me() } : {}),
       state: 'open',
     });
     return { id, usd };

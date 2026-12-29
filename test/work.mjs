@@ -1,0 +1,93 @@
+// Studios with an assistant that does what the test tells it, for the tests of long work.
+// Claude Code is a small program here. What it does in a project is in a file with the project's name; what it was asked is noted.
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import { after } from 'node:test';
+import { studio, sleep } from './helpers.mjs';
+const FAKE = F => `#!${process.execPath}
+const fs = require('fs'), a = process.argv.slice(2), get = k => (a.includes(k) ? a[a.indexOf(k) + 1] : undefined),
+  out = x => fs.writeSync(1, JSON.stringify(x) + '\\n'), nap = ms => new Promise(r => setTimeout(r, ms));
+if (!get('-p')) { console.log('2.1.300 (Claude Code)'); process.exit(); }
+const prompt = get('-p'), name = process.cwd().split('/').pop(), session_id = get('--resume') || 'session-' + name;
+const before = fs.existsSync('${F}/log') ? fs.readFileSync('${F}/log', 'utf8').split('\\n').filter(Boolean).map(x => JSON.parse(x)).filter(x => x.name === name).length : 0;
+fs.appendFileSync('${F}/log', JSON.stringify({ name, prompt, session: get('--resume'), pid: process.pid, at: Date.now() }) + '\\n');
+let l = {}; try { l = JSON.parse(fs.readFileSync('${F}/' + name)); } catch {}
+const x = Array.isArray(l) ? l[Math.min(before, l.length - 1)] : l;
+(async () => {
+  if (x.gone && get('--resume')) { console.error('No conversation found with session ID: ' + session_id); process.exit(1); }
+  out({ type: 'system', subtype: 'init', session_id, apiKeySource: 'none' });
+  for (const t of x.steps || []) { out({ type: 'assistant', message: { id: 'm' + t, content: [{ type: 'tool_use', name: 'Bash', input: { command: t } }] } }); await nap(60); }
+  if (x.reset) out({ type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: Math.round((Date.now() + x.reset) / 1000) } });
+  if (x.die) process.kill(process.pid, 'SIGKILL');
+  await nap(x.wait || 0);
+  while (x.hold && !fs.existsSync('${F}/go-' + name)) await nap(50);
+  out({ type: 'result', subtype: 'success', is_error: !!x.error, result: x.error || x.answer || 'Finished with ' + name + '.', session_id });
+  process.exit(x.error ? 1 : 0);
+})();
+`;
+const open = [];
+after(async () => {
+  for (const s of open) {
+    await s.halt();
+    kill(s);
+    await s.close();
+  }
+});
+export async function make(set = {}, env = {}) {
+  const s = await studio({ start: false, env: { STUDIO_TICK: '200', STUDIO_MINUTE: '400', ...env } }),
+    F = s.dir + '/fake';
+  open.push(s);
+  fs.mkdirSync(F + '/bin', { recursive: true });
+  fs.writeFileSync(F + '/bin/claude', FAKE(F), { mode: 0o755 });
+  s.env.PLAYWRIGHT_BROWSERS_PATH ??= process.env.HOME + '/.cache/ms-playwright';
+  Object.assign(s.env, { PATH: F + '/bin:' + s.env.PATH, HOME: s.dir });
+  fs.writeFileSync(s.dir + '/data/settings.json', JSON.stringify({ 'assistant.tool': 'claude', ...set }));
+  await s.launch();
+  s.act = async (a, x = {}) => {
+    const r = await s.api('do/' + a, x);
+    if (r.error && r.status !== 200) throw Error(r.error);
+    return r;
+  };
+  s.does = (n, x) => fs.writeFileSync(`${F}/${n}`, JSON.stringify(x));
+  s.go = n => fs.writeFileSync(`${F}/go-${n}`, '');
+  s.asked = n =>
+    fs.existsSync(F + '/log')
+      ? fs
+          .readFileSync(F + '/log', 'utf8')
+          .split('\n')
+          .filter(Boolean)
+          .map(x => JSON.parse(x))
+          .filter(x => !n || x.name === n)
+      : [];
+  s.ask = async (n, x, text = 'Do this') => {
+    if (x) s.does(n, x);
+    if (!fs.existsSync(s.video(n))) await s.act('projects.create', { name: n });
+    return s.act('assistant.ask', { project: n, text });
+  };
+  s.state = async n => (await s.act('assistant.status', { project: n })).state;
+  s.raw = n => JSON.parse(fs.readFileSync(`${s.dir}/data/chats/${n}.json`)).messages.at(-1);
+  s.until = async (n, st, ms = 20000) => {
+    let is;
+    for (const e = Date.now() + ms; Date.now() < e; await sleep(40))
+      if ((is = await s.state(n)) === st) return s.act('assistant.status', { project: n });
+    assert.fail(`${n} is ${is}, not ${st}: ${JSON.stringify(s.raw(n))}`);
+  };
+  // Nothing of one test holds up the next
+  s.rest = async () => {
+    for (const x of (await s.act('work.list', { brief: true })).items)
+      if (x.type === 'assistant' && x.group !== 'ended')
+        await s.act('assistant.stop', { project: x.project }).catch(() => {});
+  };
+  s.when = async (f, what, ms = 20000) => {
+    for (const e = Date.now() + ms; Date.now() < e; await sleep(40)) if (await f()) return;
+    assert.fail('never: ' + what);
+  };
+  return s;
+}
+// Everything the studio of a test has started, found by its data folder
+export const kill = (s, sig = 'SIGKILL') => {
+  for (const p of fs.readdirSync('/proc').filter(p => /^\d+$/.test(p) && +p !== process.pid))
+    try {
+      if (fs.readFileSync(`/proc/${p}/environ`, 'utf8').includes(`DATA_DIR=${s.dir}/data`)) process.kill(+p, sig);
+    } catch {}
+};

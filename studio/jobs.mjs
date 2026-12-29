@@ -2,9 +2,54 @@
 import { spawn } from 'child_process';
 import crypto from 'crypto';
 import * as C from '../engine/config.mjs';
+import * as L from '../engine/lib.mjs';
 const jobs = [],
   HEAVY = /^(final|guide|clean|media|transcribe|thumbnail)$/,
-  live = j => j.state === 'running' || j.state === 'waiting';
+  live = j => j.state === 'running' || j.state === 'waiting',
+  FILE = C.DATA + '/jobs.json';
+// Kept in a file, so that work goes on after the studio or the computer was restarted
+const save = () => {
+  const ended = jobs.filter(j => !live(j)).slice(-40);
+  C.saveJson(
+    FILE,
+    jobs.filter(j => live(j) || ended.includes(j)).map(({ child, log, out, ...j }) => ({ ...j, out: out.slice(-300) })),
+    0o600,
+  );
+};
+// What only calculates can be done again. Everything else may have been paid for already.
+const FREE = j =>
+  /^(final|guide|clean|media|thumbnail|music)$/.test(j.cmd) || (j.cmd === 'clip' && j.args[0] === 'resume');
+export function restore(allowed = u => !u) {
+  for (const j of C.readJson(FILE, [])) {
+    if (jobs.some(o => o.id === j.id)) continue;
+    Object.assign(j, { log: '', out: j.out || '', old: true });
+    if (live(j)) {
+      const ran = j.state === 'running',
+        fail = error => Object.assign(j, { state: 'failed', error, ended: Date.now() });
+      // Left behind when only the studio itself was ended
+      if (ran && j.pid && C.alive(j.pid, j.born))
+        try {
+          process.kill(-j.pid, 'SIGKILL');
+        } catch {}
+      if (ran) j.cut = (j.cut || 0) + 1;
+      if (!allowed(j.user) || (j.project && !C.asUser(j.user, () => L.exists(j.project))))
+        fail('The project is no longer there.');
+      else if (ran && !FREE(j))
+        fail(
+          'The studio stopped while this was made. It may have cost money already, so it is not repeated by itself.',
+        );
+      else if (j.cut >= 3) fail('It was cut off three times, so it does not start again by itself.');
+      else {
+        Object.assign(j, { state: 'waiting', p: 0, text: 'Starting' });
+        delete j.old;
+      }
+      delete j.pid;
+      delete j.born;
+    }
+    jobs.push(j);
+  }
+  if (jobs.length) next();
+}
 let served = [];
 export const view = j =>
   j && {
@@ -17,13 +62,15 @@ export const view = j =>
     error: j.error,
     ...(j.state === 'done' && j.out.trim() ? { result: j.out.trim() } : {}),
     at: j.at,
+    ...(j.began ? { began: j.began } : {}),
+    ...(j.ended ? { ended: j.ended } : {}),
   };
 const ahead = j => Math.max(1, jobs.filter(o => o !== j && live(o) && (o.state === 'running' || o.at < j.at)).length);
 const mine = u => jobs.filter(j => j.user === u);
 export const list = u => mine(u).map(view).reverse();
 // What the page shows: work that is running, then waiting, then the last one
 export const current = (u, project) => {
-  const l = mine(u);
+  const l = mine(u).filter(j => !j.old);
   return (
     view(
       l.find(j => j.state === 'running' && j.project === project) ||
@@ -57,6 +104,7 @@ export function start(user, project, cmd, args = []) {
     at: Date.now(),
   };
   jobs.push(j);
+  save();
   while (jobs.length > 200 && !live(jobs[0])) jobs.shift();
   next();
   return view(j);
@@ -74,15 +122,18 @@ function next() {
     h ? heavy++ : light++;
     run(j);
   }
+  save();
 }
 function run(j) {
   j.state = 'running';
+  j.began = Date.now();
   served = [...served.filter(u => u !== j.user), j.user];
   const c = (j.child = spawn(
     process.execPath,
     [C.ROOT + '/video.mjs', j.cmd, ...(j.project ? [j.project] : []), ...j.args],
     { cwd: C.ROOT, env: { ...process.env, STUDIO: '1', STUDIO_USER: j.user }, detached: true },
   ));
+  Object.assign(j, { pid: c.pid, born: C.born(c.pid) });
   let buf = '';
   c.stdout.on('data', d => {
     buf += d;
@@ -98,29 +149,29 @@ function run(j) {
   });
   c.stderr.on('data', d => (j.log = (j.log + d).slice(-4000)));
   c.on('error', e => {
-    if (j.state === 'running') {
-      j.state = 'failed';
-      j.error = e.message;
-    }
+    if (j.state === 'running') Object.assign(j, { state: 'failed', error: e.message, ended: Date.now() });
     setTimeout(next);
   });
   c.on('close', k => {
+    if (leaving) return;
     if (!/^@/.test(buf)) j.out += buf;
     if (j.state === 'running') {
       j.state = k ? 'failed' : 'done';
+      j.ended = Date.now();
       if (!k) {
         j.p = 1;
         j.text = 'Done';
       }
       if (k) j.error = j.log.trim().split('\n').slice(-3).join('\n') || 'It stopped unexpectedly.';
     }
-    delete j.child;
+    for (const k of ['child', 'pid', 'born']) delete j[k];
     setTimeout(next);
   });
 }
 const kill = j => {
   if (!live(j)) return;
   j.state = 'stopped';
+  j.ended = Date.now();
   if (j.child)
     try {
       process.kill(-j.child.pid);
@@ -130,4 +181,16 @@ export function stop(user, id) {
   for (const j of id ? mine(user).filter(j => j.id === id) : mine(user)) kill(j);
   next();
 }
-export const stopAll = () => jobs.forEach(kill);
+// The studio is closed: the programs end, and what they did is noted as not finished
+let leaving = false;
+export function leave() {
+  leaving = true;
+  // Closing the studio is not the fault of the work
+  for (const j of jobs) if (j.state === 'running') j.cut = (j.cut || 0) - 1;
+  save();
+  for (const j of jobs)
+    if (j.child)
+      try {
+        process.kill(-j.child.pid);
+      } catch {}
+}

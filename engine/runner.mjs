@@ -296,7 +296,7 @@ export const markStopped = id =>
 // Runs that were cut off when the studio or the computer stopped go on
 export function recover() {
   for (const r of runs())
-    if (r.state === 'running' && !(r.pid && C.alive(r.pid)))
+    if (r.state === 'running' && !(r.pid && C.alive(r.pid, r.born)))
       locked(() => {
         const x = load(r.id);
         x.state = 'queued';
@@ -555,10 +555,11 @@ function brief(r) {
 export async function make(id) {
   if (!C.get('schedule.on')) throw Error('Scheduled videos are not allowed in Settings.');
   let r = await change(id, r => {
-    if (r.state === 'running' && r.pid !== process.pid && r.pid && C.alive(r.pid))
+    if (r.state === 'running' && r.pid !== process.pid && r.pid && C.alive(r.pid, r.born))
       throw Error('This video is already being made.');
     r.state = 'running';
-    r.pid = process.pid;
+    Object.assign(r, C.me());
+    delete r.paused;
   });
   const stop = new AbortController();
   let ending = false;
@@ -579,23 +580,26 @@ export async function make(id) {
       if (now.question && !r.question) r.question = now.question;
       C.saveJson(file(id), r);
     });
+  // Waiting for a limit or a connection is not counted as work
+  let still = 0;
   const t0 = Date.now(),
     was = r.active,
+    spent = () => was + Date.now() - t0 - still,
     tick = setInterval(() => {
-      r.active = was + Date.now() - t0;
+      r.active = spent();
       keep();
     }, 5000),
     end = async (state, more = {}) => {
       clearInterval(tick);
-      r.active = was + Date.now() - t0;
+      r.active = spent();
       Object.assign(r, more, { state });
-      delete r.pid;
+      for (const k of ['pid', 'born', 'paused']) delete r[k];
       note(r, { done: 'Finished.', waiting: 'Waiting for you.', failed: 'Stopped: ' + (more.error || '') }[state]);
       await keep();
     };
   const late = s =>
       `The time limit of ${C.get('schedule.hours')} hours was reached during "${s.name}". Answer to continue with the same time again.`,
-    timeUp = () => was + Date.now() - t0 > C.get('schedule.hours') * HOUR,
+    timeUp = () => spent() > C.get('schedule.hours') * HOUR,
     needs = (text, need) => end('waiting', { question: { text, at: Date.now(), ...(need ? { need } : {}) } });
   try {
     if (r.project && !L.exists(r.project)) {
@@ -639,7 +643,9 @@ export async function make(id) {
       } else {
         let bad = s.first ? await s.check(r) : null;
         if (stop.signal.aborted) return;
-        let waited = false;
+        let waited = false,
+          vain = 0,
+          since = 0;
         while (bad === null || bad.length) {
           if (timeUp()) return await needs(late(s));
           if (r.tries >= max) {
@@ -660,13 +666,7 @@ export async function make(id) {
               .map(a => `\nYou asked: ${a.question}\nThe user answered: ${a.answer}\n`)
               .join('');
           const prompt = `${r.session ? '' : brief(r) + '\n'}THIS STEP: ${s.name}\n${s.work(r)}\n${said}${bad ? `\nThe studio checked your work and found:\n${bad.join('\n').slice(0, 5000)}\n` : ''}\nDo only this step, completely. If you cannot go on without the user, run: node ${C.ROOT}/video.mjs ask ${n} "<one clear question>" and stop.`;
-          const x = await assist(
-            r,
-            tool,
-            prompt,
-            stop.signal,
-            C.get('schedule.hours') * 60 - (was + Date.now() - t0) / 6e4,
-          );
+          const x = await assist(r, tool, prompt, stop.signal, C.get('schedule.hours') * 60 - spent() / 6e4);
           if (stop.signal.aborted) return;
           await keep();
           if (r.state === 'stopped') return clearInterval(tick);
@@ -681,6 +681,26 @@ export async function make(id) {
             if (!waited) note(r, x.error);
             waited = true;
             await new Promise(ok => setTimeout(ok, +process.env.STUDIO_POLL || 15000));
+            continue;
+          }
+          // Nobody's fault and over by itself: it waits, and this was no attempt
+          if (x.pause) {
+            r.tries--;
+            if (x.moved) vain = since = 0;
+            since ||= Date.now();
+            const until = A.again(x.pause, vain++);
+            if (Math.max(Date.now(), x.pause.until || 0) - since > A.DAY)
+              return await needs(`${x.pause.why} This does not pass within a day. Answer to try again.`);
+            r.paused = { why: x.pause.why, until };
+            note(r, `${x.pause.why} It goes on by itself at ${D.recent(until, home())}.`);
+            await keep();
+            for (let t; (t = Date.now()) < until && r.state !== 'stopped' && !stop.signal.aborted;) {
+              await new Promise(ok => setTimeout(ok, Math.min(2000, until - t)));
+              still += Date.now() - t;
+            }
+            delete r.paused;
+            if (stop.signal.aborted) return;
+            if (r.state === 'stopped') return clearInterval(tick);
             continue;
           }
           if (!x.limit) r.heard = all.length;
@@ -713,6 +733,7 @@ async function assist(r, tool, prompt, signal, minutes) {
     b = paid ? await Spend.begin(n, own) : { usd: null },
     id = b.id;
   if (b.error) return { error: b.error, ...(b.wait ? { wait: true } : { limit: true }) };
+  let moved = false;
   const x = await A.work(n, tool, {
     prompt,
     session: r.session,
@@ -722,6 +743,7 @@ async function assist(r, tool, prompt, signal, minutes) {
     signal,
     minutes: Math.max(1, minutes),
     onEvent: e => {
+      moved = true;
       if (e.text) note(r, e.text);
       else if (e.tool)
         note(
@@ -737,6 +759,7 @@ async function assist(r, tool, prompt, signal, minutes) {
   });
   if (id) await Spend.settle(id, x.cost || 0, { hold: 0, ...(x.guess ? { state: 'estimated' } : {}) });
   r.session = x.session || r.session;
+  x.moved = moved;
   // A conversation that cannot be continued would fail in every attempt
   if (x.error && /conversation|session/i.test(x.error)) delete r.session;
   if (x.limit && Spend.left(own) > 0.05) {

@@ -58,7 +58,7 @@ export async function locked(d, f) {
     }
   }
   try {
-    return f();
+    return await f();
   } finally {
     try {
       fs.rmdirSync(d);
@@ -263,6 +263,17 @@ export const SETTINGS = [
     label: 'Videos made at the same time',
     help: "More needs a faster computer. Others wait in line. Of one user's scheduled videos, one is made at a time.",
   },
+  {
+    name: 'studio.assistants',
+    studio: true,
+    type: 'number',
+    min: 1,
+    max: 8,
+    step: 1,
+    default: 3,
+    label: 'Assistants working at the same time',
+    help: 'In different projects. Each needs memory, and more while it draws pictures. Further tasks wait in line and start by themselves.',
+  },
 ].map(s => ({ ...s, group: s.name.split('.')[0] }));
 export const PURPOSES = {
   assistant: 'AI assistant',
@@ -424,8 +435,19 @@ export const hide = t => {
     if (v && v.length > 7) t = t.split(v).join('[key]');
   return t;
 };
+// When a program was started. Numbers of programs are given again, in a container after every restart, so a number alone does not say which one it is.
+export function born(pid = process.pid) {
+  try {
+    const s = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return `${fs.readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').slice(0, 8)}-${s.slice(s.lastIndexOf(')') + 2).split(' ')[19]}`;
+  } catch {
+    return '';
+  }
+}
+export const me = () => ({ pid: process.pid, born: born() });
 // Is this program of the studio still running? After a restart of the computer its number can belong to any other program.
-export function alive(pid) {
+export function alive(pid, since) {
+  if (since && born(pid) !== since) return false;
   try {
     process.kill(pid, 0);
   } catch {
