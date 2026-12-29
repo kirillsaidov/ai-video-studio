@@ -221,6 +221,21 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
     last = n;
     selection();
   };
+  // What an AI is doing with a video
+  let doing = {};
+  const words = x =>
+    ({
+      needs: 'Needs you',
+      waiting: 'AI is waiting',
+      working: x.type === 'job' ? 'In the making' : 'AI is working',
+    })[x.group];
+  function mark(n, s = el('span', 'mark')) {
+    const x = doing[n];
+    s.hidden = !x;
+    s.className = 'mark ' + (x?.group || '');
+    if (s.textContent !== (x ? words(x) : '')) s.textContent = x ? words(x) : '';
+    return s;
+  }
   function card(p) {
     const li = el('li'),
       a = el('a');
@@ -271,6 +286,7 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
       el('span', 'dim len', p.error ? '' : mmss(p.duration)),
       el('span', p.error ? 'bad about' : 'dim about', (p.title ? p.title + '. ' : '') + made),
       el('span', 'dim where', ($('find').value.trim() && p.folder) || p.repo || ''),
+      mark(p.name),
     );
     const t = el('input', 'tick');
     t.type = 'checkbox';
@@ -671,6 +687,10 @@ export function library({ $, api, post, act, mmss, openPath, sheets }) {
   return {
     project,
     pathLink,
+    marks(x) {
+      doing = x;
+      for (const li of $('cards').querySelectorAll('li[data-name]')) mark(li.dataset.name, li.querySelector('.mark'));
+    },
     async open() {
       sheets.settings.hint($('setup')).catch(() => {});
       sheets.schedule.hint($('making'));

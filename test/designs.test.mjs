@@ -208,6 +208,62 @@ test('settings and planned videos: samples of the designs, frames and labels', a
     await act('schedule.remove', { id });
   }
 });
+test('the Work page, its number, and the marks on the videos', async () => {
+  const at = Date.now() - 60000,
+    chats = s.dir + '/data/chats',
+    one = (n, m) => {
+      fs.mkdirSync(chats, { recursive: true });
+      fs.writeFileSync(
+        `${chats}/${n}.json`,
+        JSON.stringify({
+          messages: [
+            { id: n + 'q', role: 'user', text: 'Improve the pictures', at },
+            {
+              id: n,
+              role: 'assistant',
+              tool: 'claude',
+              text: '',
+              steps: [{ tool: 'Bash', about: 'review' }],
+              at,
+              ...m,
+            },
+          ],
+          sessions: {},
+        }),
+      );
+    };
+  for (const n of ['wa', 'wb', 'wc']) await act('projects.create', { name: n });
+  await act('work.list', {});
+  one('wa', { state: 'asked', answer: 'Shall I go on?', ended: at });
+  one('wb', { state: 'paused', why: 'The connection was lost.', until: Date.now() + 36e5 });
+  one('wc', { state: 'failed', error: 'Something went wrong.', ended: Date.now() + 1000 });
+  const { p, close } = await browser(s.url + '/');
+  try {
+    await p.waitForSelector('#cards .mark.needs');
+    await each(p, [
+      ['needs you', '#cards .mark.needs'],
+      ['waiting', '#cards .mark.waiting'],
+      ['the number', '.nav .count'],
+    ]);
+    await p.goto(s.url + '/#tasks');
+    await p.waitForSelector('.task.is-needs');
+    await each(
+      p,
+      [
+        ['a task', '.task .what'],
+        ['who works', '.task .state'],
+        ['why it waits', '.task .note'],
+        ['what went wrong', '.task .bad'],
+        ['steps', '.task summary'],
+        ['an answer', '.task .reply button'],
+      ],
+      'd-work',
+    );
+  } finally {
+    await close();
+    for (const n of ['wa', 'wb', 'wc']) fs.rmSync(`${chats}/${n}.json`);
+  }
+});
 test('an order for a video: chosen days, dates and rules, and lists to choose from', async () => {
   const { p, close } = await browser(s.url + '/#schedule');
   try {

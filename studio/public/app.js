@@ -3,6 +3,7 @@ import { panels } from '/studio/panels.js';
 import { settingsPage } from '/studio/settings.js';
 import { timeline } from '/studio/timeline.js';
 import { schedulePage } from '/studio/schedule.js';
+import { workPage } from '/studio/work.js';
 import { library } from '/studio/library.js';
 import { mediaPage, wave, peaks } from '/studio/media.js';
 import { chat } from '/studio/chat.js';
@@ -253,6 +254,14 @@ const silence = () => {
 };
 let leaving = false,
   turn = 0;
+// Opened from the Work page: the conversation is what one wants to see
+function toChat() {
+  if (app.wantChat === app.P.name) {
+    app.kind = 'chat';
+    side(true, true);
+  }
+  app.wantChat = '';
+}
 async function route() {
   const mine = ++turn;
   if (leaving) return;
@@ -273,8 +282,8 @@ async function route() {
   closeTerm();
   talk.show(false);
   app.script.drop();
-  const page = /^#(settings|schedule|users)$/.exec(location.hash)?.[1];
-  for (const k of ['settings', 'schedule', 'users']) $(k).hidden = k !== page;
+  const page = /^#(tasks|settings|schedule|users)$/.exec(location.hash)?.[1];
+  for (const k of ['tasks', 'settings', 'schedule', 'users']) $(k).hidden = k !== page;
   document.querySelectorAll('.pop').forEach(p => p.hidePopover());
   drawer('');
   const name =
@@ -292,7 +301,8 @@ async function route() {
     app.P = null;
     app.ready = false;
     $('home').hidden = $('work').hidden = true;
-    document.title = { settings: 'Settings', schedule: 'Scheduled videos', users: 'Users' }[page] + ' · Video studio';
+    document.title =
+      { tasks: 'Work', settings: 'Settings', schedule: 'Scheduled videos', users: 'Users' }[page] + ' · Video studio';
     return sheets[page].open();
   }
   app.P = null;
@@ -323,6 +333,7 @@ async function route() {
   if (isFilm()) {
     $('title').textContent = app.P.name;
     aiTabs();
+    toChat();
     if (!$('work').classList.contains('noside')) openTerm(app.kind);
     try {
       await film.open();
@@ -336,6 +347,7 @@ async function route() {
   app.line = Math.max(0, S()?.recorded.indexOf(null) ?? 0);
   $('title').textContent = app.P.name;
   aiTabs();
+  toChat();
   micList();
   show();
   loadStage();
@@ -737,7 +749,7 @@ const { isFilm, pollJob, watch } = share(making(app));
 
 const { aiTabs, closeTerm, drawer, openTerm, side, small, termTheme } = share(sidePanel(app));
 
-const talk = chat({ $, act, api, get: () => app.P, reload: () => reloadP() });
+const talk = chat({ $, act, api, get: () => app.P, reload: () => reloadP(), seen: n => sheets.tasks.seen(n) });
 app.talk = talk;
 Object.assign(app, { pick, small, drawer, stop });
 share(scriptEditor(app));
@@ -822,6 +834,7 @@ const sheets = {
     settings: settingsPage({ $, el, api, post, act }),
     schedule: schedulePage({ $, el, api, post }),
     users: usersPage({ $, act }),
+    tasks: workPage({ $, act, get: () => app.P?.name || '', chat: n => (app.wantChat = n), marks: x => lib.marks(x) }),
   },
   lib = library({ $, api, post, act, mmss, openPath, sheets });
 app.lib = lib;
@@ -962,6 +975,7 @@ async function begin() {
   }
   addEventListener('hashchange', route);
   route();
+  sheets.tasks.look();
 }
 enhance(document.body);
 document.fonts.load('13px JB').finally(begin);

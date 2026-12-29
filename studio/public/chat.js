@@ -41,11 +41,32 @@ const IDEAS = {
     'Make a vertical version',
   ],
 };
-const span = ms => {
+export const span = ms => {
   const s = Math.max(0, Math.round(ms / 1000));
-  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+  return s < 60
+    ? `${s} s`
+    : s < 3600
+      ? `${Math.floor(s / 60)} min ${s % 60} s`
+      : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
 };
-export function chat({ $, act, api, get, reload }) {
+// What a step was, in words
+export const stepText = x => `${TOOLS[x.tool] || x.tool}${x.about ? ' ' + x.about : ''}`;
+// Buttons for an answer: the choices it lists, or yes and no for a question that can be answered so
+export function answers(m) {
+  const text = (m.answer || m.text || '').trim(),
+    q = /(?:^|[.!?:\n]\s*)([^.!?\n]*\?)["')*_\s]*$/.exec(text)?.[1]?.trim() || '',
+    items = text
+      .split('\n')
+      .map(l => /^\s*(?:[-*]|\d+[.)])\s+(.{1,70})$/.exec(l)?.[1])
+      .filter(Boolean);
+  if (items.length >= 2 && items.length <= 5 && /\b(which|what|choose|prefer|or)\b/i.test(q))
+    return items.map(x => x.replace(/\*\*|`/g, ''));
+  return !/\bor\b/i.test(q) &&
+    /^(\W*)(shall|should|do|does|is|are|may|can|could|would|want|okay|ok|ready|did|has|have)\b/i.test(q)
+    ? ['Yes', 'No']
+    : [];
+}
+export function chat({ $, act, api, get, reload, seen: looked }) {
   const box = $('chat'),
     talk = el('div'),
     form = el('form'),
@@ -116,7 +137,7 @@ export function chat({ $, act, api, get, reload }) {
       : 'Open or close the AI panel';
   }
   async function check() {
-    if (busy()) return;
+    if (open()) return;
     look.disabled = true;
     say.textContent = '';
     try {
@@ -135,28 +156,15 @@ export function chat({ $, act, api, get, reload }) {
     down = () => (talk.scrollTop = talk.scrollHeight);
   t.addEventListener('input', () => {
     grow();
-    go.disabled = busy() || !t.value.trim();
+    go.disabled = open() || !t.value.trim();
   });
   const busy = () => last.at(-1)?.state === 'working',
+    // Also in line or paused: it goes on by itself, so nothing else can be sent
+    open = () => ['working', 'waiting', 'paused'].includes(last.at(-1)?.state),
     label = id =>
       get()?.assistants?.find(a => a.id === id)?.label ||
       { claude: 'Claude Code', opencode: 'OpenCode' }[id] ||
       'Assistant';
-  // Buttons for an answer: the choices it lists, or yes and no for a question that can be answered so
-  function answers(m) {
-    const text = (m.answer || m.text || '').trim(),
-      q = /(?:^|[.!?:\n]\s*)([^.!?\n]*\?)["')*_\s]*$/.exec(text)?.[1]?.trim() || '',
-      items = text
-        .split('\n')
-        .map(l => /^\s*(?:[-*]|\d+[.)])\s+(.{1,70})$/.exec(l)?.[1])
-        .filter(Boolean);
-    if (items.length >= 2 && items.length <= 5 && /\b(which|what|choose|prefer|or)\b/i.test(q))
-      return items.map(x => x.replace(/\*\*|`/g, ''));
-    return !/\bor\b/i.test(q) &&
-      /^(\W*)(shall|should|do|does|is|are|may|can|could|would|want|okay|ok|ready|did|has|have)\b/i.test(q)
-      ? ['Yes', 'No']
-      : [];
-  }
   function message(m, final) {
     const mine = m.role === 'user',
       d = el('article', 'msg ' + (mine ? 'user' : 'ai')),
@@ -186,7 +194,7 @@ export function chat({ $, act, api, get, reload }) {
     if (m.steps?.length) {
       const s = el('details', 'steps'),
         l = m.steps.at(-1),
-        line = x => `${TOOLS[x.tool] || x.tool}${x.about ? ' ' + x.about : ''}`;
+        line = stepText;
       s.open = seen.has(m.id);
       s.ontoggle = () => (s.open ? seen.add(m.id) : seen.delete(m.id));
       s.append(
@@ -202,8 +210,18 @@ export function chat({ $, act, api, get, reload }) {
         dots = el('span', 'dots');
       dots.append(el('i'), el('i'), el('i'));
       w.append(dots, el('span', 'since'));
-      w.dataset.at = m.at;
+      w.dataset.at = (m.from || m.at) - (m.worked || 0);
       b.append(w);
+    }
+    if (['waiting', 'paused'].includes(m.state)) {
+      const w = el('div', 'answers'),
+        q = el('button', '', 'Continue now');
+      b.append(el('p', 'note', m.why || 'Waiting.'));
+      q.onclick = () => go2(q);
+      if (m.state === 'paused') {
+        w.append(q);
+        b.append(w);
+      }
     }
     if (m.error) b.append(el('p', 'bad', m.error));
     if (m.state === 'stopped') b.append(el('p', 'dim', 'Stopped.'));
@@ -221,27 +239,35 @@ export function chat({ $, act, api, get, reload }) {
     }
     if (final && ['failed', 'stopped'].includes(m.state)) {
       const a = el('div', 'answers'),
-        q = el('button', '', 'Try again');
-      q.onclick = () => {
-        const u = last.findLast(x => x.role === 'user');
-        if (u?.check) check();
-        else send(u?.text || 'Go on.', u?.files);
-      };
+        q = el('button', '', m.steps?.length || m.text ? 'Continue' : 'Try again');
+      q.onclick = () => go2(q);
       a.append(q);
       b.append(a);
     }
-    if (m.ended || m.cost) {
+    if ((m.ended || m.cost) && !['working', 'waiting', 'paused'].includes(m.state)) {
       b.append(
         el(
           'div',
           'foot',
-          [m.ended ? span(m.ended - m.at) : '', m.cost ? `$${m.cost.toFixed(m.cost < 0.1 ? 3 : 2)}` : '']
+          [m.ended ? span(m.worked || m.ended - m.at) : '', m.cost ? `$${m.cost.toFixed(m.cost < 0.1 ? 3 : 2)}` : '']
             .filter(Boolean)
             .join(', '),
         ),
       );
     }
     return d;
+  }
+  // The same request goes on where it was
+  async function go2(b) {
+    b.disabled = true;
+    try {
+      await act('assistant.continue', { project: get().name });
+      await poll();
+      down();
+    } catch (e) {
+      say.textContent = e.message;
+      b.disabled = false;
+    }
   }
   function empty() {
     const d = el('div', 'hello'),
@@ -263,7 +289,7 @@ export function chat({ $, act, api, get, reload }) {
         t.value = x;
         grow();
         t.focus();
-        go.disabled = busy() || !t.value.trim();
+        go.disabled = open() || !t.value.trim();
       };
       l.append(b);
     }
@@ -292,7 +318,7 @@ export function chat({ $, act, api, get, reload }) {
       else talk.append(d);
       nodes.set(m.id, { sig, d });
     });
-    const b = busy();
+    const b = open();
     stop.hidden = !b;
     go.hidden = b;
     go.disabled = b || !t.value.trim();
@@ -402,7 +428,8 @@ export function chat({ $, act, api, get, reload }) {
         draw(messages);
         down();
       } else draw(messages);
-      if (busy()) wait = 900;
+      if (open()) wait = 900;
+      else if (messages.length) looked(n);
     } catch (e) {
       say.textContent = e.message;
     }
@@ -410,7 +437,7 @@ export function chat({ $, act, api, get, reload }) {
   }
   async function send(text, f) {
     text = text.trim();
-    if (!text || busy()) return false;
+    if (!text || open()) return false;
     go.disabled = true;
     say.textContent = '';
     try {
@@ -434,7 +461,7 @@ export function chat({ $, act, api, get, reload }) {
     const f = files,
       v = t.value,
       n = get().name;
-    if (!v.trim() || busy() || go.disabled) return;
+    if (!v.trim() || open() || go.disabled) return;
     t.value = '';
     files = [];
     attached();

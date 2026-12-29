@@ -569,6 +569,7 @@
   background: radial-gradient(700px 360px at 88% -120px, #3a4594, transparent) var(--bg);
 }
 [data-design='contrast'] button,
+[data-design='contrast'] a.button,
 [data-design='contrast'] .card,
 [data-design='contrast'] .panel {
   border: 1px solid var(--edge);
