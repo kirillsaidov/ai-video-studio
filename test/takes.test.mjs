@@ -186,3 +186,16 @@ for (const [name, open, skip] of [
     assert.equal(x.recovered, 1);
     assert.equal(wavs(n).length, 2);
   });
+test('the sound wave of a voice shows how loud it is, not only that there is sound', async () => {
+  await s.api('projects', { name: 'wave' });
+  fs.writeFileSync(
+    s.video('wave') + '/SCRIPT.md',
+    '## 1. One\n\nA sentence that is read quietly at first, and loudly after that.\n',
+  );
+  const quiet = new Int16Array(rate * 4).map((_, i) => Math.sin(i * 0.05) * (i < rate * 2 ? 600 : 16000));
+  await send('wave', 0, 0, new Uint8Array(quiet.buffer), 4);
+  const b = new Uint8Array(await (await fetch(s.url + '/api/projects/wave/peaks?of=scene:1')).arrayBuffer()),
+    heights = new Set([...b].filter(v => v > 8));
+  assert.ok(Math.min(...heights) < 120 && Math.max(...heights) > 140, [...heights].join());
+  assert.ok(!heights.has(255), 'nothing is cut off at the top');
+});

@@ -54,7 +54,7 @@ function ofSamples(x) {
   for (let i = 0; i < out.length; i++) {
     let m = 0;
     for (let k = i * each, e = Math.min(x.length, k + each); k < e; k += 3) m = Math.max(m, Math.abs(x[k]));
-    out[i] = byte(m);
+    out[i] = byte(m / 32768);
   }
   return out;
 }
