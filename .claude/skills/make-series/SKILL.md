@@ -25,6 +25,8 @@ Compare the finished script with every earlier one, sentence by sentence where t
 - Wrong in this video: correct it at once.
 - Wrong in an earlier video: you cannot change it. Write it into `notes/series-check.json`, with the sentence as it is and what it should say. Only real faults: something false, contradictory or misleading. Taste is no fault, because each finding changes a finished video.
 
+With a separate reviewer there is no such step: the reviewer compares, and you correct what it found.
+
 ## Notes for the series
 The next video is made by someone who knows only these notes and the scripts. Write what is really in the video, also where it differs from the plan. Change the plan of later videos only when this one makes it necessary, and say why in a sentence the user understands.
 

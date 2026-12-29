@@ -54,7 +54,7 @@ export const HELP = `{"title":"D for beginners","brief":"What the whole series i
   count: how many videos to make now, 1 to ${MOST}
   start: {"type":"now"} or {"type":"once","at":"2027-01-05T09:00"}, when the work begins with the plan
   pace: without it one video after another; or a rule that repeats, such as {"type":"repeat","times":["09:00"],"weekdays":[1]}, for one video each time. It has no end of its own: count says how many
-  kind, format, repo, footage, assistant, model, mode, voice and options are the same as in an order for one video (see schedule.add) and count for every video.
+  kind, format, repo, footage, assistant, model, mode, review, voice and options are the same as in an order for one video (see schedule.add) and count for every video.
   When a folder is continued, options that are left out are those of its last video.`;
 const text = (v, what, least, most) => {
   v = String(v ?? '')
@@ -368,7 +368,7 @@ const folderText = (l, long = 12) =>
 const head = s =>
   `THE SERIES\n${s.title}\n\nWHAT THE USER WANTS\n${s.brief}\n${s.thread ? `\nTHE THREAD THROUGH IT\n${s.thread}\n` : ''}`;
 // The beginning of every run of a series, in place of the usual order
-export function brief(r) {
+export function brief(r, lead) {
   const s = load(r.series),
     l = material(s, r),
     all = `\nVIDEOS BEFORE THIS\n${folderText(l)}\nTheir texts and code lie in build/series/<number>/. Read what you build on instead of guessing.\n`;
@@ -382,8 +382,8 @@ export function brief(r) {
     v = s.videos[i],
     later = s.videos.slice(i + 1).filter(v => !v.skipped);
   r.later = later.map(v => v.id);
-  return `You are making one video of a series, without a person watching. Follow the make-series and make-video skills.\n\n${head(s)}${all}
-THIS VIDEO, NUMBER ${l.length + 1}
+  return `${lead || 'You are making one video of a series, without a person watching. Follow the make-series and make-video skills.'}\n\n${head(s)}${all}
+${lead ? 'THE VIDEO TO REVIEW' : 'THIS VIDEO'}, NUMBER ${l.length + 1}
 ${about(v, l.length + 1)}
 
 VIDEOS AFTER THIS
@@ -403,7 +403,7 @@ const read = (r, f) => {
     throw Error(`${f} is not valid JSON: ${e.message}`);
   }
 };
-const checked = f => r => {
+export const checked = f => r => {
   try {
     f(r);
     return [];
@@ -431,18 +431,20 @@ const planOf = r => {
   once([...kept, ...l]);
   return { thread: text(x.thread, '"thread" in plan.json', 40, 4000), videos: l };
 };
-const findingsOf = r => {
-  const x = read(r, 'notes/series-check.json'),
+// own = faults of this very video are possible too; they have no project
+export const findingsOf = (r, f = 'notes/series-check.json', own = false) => {
+  const x = read(r, f),
     l = (r.order || []).map((project, i) => ({ project, n: i + 1 }));
-  if (!Array.isArray(x.findings)) throw Error('notes/series-check.json needs "findings", a list; empty when all fits.');
+  if (!Array.isArray(x.findings)) throw Error(`${f} needs "findings", a list; empty when all fits.`);
   return x.findings.slice(0, 30).map((f, i) => {
-    const e = l.find(y => y.n === +f?.video);
-    if (!e)
+    const mine = own && (!f?.video || +f.video === l.length + 1),
+      e = l.find(y => y.n === +f?.video);
+    if (!e && !mine)
       throw Error(
-        `Finding ${i + 1}: "video" is the number of an earlier video${l.length ? `, 1 to ${l.length}` : ', and there are none'}. What is wrong in this video, correct at once.`,
+        `Finding ${i + 1}: "video" is the number of an earlier video${l.length ? `, 1 to ${l.length}` : ', and there are none'}. ${own ? 'Leave it out for faults of this video.' : 'What is wrong in this video, correct at once.'}`,
       );
     return {
-      project: e.project,
+      ...(mine ? {} : { project: e.project }),
       problem: text(f.problem, `"problem" of finding ${i + 1}`, 10, 1500),
       change: text(f.change, `"change" of finding ${i + 1}`, 10, 1500),
     };
@@ -507,7 +509,7 @@ const suggest = (s, x, by) => {
     },
   ].slice(-60);
 };
-const take = (r, list) =>
+export const take = (r, list) =>
   change(r.series, s => {
     if (s.taken?.includes(r.id + r.stage)) return;
     s.taken = [...(s.taken || []), r.id + r.stage].slice(-300);
@@ -614,7 +616,8 @@ export function stages(r, usual) {
     text = l.findIndex(s => ['Script', 'Edit'].includes(s.name)),
     title = l.findIndex(s => s.name === 'Title, text and thumbnail');
   l.splice(title + 1, 0, notesStage);
-  l.splice(text + 1, 0, fitsStage);
+  // A separate reviewer compares it with the others too
+  if (!r.review) l.splice(text + 1, 0, fitsStage);
   return l;
 }
 // Before a run does anything. A correction is given up when the user has begun with the video meanwhile.
@@ -664,7 +667,7 @@ async function step(s) {
   if (l.some(r => stuck(s, r))) return;
   const later = s.next > Date.now();
   const order = Object.fromEntries(
-    ['kind', 'format', 'assistant', 'model', 'mode', 'voice', 'options', 'repo', 'footage']
+    ['kind', 'format', 'assistant', 'model', 'mode', 'review', 'voice', 'options', 'repo', 'footage']
       .filter(k => s[k] !== undefined)
       .map(k => [k, s[k]]),
   );

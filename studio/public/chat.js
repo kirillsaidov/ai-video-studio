@@ -351,7 +351,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
   lack.hidden = true;
   lack.setAttribute('role', 'status');
   // The job of this video: what it does, and the way to go on with it
-  const jobBar = el('div', 'news jobbar'),
+  const jobBar = el('div', 'jobbar'),
     jobText = el('p', 'grow'),
     jobDo = el('div', 'row');
   let jobSig = '';
@@ -521,7 +521,11 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
       el(
         'b',
         '',
-        mine ? (m.job ? 'Job' : 'You') : [label(m.tool), modelName(m.ran || m.model)].filter(Boolean).join(' · '),
+        mine
+          ? m.job
+            ? 'Job'
+            : 'You'
+          : [m.job?.apart && 'Reviewer', label(m.tool), modelName(m.ran || m.model)].filter(Boolean).join(' · '),
       ),
       el('time', '', recent(m.at)),
     );

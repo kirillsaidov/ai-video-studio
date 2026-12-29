@@ -59,6 +59,7 @@ export const HELP = `{"title":"D ranges in five minutes","brief":"What it should
   when: ${When.HELP}
   assistant: claude or opencode; model: as in assistant.choose; without them, those in Settings
   mode: what the assistant may do by itself: video (only this video, with the commands of the studio; without a choice), auto or full. Only a person can choose auto and full
+  review: true = another AI that has not seen how the video was made looks for faults after the script or the edit, and the first one corrects them. One more step for each video
   voice: own, elevenlabs, openrouter, none (footage only)
   Everything else that describes a video goes in "options": ${OPTIONS.filter(
     o => !['voice', 'format', 'repo'].includes(o.name),
@@ -77,6 +78,7 @@ const KNOWN = [
   'assistant',
   'model',
   'mode',
+  'review',
   'voice',
   'options',
   'id',
@@ -132,7 +134,7 @@ export function clean(x, zone) {
     odd = Object.keys(x).filter(k => !KNOWN.includes(k) && !own.includes(k));
   if (odd.length)
     throw Error(
-      `An order has no "${odd[0]}". ${odd[0] === 'music' ? 'Wishes about music belong in the brief.' : `Possible: ${KNOWN.slice(0, 12).join(', ')}, and in options: ${own.join(', ')}.`}`,
+      `An order has no "${odd[0]}". ${odd[0] === 'music' ? 'Wishes about music belong in the brief.' : `Possible: ${KNOWN.slice(0, 13).join(', ')}, and in options: ${own.join(', ')}.`}`,
     );
   const beside = Object.fromEntries(own.filter(k => !KNOWN.includes(k) && x[k] !== undefined).map(k => [k, x[k]]));
   if (Object.keys(beside).length) x = { ...x, options: { ...beside, ...x.options } };
@@ -153,11 +155,14 @@ export function clean(x, zone) {
     kind: one(x.kind, ['script', 'footage'], 'kind') || 'script',
     format: one(x.format, ['wide', 'tall', 'both'], 'format') || 'wide',
     ...who(x),
+    ...([true, 'true', 'yes'].includes(x.review) ? { review: true } : {}),
     voice: one(x.voice ?? x.options?.voice, ['own', 'elevenlabs', 'openrouter', 'none'], 'voice'),
   };
   const { voice: _, format: f2, repo: r2, ...more } = x.options || {};
   if (f2 && !x.format) o.format = one(f2, ['wide', 'tall', 'both'], 'format');
   if (r2 && !x.repo) x = { ...x, repo: r2 };
+  if (![undefined, null, '', true, false, 'true', 'false', 'yes', 'no'].includes(x.review))
+    throw Error('review must be true or false.');
   o.options = O.checkAll(more, o.kind);
   if (o.voice === 'none' && o.kind === 'script') throw Error('A video with a script needs a voice.');
   if (x.repo) {
@@ -280,7 +285,20 @@ export const due = () => {
           id,
           item: i.id,
           ...Object.fromEntries(
-            ['title', 'brief', 'kind', 'format', 'assistant', 'model', 'mode', 'voice', 'options', 'repo', 'footage']
+            [
+              'title',
+              'brief',
+              'kind',
+              'format',
+              'assistant',
+              'model',
+              'mode',
+              'review',
+              'voice',
+              'options',
+              'repo',
+              'footage',
+            ]
               .filter(k => i[k] !== undefined)
               .map(k => [k, i[k]]),
           ),
@@ -684,7 +702,46 @@ export const sound = async r => {
   const b = script(r);
   return b.length ? b : pictures(r);
 };
-const stages = r => (r.series ? Series.stages(r, STAGES[r.kind]) : STAGES[r.kind]);
+// ---- a reviewer with fresh eyes: a conversation of its own, which cannot change the video. The author corrects what it found, once.
+const faults = r => Series.findingsOf(r, A.REVIEW, true);
+const reviewStage = {
+  name: 'Review',
+  apart: true,
+  work: r =>
+    `Review ${r.kind === 'footage' ? 'the edit (PLAN.md and the timeline)' : 'the script (PLAN.md and SCRIPT.md)'} as the section "Review by a separate AI" of the make-video skill says. Pictures, voice, title and music come later, so do not miss them. Write ${A.REVIEW}: {"findings":[{"problem":"what is wrong, with the sentence or time","change":"what should be there instead"}]}. Only real faults; with none, the list is empty.${r.series ? ' Compare it with the earlier videos too: nothing is explained twice, contradicted, or used before it was explained. When the fault is in an EARLIER video, add "video":<its number>.' : ''}`,
+  check: r => Series.checked(faults)(r),
+  async after(r) {
+    const l = faults(r);
+    if (r.series)
+      await Series.take(
+        r,
+        l.filter(f => f.project),
+      );
+    r.found = l.filter(f => !f.project);
+    delete r.apart;
+    note(
+      r,
+      r.found.length
+        ? `The review found ${r.found.length} thing${r.found.length === 1 ? '' : 's'}.`
+        : 'The review found nothing.',
+    );
+  },
+};
+const correctStage = {
+  name: 'Corrections',
+  skip: r => !r.found?.length,
+  shows: r => `The review found:\n${foundText(r)}`,
+  work: r =>
+    `Another AI that did not see how you made this video has reviewed it and found:\n${foundText(r)}\nCheck each point yourself. Correct what is right, in ${r.kind === 'footage' ? 'the timeline' : 'SCRIPT.md'} and in PLAN.md where it belongs. Where the reviewer is wrong, leave it as it is and say why in one sentence.`,
+  check: r => (r.kind === 'footage' ? film(r) : script(r)),
+};
+const foundText = r => r.found.map((f, i) => `${i + 1}. ${f.problem}\n   Change: ${f.change}`).join('\n');
+const usualStages = r => {
+  const l = [...STAGES[r.kind]];
+  if (r.review) l.splice(l.findIndex(s => ['Script', 'Edit'].includes(s.name)) + 1, 0, reviewStage, correctStage);
+  return l;
+};
+const stages = r => (r.series ? Series.stages(r, usualStages(r)) : usualStages(r));
 export const stagesOf = r => stages(r).map(s => s.name);
 // The plan and the last check of a series have no video, so no conversation either
 const talks = r => !['plan', 'final'].includes(r.task);
@@ -705,8 +762,10 @@ const nameFor = r => {
 };
 const voiceText = r =>
   `VOICE\n${{ own: 'The user records it later, in the studio.', none: 'No voice.' }[voiceOf(r)] || 'The studio generates it after the script and the pictures are ready. You do not have to do anything for it.'}\n`;
-function brief(r) {
-  if (r.series) return Series.brief(r) + (r.task ? '' : '\n' + voiceText(r));
+const REVIEWER =
+  'You are reviewing a video that another AI is making. You see it for the first time and do not know how it was made. Follow the section "Review by a separate AI" of the make-video skill.';
+function brief(r, lead) {
+  if (r.series) return Series.brief(r, lead) + (r.task ? '' : '\n' + voiceText(r));
   const before = r.repeats
     ? runs()
         .filter(x => x.item === r.item && x.id !== r.id && x.project)
@@ -716,7 +775,7 @@ function brief(r) {
         })
         .slice(0, 60)
     : [];
-  return `You are making a finished video without a person watching. Follow the make-video skill.\n\nTITLE OF THE ORDER\n${r.title}\n\nWHAT THE USER WANTS\n${r.brief}\n\n${voiceText(r)}${before.length ? `\nAlready made from this order, so choose something new:\n${before.join('\n')}\n` : ''}`;
+  return `${lead || 'You are making a finished video without a person watching. Follow the make-video skill.'}\n\nTITLE OF THE ORDER\n${r.title}\n\nWHAT THE USER WANTS\n${r.brief}\n\n${voiceText(r)}${before.length ? `\nAlready made from this order, so choose something new:\n${before.join('\n')}\n` : ''}`;
 }
 // Makes one video, stage after stage. Runs in a process of its own: node video.mjs work <run>
 export async function make(id) {
@@ -887,11 +946,12 @@ export async function make(id) {
               .slice(known ? (r.heard ?? all.length - 1) : 0)
               .map(a => `\nYou asked: ${a.question}\nThe user answered: ${a.answer}\n`)
               .join('');
-            return `${known ? '' : brief(r) + '\n'}THIS STEP: ${s.name}\n${s.work(r)}\n${said}${found ? `\nThe studio checked your work and found:\n${found}\n` : ''}\nDo only this step, completely. If you cannot go on without the user, run: node ${C.ROOT}/video.mjs ask ${n} "<one clear question>" and stop.`;
+            return `${known ? '' : brief(r, s.apart && REVIEWER) + '\n'}THIS STEP: ${s.name}\n${s.work(r)}\n${said}${found ? `\nThe studio checked your work and found:\n${found}\n` : ''}\nDo only this step, completely.${s.apart ? '' : ` If you cannot go on without the user, run: node ${C.ROOT}/video.mjs ask ${n} "<one clear question>" and stop.`}`;
           };
           const text = [
             `Step ${r.stage + 1} of ${S.length}: ${s.name}${r.tries > 1 ? `, attempt ${r.tries}` : ''}`,
             ...all.slice(r.heard ?? 0).map(a => `Asked: ${a.question}\nYour answer: ${a.answer}`),
+            s.shows?.(r),
             found && `The check found:\n${found}`,
           ]
             .filter(Boolean)
@@ -899,7 +959,7 @@ export async function make(id) {
           const x = await assist(
             r,
             tool,
-            { prompt, text, step: r.stage + 1 },
+            { prompt, text, step: r.stage + 1, apart: !!s.apart },
             stop.signal,
             C.get('schedule.hours') * 60 - spent() / 6e4,
           );
@@ -979,7 +1039,7 @@ export async function make(id) {
     if (!stop.signal.aborted) await end('failed', { error: C.hide(e.message) });
   }
 }
-async function assist(r, tool, { prompt, text, step }, signal, minutes) {
+async function assist(r, tool, { prompt, text, step, apart }, signal, minutes) {
   const n = r.project,
     paid = tool !== 'claude' || !!C.key('anthropic'),
     own = !!C.user() && C.ownKey(tool === 'claude' ? 'anthropic' : 'openrouter', 'assistant'),
@@ -987,9 +1047,19 @@ async function assist(r, tool, { prompt, text, step }, signal, minutes) {
     id = b.id;
   if (b.error) return { error: b.error, ...(b.wait ? { wait: true } : { limit: true }) };
   let moved = false;
-  const mode = A.jobMode(tool, r.mode),
+  const mode = apart ? 'review' : A.jobMode(tool, r.mode),
     model = A.modelFor(tool, r.model),
-    inChat = talks(r) ? await Chat.step(n, { tool, model, mode, text, prompt, job: { run: r.id, step } }) : null;
+    inChat = talks(r)
+      ? await Chat.step(n, {
+          tool,
+          model,
+          mode,
+          text,
+          prompt,
+          job: { run: r.id, step, ...(apart ? { apart } : {}) },
+          session: r.apart,
+        })
+      : null;
   const x = await A.work(n, tool, {
     prompt: inChat ? inChat.prompt : prompt(!!r.session),
     session: inChat ? inChat.session : r.session,
@@ -1023,6 +1093,10 @@ async function assist(r, tool, { prompt, text, step }, signal, minutes) {
   x.moved = moved;
   // A conversation that cannot be continued would fail in every attempt
   const lost = !!x.error && /conversation|session/i.test(x.error);
+  if (apart) {
+    r.apart = x.session || r.apart;
+    if (lost) delete r.apart;
+  }
   if (inChat)
     x.end = o =>
       inChat.end(

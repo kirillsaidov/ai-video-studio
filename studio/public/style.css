@@ -2060,7 +2060,7 @@ legend {
   padding: 10px 14px 14px;
   border-top: 1px solid var(--line);
 }
-#chat .news {
+#chat :is(.news, .jobbar) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2070,13 +2070,13 @@ legend {
   background: var(--panel);
   font-size: 14px;
 }
-#chat .news[hidden] {
+#chat :is(.news, .jobbar)[hidden] {
   display: none;
 }
 #chat .jobbar p {
   margin: 0;
 }
-#chat .news .grow {
+#chat :is(.news, .jobbar) .grow {
   flex: 1 1 180px;
 }
 .hasnews[aria-pressed='false'] {
@@ -5229,4 +5229,8 @@ dialog.borrow[open] {
 #film .block.on > .vf {
   display: block;
   inset: 1px;
+}
+.worker .takeback {
+  grid-column: 1 / -1;
+  margin: 4px 0 10px;
 }

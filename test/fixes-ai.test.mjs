@@ -223,17 +223,20 @@ test('scheduled: answers arrive, a new assistant starts afresh, and music is not
   assert.equal(r.question?.text, 'Which color?', JSON.stringify(r.log));
   // Two answers before the assistant could read the first, and a project that got another name
   const f = `${s.dir}/data/runs/${r.id}.json`,
-    x = JSON.parse(fs.readFileSync(f));
-  assert.ok(x.session);
+    // Its conversation is that of the video
+    talk = `${s.dir}/data/chats/one-run.json`,
+    sessions = () => JSON.parse(fs.readFileSync(talk)).sessions,
+    x = sessions();
+  assert.ok(x.claude);
   await act('schedule.stop', { id: r.id });
   await act('projects.rename', { project: 'one-run', name: 'renamed-run' });
-  assert.equal(JSON.parse(fs.readFileSync(f)).session, x.session, 'another name does not end the conversation');
+  assert.deepEqual(sessions(), x, 'another name does not end the conversation');
   const y = JSON.parse(fs.readFileSync(f));
+  fs.writeFileSync(talk, JSON.stringify({ ...JSON.parse(fs.readFileSync(talk)), sessions: {} })); // lost
   fs.writeFileSync(
     f,
     JSON.stringify({
       ...y,
-      session: undefined, // lost
       state: 'waiting',
       question: { text: 'And which size?' },
       answers: [{ question: 'Which color?', answer: 'Emerald' }],

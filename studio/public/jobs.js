@@ -402,7 +402,10 @@ export function jobsPage({ $, api, post, correct, chat }) {
     const ai = workerFields({
       assistants: X.assistants,
       act: run1,
-      values: i || like ? { assistant: o.assistant, model: o.model, mode: o.uses.mode } : {},
+      values: {
+        review: !!o.review,
+        ...(i || like ? { assistant: o.assistant, model: o.model, mode: o.uses.mode } : {}),
+      },
     });
     f.append(
       ai.node,
@@ -518,6 +521,7 @@ export function jobsPage({ $, api, post, correct, chat }) {
                     : [],
               options: opts.values({ empty: !!i || many }),
               ...ai.value(),
+              review: ai.review(),
               when:
                 type.value === 'again'
                   ? rule.value()

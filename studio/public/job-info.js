@@ -89,7 +89,19 @@ export function workerFields({ assistants, values = {}, act }) {
   models(values.model);
   modes(values.mode ?? now().mode);
   ready();
-  return { node: root, value: () => ({ assistant: who.value, model: model.value, mode: mode.value }) };
+  const review = make('input', '', { type: 'checkbox', id: 'jreview', checked: !!values.review }),
+    check = el('label', 'takeback'),
+    words = el('span', '', 'Review by a separate AI');
+  words.append(
+    el('small', 'dim', 'It has not seen how the video was made, so it finds more. One more step for each video.'),
+  );
+  check.append(review, words);
+  if (values.review !== undefined) root.append(check);
+  return {
+    review: () => review.checked,
+    node: root,
+    value: () => ({ assistant: who.value, model: model.value, mode: mode.value }),
+  };
 }
 
 // ---- everything a job was given. X: the data of the page; like(): a new job with the same; changed(): draws the page again
@@ -185,6 +197,7 @@ export function jobInfo({ x, kind, X, act, like, changed }) {
     line('Next', moment(x.next));
     if (!['now', 'once'].includes(x.when.type)) line('Rule', x.words + (x.made ? `. ${x.made} made so far` : ''));
   }
+  line('Review by a separate AI', x.review ? 'Yes' : 'No');
   if (x.rule) line('One video each time', x.rule);
   if (x.finished && over) line('Finished', moment(x.finished));
   one.append(list);
