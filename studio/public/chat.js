@@ -29,7 +29,7 @@ const TOOLS = {
   refused: 'Not allowed',
 };
 // "claude-opus-5-6-20260901" and "opus" and "maker/model" in short words
-const modelName = m =>
+export const modelName = m =>
   /^claude-/.test(m || '')
     ? m
         .replace(/^claude-|-\d{8}|\[1m\]$/g, '')

@@ -112,7 +112,7 @@ const modes = (...l) => ({
   about: Object.fromEntries(l.map(k => [k, MODES[k][1]])),
   default: 'video',
   label: 'Permissions',
-  help: 'What it may do without asking, in the chat and in its terminal. Each project can have others: choose them in its chat. Jobs always work with "This video".',
+  help: 'What it may do without asking, in the chat and in its terminal. Each project can have others: choose them in its chat. A new job starts with the same choice, and keeps it.',
   person: true,
   warn: { full: FULL },
 });

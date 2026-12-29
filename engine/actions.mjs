@@ -81,10 +81,20 @@ const mayEdit = n => {
 const TEXT =
   /^(SCRIPT\.md|PLAN\.md|scenes\.js|thumbnail\.js|look\.json|notes\/[^/]+\.(md|txt|json|csv)|code\/check\.json|code\/(?:[\w-]+\/)*[\w.-]+\.(d|di|sdl|json|md|txt|py|js|ts|c|h|cpp|rs|go|java|sh|css|html|csv))$/;
 // An assistant that could widen its own permissions would have none
+const person = c => !(c.via === 'mcp' || process.env.STUDIO_AI || Spend.unattended());
 const byPerson = c => {
-  if (c.via === 'mcp' || process.env.STUDIO_AI || Spend.unattended())
-    throw Error('Only a person can change what an assistant may do: in the chat of the project, or in Settings.');
+  if (!person(c))
+    throw Error(
+      'Only a person can change what an assistant may do: in the chat of the project, on the Jobs page, or in Settings.',
+    );
 };
+// Otherwise a limited assistant could have one without limits work for it: what an AI has written is done with "This video" only
+const written = (order, c) => {
+  if (person(c)) return order;
+  if (order?.mode && order.mode !== 'video') byPerson(c);
+  return { ...order, mode: 'video' };
+};
+const narrow = async (series, c) => person(c) || (await Series.choose(series, { mode: 'video' }));
 // A sound file of the project, as a path
 const sound = x => {
   const f = Files.list(exists(x.project), { kind: 'audio' }).find(f => f.file === x.file || f.id === x.file);
@@ -1143,7 +1153,7 @@ export const ACTIONS = {
       on: C.get('schedule.on'),
       planned: R.items()
         .filter(i => i.next)
-        .map(i => ({ ...i, ...R.exact(i.next), words: R.words(i.when) })),
+        .map(i => ({ ...i, ...R.exact(i.next), words: R.words(i.when), uses: R.uses(i) })),
       runs: R.runs()
         .filter(r => !r.series)
         .map(r => ({
@@ -1154,6 +1164,7 @@ export const ACTIONS = {
           log: x.log === 0 ? [] : r.log.slice(-Math.min(300, x.log || 5)),
           ...(r.project && L.exists(r.project) ? { name: L.title(r.project) } : {}),
           stages: R.stagesOf(r),
+          uses: R.uses(r),
           spent: r.project ? Spend.spentOn(r.project) : 0,
         })),
     }),
@@ -1162,8 +1173,8 @@ export const ACTIONS = {
     about: 'Plan a video that an AI makes alone, now, once or again and again. An order: ' + R.HELP,
     right: 'schedule',
     in: { order: 'object* title, brief, when and the other values named above' },
-    run: async x => ({
-      ...(await R.add(x.order).then(i => ({ ...i, ...R.exact(i.next) }))),
+    run: async (x, c) => ({
+      ...(await R.add(written(x.order, c)).then(i => ({ ...i, ...R.exact(i.next) }))),
       on: C.get('schedule.on'),
       ...(C.get('schedule.on')
         ? {}
@@ -1185,8 +1196,8 @@ export const ACTIONS = {
       id: 'text* The id from schedule.list',
       order: 'object* Only the values that change, named as in schedule.add',
     },
-    run: async x => {
-      const i = await R.edit(x.id, x.order);
+    run: async (x, c) => {
+      const i = await R.edit(x.id, written(x.order, c));
       return { ...i, ...R.exact(i.next) };
     },
   },
@@ -1201,15 +1212,31 @@ export const ACTIONS = {
     in: { id: 'text* The id from schedule.list' },
     run: x => R.runNow(x.id),
   },
+  'schedule.choose': {
+    about:
+      'Another assistant, model or permissions for a job: a planned one, one that is being made, or a whole series. It counts from the next step on. Only what is given changes; an empty text means as in Settings. Permissions (mode) can only be changed by a person.',
+    right: 'schedule',
+    in: {
+      id: 'text* The id from schedule.list or series.list',
+      assistant: 'text claude or opencode',
+      model: 'text As in assistant.choose',
+      mode: 'video|auto|full',
+    },
+    run(x, c) {
+      if (x.mode) byPerson(c);
+      return R.choose(x.id, x);
+    },
+  },
   'schedule.answer': {
     about:
       'Answer the question of a video that is being made, also one of a series. When it waits for recordings, call this once they are made.',
     right: 'schedule',
     in: { id: 'text* The id from schedule.list', text: 'text The answer' },
-    run: async x => {
+    run: async (x, c) => {
       const r = R.load(x.id);
       if (r.series && r.question?.need !== 'recordings' && Series.load(r.series).phase === 'stopped')
         throw Error('This series is stopped. Continue the series first.');
+      if (!person(c) && x.text?.trim() && r.question?.need !== 'limit') await R.choose(x.id, { mode: 'video' });
       await R.answer(x.id, x.text);
     },
   },
@@ -1262,8 +1289,8 @@ export const ACTIONS = {
       Series.HELP,
     right: 'schedule',
     in: { order: 'object* title, brief, count, folder and the other values named above' },
-    run: async x => ({
-      ...Series.view(await Series.add(x.order)),
+    run: async (x, c) => ({
+      ...Series.view(await Series.add(written(x.order, c))),
       on: C.get('schedule.on'),
       ...(C.get('schedule.on')
         ? {}
@@ -1282,7 +1309,10 @@ export const ACTIONS = {
       thread: 'text How the videos lead from one to the next',
       wish: 'text What should be different, for the AI. Only while the plan waits for the user',
     },
-    run: async x => Series.view(await Series.plan(x.id, x)),
+    run: async (x, c) => {
+      await narrow(x.id, c);
+      return Series.view(await Series.plan(x.id, x));
+    },
   },
   'series.start': {
     about: 'Approve the plan: the videos are made now. Show the plan to the user first.',
@@ -1313,7 +1343,10 @@ export const ACTIONS = {
     about: 'Add more videos to a series. The AI plans them, and the user approves the plan again.',
     right: 'schedule',
     in: { id: SERIES, count: 'number* How many more', brief: 'text What they should be about' },
-    run: async x => Series.view(await Series.extend(x.id, x)),
+    run: async (x, c) => {
+      await narrow(x.id, c);
+      return Series.view(await Series.extend(x.id, x));
+    },
   },
   'series.folder': {
     about: 'Choose the folder of a series, for example after its folder was removed.',

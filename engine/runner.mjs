@@ -56,7 +56,9 @@ export const HELP = `{"title":"D ranges in five minutes","brief":"What it should
   kind: script (drawn scenes and narration) or footage; format: wide, tall, both (footage)
   repo: a repository it is about; footage: ["folder or file in the footage folder"], or files sent for this order, as "upload:..."
   when: ${When.HELP}
-  assistant: claude or opencode; voice: own, elevenlabs, openrouter, none (footage only)
+  assistant: claude or opencode; model: as in assistant.choose; without them, those in Settings
+  mode: what the assistant may do by itself: video (only this video, with the commands of the studio; without a choice), auto or full. Only a person can choose auto and full
+  voice: own, elevenlabs, openrouter, none (footage only)
   Everything else that describes a video goes in "options": ${OPTIONS.filter(
     o => !['voice', 'format', 'repo'].includes(o.name),
   )
@@ -72,6 +74,8 @@ const KNOWN = [
   'footage',
   'when',
   'assistant',
+  'model',
+  'mode',
   'voice',
   'options',
   'id',
@@ -80,13 +84,47 @@ const KNOWN = [
   'extra',
   'made',
 ];
+// ---- the assistant of a job, its model and what it may do
+const usualTool = () => C.get('assistant.tool');
+export function who({ assistant, model, mode }) {
+  const tool = assistant || usualTool(),
+    o = {};
+  if (assistant && !Object.hasOwn(A.ASSISTANTS, assistant))
+    throw Error(`assistant must be one of: ${Object.keys(A.ASSISTANTS).join(', ')}.`);
+  if (assistant) o.assistant = assistant;
+  // A model belongs to its assistant, also when another one is chosen in Settings later
+  if (model && !(model === 'default' && tool !== 'claude'))
+    Object.assign(o, { assistant: tool, model: A.modelFor(tool, model) || 'default' });
+  if (mode && mode !== 'video') {
+    if (mode === 'plan') throw Error('A job that may only read and propose could not make a video.');
+    const m = A.modesOf(tool).find(m => m.id === mode);
+    if (!m) throw Error('mode must be one of: video, auto, full.');
+    if (m.off) throw Error(`"${m.text}" is not possible. ${m.off}.`);
+    o.mode = mode;
+  }
+  return o;
+}
+// Only what is given changes; an empty value takes a choice back. A model of another assistant does not stay.
+export function rechosen(old, x) {
+  const assistant = x.assistant ?? old.assistant,
+    tool = assistant || usualTool(),
+    other = tool !== (old.assistant || usualTool());
+  return { assistant, model: x.model ?? (other ? '' : old.model), mode: x.mode ?? A.jobMode(tool, old.mode) };
+}
+// What works on it now, for the page and for commands
+export function uses(x) {
+  const id = x.assistant || usualTool(),
+    model = A.modelFor(id, x.model),
+    mode = A.jobMode(id, x.mode);
+  return { assistant: id, label: A.ASSISTANTS[id].label, model, modelText: A.modelText(id, model), mode };
+}
 export function clean(x, zone) {
   // what describes the video may stand beside the rest; anything unknown is an error instead of being lost
   const own = OPTIONS.map(o => o.name),
     odd = Object.keys(x).filter(k => !KNOWN.includes(k) && !own.includes(k));
   if (odd.length)
     throw Error(
-      `An order has no "${odd[0]}". ${odd[0] === 'music' ? 'Wishes about music belong in the brief.' : `Possible: ${KNOWN.slice(0, 10).join(', ')}, and in options: ${own.join(', ')}.`}`,
+      `An order has no "${odd[0]}". ${odd[0] === 'music' ? 'Wishes about music belong in the brief.' : `Possible: ${KNOWN.slice(0, 12).join(', ')}, and in options: ${own.join(', ')}.`}`,
     );
   const beside = Object.fromEntries(own.filter(k => !KNOWN.includes(k) && x[k] !== undefined).map(k => [k, x[k]]));
   if (Object.keys(beside).length) x = { ...x, options: { ...beside, ...x.options } };
@@ -106,7 +144,7 @@ export function clean(x, zone) {
     brief: s(x.brief, 'description', 8000),
     kind: one(x.kind, ['script', 'footage'], 'kind') || 'script',
     format: one(x.format, ['wide', 'tall', 'both'], 'format') || 'wide',
-    assistant: one(x.assistant, Object.keys(A.ASSISTANTS), 'assistant'),
+    ...who(x),
     voice: one(x.voice ?? x.options?.voice, ['own', 'elevenlabs', 'openrouter', 'none'], 'voice'),
   };
   const { voice: _, format: f2, repo: r2, ...more } = x.options || {};
@@ -141,8 +179,8 @@ export function clean(x, zone) {
     }
   }
   o.when = When.clean(x.when || { type: 'now' }, zone);
-  const tool = o.assistant || C.get('assistant.tool');
-  if (C.user() && tool === 'claude' && !C.key('anthropic')) throw Error(A.blocked(tool));
+  const tool = o.assistant || usualTool();
+  if (C.user() && tool === 'claude' && !C.key('anthropic')) throw Error(A.blocked(tool, ''));
   if (o.voice === 'elevenlabs' && C.get('limits.elevenlabs') === null)
     throw Error(
       'ElevenLabs does not say what a voice costs, so a scheduled video cannot use it yet. Enter your price for 1,000 characters in Settings, under Spending (limits.elevenlabs), or choose another voice.',
@@ -177,7 +215,7 @@ export const add = x => {
 export const edit = (id, x) => {
   const old = items().find(i => i.id === id);
   if (!old) throw Error('There is no such entry.');
-  const y = { ...old, ...x },
+  const y = { ...old, ...x, ...rechosen(old, x) },
     more = { ...old.options, ...x.options };
   // Voice, shape and repository stand beside the other options in an order. An empty value takes a choice back.
   for (const k of ['voice', 'format', 'repo']) {
@@ -234,7 +272,7 @@ export const due = () => {
           id,
           item: i.id,
           ...Object.fromEntries(
-            ['title', 'brief', 'kind', 'format', 'assistant', 'voice', 'options', 'repo', 'footage']
+            ['title', 'brief', 'kind', 'format', 'assistant', 'model', 'mode', 'voice', 'options', 'repo', 'footage']
               .filter(k => i[k] !== undefined)
               .map(k => [k, i[k]]),
           ),
@@ -290,6 +328,47 @@ export const answer = (id, text) =>
     r.tries = 0;
     r.state = 'queued';
     if (r.active >= C.get('schedule.hours') * HOUR) r.active = 0;
+  });
+const CHOICE = ['assistant', 'model', 'mode'];
+// In place, so a run that is going on takes it over in keep()
+export function apply(o, x) {
+  const y = who(rechosen(o, x));
+  for (const k of CHOICE)
+    if (y[k] === undefined) delete o[k];
+    else o[k] = y[k];
+}
+// Another assistant, model or permissions, for a planned job, one that is being made, or a series: from its next step on
+export async function choose(id, x) {
+  const planned = items().find(i => i.id === id),
+    run = !planned && runs().find(r => r.id === id),
+    series = run ? run.series : !planned && Series.all().find(s => s.id === id)?.id,
+    old = planned || (series ? Series.load(series) : run);
+  if (!old) throw Error('There is no such job.');
+  if (run && !series && run.state === 'done') throw Error('This video is finished.');
+  if (x.assistant || x.model) {
+    const y = who(rechosen(old, x)),
+      no = A.blocked(y.assistant || usualTool(), A.modelFor(y.assistant || usualTool(), y.model));
+    if (no) throw Error(no);
+  }
+  if (series) return uses(await Series.choose(series, x));
+  if (run) return uses(await change(id, r => apply(r, x)));
+  return locked(() => {
+    const all = items(),
+      i = all.find(i => i.id === id);
+    if (!i) throw Error('There is no such job.');
+    apply(i, x);
+    C.saveJson(FILE(), all);
+    return uses(i);
+  });
+}
+// All runs of a series that are not finished
+export const chooseAll = (series, x) =>
+  locked(() => {
+    for (const r of runs())
+      if (r.series === series && r.state !== 'done') {
+        apply(r, x);
+        C.saveJson(file(r.id), r);
+      }
   });
 export const resume = id =>
   change(id, r => {
@@ -601,6 +680,9 @@ export async function make(id) {
         return;
       }
       if (now.question && !r.question) r.question = now.question;
+      for (const k of CHOICE)
+        if (now[k] === undefined) delete r[k];
+        else r[k] = now[k];
       C.saveJson(file(id), r);
     });
   // Waiting for a limit or a connection is not counted as work
@@ -651,7 +733,6 @@ export async function make(id) {
     process.env.STUDIO_PROJECT = r.project;
     const S = stages(r),
       n = r.project,
-      tool = r.assistant || C.get('assistant.tool'),
       max = C.get('schedule.attempts');
     while (r.stage < S.length) {
       const s = S[r.stage];
@@ -685,6 +766,8 @@ export async function make(id) {
           r.tries++;
           note(r, `${s.name}${r.tries > 1 ? `, attempt ${r.tries}` : ''}`);
           await keep();
+          // It may have been changed meanwhile
+          const tool = r.assistant || usualTool();
           // Another assistant does not know the conversation of the one before
           if (r.session && (r.by || tool) !== tool) delete r.session;
           r.by = tool;
@@ -722,10 +805,14 @@ export async function make(id) {
             r.paused = { why: x.pause.why, until };
             note(r, `${x.pause.why} It goes on by itself at ${D.recent(until, home())}.`);
             await keep();
-            for (let t; (t = Date.now()) < until && r.state !== 'stopped' && !stop.signal.aborted;) {
+            // With another assistant or model there is nothing to wait for
+            const with0 = `${r.assistant} ${r.model}`,
+              other = () => `${r.assistant} ${r.model}` !== with0;
+            for (let t; (t = Date.now()) < until && r.state !== 'stopped' && !stop.signal.aborted && !other();) {
               await new Promise(ok => setTimeout(ok, Math.min(2000, until - t)));
               still += Date.now() - t;
             }
+            if (other()) vain = since = 0;
             delete r.paused;
             if (stop.signal.aborted) return;
             if (r.state === 'stopped') return clearInterval(tick);
@@ -766,6 +853,8 @@ async function assist(r, tool, prompt, signal, minutes) {
   const x = await A.work(n, tool, {
     prompt,
     session: r.session,
+    model: r.model,
+    may: A.jobMode(tool, r.mode),
     usd: b.usd,
     web: C.get('schedule.web'),
     env: runEnv(r),

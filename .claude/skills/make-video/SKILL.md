@@ -25,5 +25,6 @@ Several videos that build on each other are a series: see the make-series skill.
 if they care, and when. `title` in the order is the name of the video in the studio. Say what they leave open and what you suggest. The title for YouTube is written later, with the video. Write the brief so that someone who was not in this chat could make the video.
 For a repeating order, turn the user's words into a rule (`when`) and check it with `do schedule.preview '{"when":{...}}'`: it says the rule in words and the next five times. Show both to the user before adding.
 Their own videos and photos: names in the footage folder, or files sent for the order (MCP `upload_file` without a project).
-`do schedule.edit` changes an order, `schedule run|remove|stop` do the rest; use them when the user asks in this chat, it is their schedule.
+`assistant` and `model` in the order are as in Settings unless the user wants others. Permissions (`mode`) beyond the video itself can only be chosen by the user, on the Jobs page; an order you write or change always works with `video`. Say so if the user had chosen more for it.
+`do schedule.choose` changes assistant and model, also of a job that is being made or a series. `do schedule.edit` changes an order, `schedule run|remove|stop` do the rest; use them when the user asks in this chat, it is their schedule.
 Without a spending limit in Settings, jobs spend nothing. They work only after the user allows them (`schedule.on`), and the studio has to be running at that time.

@@ -38,7 +38,7 @@ The button beside it says what the assistant may do by itself in this project, a
 
 The usual choice of each assistant is in **Settings**. An open terminal keeps its permissions until **Start again**. When a step was refused, the reply says so; choose other permissions and press **Continue**, or send a new message.
 With **Full access** the AI can read, change and delete everything your user account can, including saved keys, and what it starts by itself is not held by your spending limit. In Docker it reaches the container and the folders shared with it.
-Only a person can change permissions: on the page, or with `node video.mjs do assistant.permit` in their own terminal. Assistants and apps over MCP cannot. **Auto** and **Full access** need the right to use the terminal, and jobs always work with **This video**.
+Only a person can change permissions: on the page, or with `node video.mjs do assistant.permit` in their own terminal. Assistants and apps over MCP cannot. **Auto** and **Full access** need the right to use the terminal. For jobs, see [Jobs and series](#jobs-and-series).
 
 A path in the page opens in your file manager. In Docker that is impossible, so there it is copied instead.
 
@@ -185,7 +185,10 @@ A folder is a series. Choose one to continue, or name a new one, and say what th
 
 - Turn them on once on the Jobs page. Without a spending limit, jobs spend nothing. The time limit in **Settings** counts for each video.
 - The studio has to be running at that time. If it was closed, the video starts when you open it again, and one that was cut off continues.
-- With the usual permissions, the assistant may write only in its project and run the studio's commands. It sees repositories through `video.mjs repo`, which leaves out files that usually hold secrets, such as `.env`, and sees footage through `media`. Reading websites is a separate setting.
+- **Assistant**, **Model** and **Permissions** are chosen for each job. The form starts with what is set in **Settings**; **Plan only** is not there, because it could not make a video. The job keeps its permissions when Settings change later. Without a choice, for example in an order from a command, a job works with **This video**.
+- **Full access** in a job means that nobody watches: the AI can use every program and file of your account, and what it starts by itself is not held by the spending limit. Only a person can choose **Auto** or **Full access**. When an AI or an app over MCP makes a job, changes its order or plan, or answers its question, that job works with **This video**.
+- `node video.mjs do schedule.choose` gives a job another assistant, model or permissions, also while it is being made; it counts from the next step on. A job that waits for the end of a usage limit goes on at once with another model or assistant.
+- With **This video**, the assistant may write only in its project and run the studio's commands. It sees repositories through `video.mjs repo`, which leaves out files that usually hold secrets, such as `.env`, and sees footage through `media`. Reading websites is a separate setting.
 - For programming videos the studio compiles and runs code the AI wrote. With `npm start` that happens with your user account; in Docker it stays in the container.
 
 ## Other AI apps (MCP)

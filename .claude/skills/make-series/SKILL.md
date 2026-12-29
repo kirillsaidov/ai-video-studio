@@ -32,6 +32,6 @@ The next video is made by someone who knows only these notes and the scripts. Wr
 Read all scripts in order as one viewer would. The report is for the user: whether the thread holds, what is weak, which videos to look at first. Plain sentences, nothing invented, no praise.
 
 ## When the user wants to order one
-`node video.mjs do series.add '{"order":{...}}'`; the values are explained in `node video.mjs do`. Agree on: subject and audience, a new folder or one to continue, how many videos (1 to 50), length, voice, style, and when. For a folder that is continued, `do series.defaults` shows the choices of its last video.
+`node video.mjs do series.add '{"order":{...}}'`; the values are explained in `node video.mjs do`. Agree on: subject and audience, a new folder or one to continue, how many videos (1 to 50), length, voice, style, and when. For a folder that is continued, `do series.defaults` shows the choices of its last video. Assistant, model and permissions are as for one video (make-video skill); when you change the plan, the series works with `video` permissions from then on, so change it only when the user asks.
 Then the plan waits: `do series.list` shows it. Show it to the user, change it with `do series.plan`, and begin with `do series.start` only when they agree. `series.stop`, `series.continue`, `series.extend` and `series.skip` do the rest. With their own recordings the next video does not wait for them.
 Suggestions for earlier videos (`notes`) are for the user to decide. Correct one in that video when they ask, then `do series.settle`.

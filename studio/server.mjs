@@ -670,7 +670,7 @@ async function api(req, res, url, me) {
       may: !!me.rights.schedule,
       items: R.items()
         .filter(i => i.next)
-        .map(i => ({ ...i, words: R.words(i.when) })),
+        .map(i => ({ ...i, words: R.words(i.when), uses: R.uses(i) })),
       series: Series.list({ log: 60 }),
       folders: Lib.folders(),
       runs: R.runs()
@@ -679,6 +679,7 @@ async function api(req, res, url, me) {
           ...r,
           log: r.log.slice(-60),
           stages: R.stagesOf(r),
+          uses: R.uses(r),
           session: undefined,
           spent: r.project ? Spend.spentOn(r.project) : 0,
           exists: !!r.project && L.exists(r.project),
@@ -690,7 +691,7 @@ async function api(req, res, url, me) {
       options: O.form(),
       styles: Styles.list().map(({ dir, prompt, avoid, ...s }) => s),
       limit: Spend.limits(),
-      defaults: { assistant: C.get('assistant.tool') },
+      assistants: Chat.forJobs(),
       ready: A.ASSISTANTS[C.get('assistant.tool')].ready(),
     });
     if (GET && !p[1]) return send(res, 200, view());

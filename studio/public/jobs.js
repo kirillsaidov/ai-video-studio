@@ -4,6 +4,7 @@ import { el, ask, icon, iconButton } from '/studio/ui.js';
 import { optionForm } from '/studio/options.js';
 import { repeatForm } from '/studio/repeat.js';
 import { seriesCards } from '/studio/series.js';
+import { workerFields } from '/studio/job-info.js';
 export function jobsPage({ $, api, post, correct }) {
   const run1 = (a, x) => post('do/' + a, x);
   const box = $('jobs');
@@ -314,18 +315,13 @@ export function jobsPage({ $, api, post, correct }) {
       kind.value === 'script' ? 'script' : 'footage',
     );
     f.append(opts.node);
-    const ai = inp(
-      'Assistant',
-      sel(
-        [
-          ['', 'As in Settings'],
-          ['claude', 'Claude Code'],
-          ['opencode', 'OpenCode'],
-        ],
-        o.assistant || '',
-      ),
-    );
+    const ai = workerFields({
+      assistants: X.assistants,
+      act: run1,
+      values: i ? { assistant: o.assistant, model: o.model, mode: o.uses.mode } : {},
+    });
     f.append(
+      ai.node,
       el(
         'p',
         'dim',
@@ -436,7 +432,7 @@ export function jobsPage({ $, api, post, correct }) {
                         .filter(Boolean)
                     : [],
               options: opts.values({ empty: !!i || many }),
-              assistant: ai.value,
+              ...ai.value(),
               when:
                 type.value === 'again'
                   ? rule.value()
@@ -503,7 +499,7 @@ export function jobsPage({ $, api, post, correct }) {
         el(
           'p',
           '',
-          `It plans, writes and builds videos, and the studio checks every stage. It may read your repositories and footage, write only inside the video it is making, and run the studio's commands. Everything else is refused.`,
+          `It plans, writes and builds videos, and the studio checks every stage. It may read your repositories and footage, write only inside the video it is making, and run the studio's commands. Everything else is refused, unless you give a job more permissions.`,
         ),
         el(
           'p',

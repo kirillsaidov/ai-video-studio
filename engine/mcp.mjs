@@ -55,6 +55,7 @@ const TOOLS = {
   change_scheduled_video: 'schedule.edit',
   list_schedule: 'schedule.list',
   answer_scheduled_video: 'schedule.answer',
+  choose_job_assistant: 'schedule.choose',
   create_series: 'series.add',
   list_series: 'series.list',
   change_series_plan: 'series.plan',

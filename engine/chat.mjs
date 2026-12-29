@@ -94,6 +94,16 @@ export const assistants = n => {
     ...(a.id === 'opencode' ? { recent: C.readJson(recent(), []) } : {}),
   }));
 };
+// The same for a job, before there is a project
+export const forJobs = () =>
+  A.all().map(a => ({
+    ...a,
+    // Reading alone makes no video
+    mode: A.jobMode(a.id, A.modeFor(a.id)),
+    modes: A.modesOf(a.id).filter(m => m.id !== 'plan'),
+    warn: C.SETTINGS.find(s => s.name === `assistant.${a.id}.mode`).warn,
+    ...(a.id === 'opencode' ? { recent: C.readJson(recent(), []) } : {}),
+  }));
 // Without anything, the project follows Settings again
 export async function choose(n, id, model) {
   if (id) known(id);

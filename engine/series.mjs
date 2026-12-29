@@ -52,7 +52,7 @@ export const HELP = `{"title":"D for beginners","brief":"What the whole series i
   count: how many videos to make now, 1 to ${MOST}
   start: {"type":"now"} or {"type":"once","at":"2027-01-05T09:00"}, when the work begins with the plan
   pace: without it one video after another; or a rule that repeats, such as {"type":"repeat","times":["09:00"],"weekdays":[1]}, for one video each time. It has no end of its own: count says how many
-  kind, format, repo, footage, assistant, voice and options are the same as in an order for one video (see schedule.add) and count for every video.
+  kind, format, repo, footage, assistant, model, mode, voice and options are the same as in an order for one video (see schedule.add) and count for every video.
   When a folder is continued, options that are left out are those of its last video.`;
 const text = (v, what, least, most) => {
   v = String(v ?? '')
@@ -195,6 +195,12 @@ export const plan = (id, { thread, videos, wish }) =>
     s.videos = once(list);
     if (s.phase === 'review') s.count = s.videos.length - done.length;
   });
+// Another assistant, model or permissions, for everything that is still to be made
+export async function choose(id, x) {
+  const s = await change(id, s => R.apply(s, x));
+  await R.chooseAll(id, x);
+  return s;
+}
 export const start = id =>
   change(id, s => {
     if (s.phase !== 'review') throw Error('There is no plan that waits for you.');
@@ -654,7 +660,7 @@ async function step(s) {
   if (l.some(r => stuck(s, r))) return;
   const later = s.next > Date.now();
   const order = Object.fromEntries(
-    ['kind', 'format', 'assistant', 'voice', 'options', 'repo', 'footage']
+    ['kind', 'format', 'assistant', 'model', 'mode', 'voice', 'options', 'repo', 'footage']
       .filter(k => s[k] !== undefined)
       .map(k => [k, s[k]]),
   );
@@ -793,6 +799,7 @@ export function view(s, { log = 5, runs = runsOf(s.id) } = {}) {
     projects = new Set([workspace(s.id), ...s.videos.map(v => v.project).filter(Boolean)]);
   return {
     ...rest,
+    uses: R.uses(s),
     log: s.log.slice(-Math.min(200, log)),
     videos,
     group,

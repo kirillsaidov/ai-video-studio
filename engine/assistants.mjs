@@ -95,6 +95,7 @@ export function modelFor(tool, m) {
   return m;
 }
 export const MODELS = C.SETTINGS.find(s => s.name === 'assistant.claude').options;
+export const modelText = (tool, m) => (tool === 'claude' && Object.hasOwn(MODELS, m) ? MODELS[m] : m);
 // The skills as a folder of their own, so that an assistant on its own does not need the studio's folder, where .env and the keys can be
 function skillsFor(n) {
   const d = L.dir(n) + '/build/assistant';
@@ -182,6 +183,9 @@ export function modeFor(tool, want) {
     usual = C.get(`assistant.${tool}.mode`);
   return want && ok(want) ? want : ok(usual) ? usual : 'video';
 }
+// A job has what was chosen for it. Settings do not widen it later, and without a choice, or when it is not possible any more, it only changes its own video.
+export const jobMode = (tool, want) =>
+  want !== 'plan' && modesOf(tool).some(x => x.id === want && !x.off) ? want : 'video';
 
 // Claude tells its cost at the end. For work that is stopped before, this is a guess on the high side, in dollars for a million tokens in and out.
 const guess = ({ model = '', usage: u }) => {

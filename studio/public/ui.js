@@ -350,7 +350,8 @@ function range(i) {
   f();
 }
 function search(i) {
-  const w = el('span', 'search');
+  const w = el('span', 'search'),
+    typing = document.activeElement === i;
   i.before(w);
   const x = iconButton('close', 'Clear', () => {
       i.value = '';
@@ -360,6 +361,8 @@ function search(i) {
     }),
     f = () => (x.hidden = !i.value);
   w.append(icon('search'), i, x);
+  // Moving a field takes the focus from it
+  if (typing) i.focus();
   i.addEventListener('input', f);
   f();
 }
