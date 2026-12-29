@@ -378,6 +378,9 @@ function show() {
   aiTabs();
   buttons();
 }
+// A sentence of one line has no room for its two buttons above each other. Its height changes with the design, the letters and the width.
+const low = li => li.classList.toggle('flat', li.offsetHeight < 54),
+  lows = new ResizeObserver(l => l.forEach(x => low(x.target)));
 function list() {
   const nav = $('scenes'),
     keep = nav.scrollTop,
@@ -419,8 +422,11 @@ function list() {
     }
     nav.append(d);
   });
-  // A sentence of one line has no room for its two buttons above each other
-  for (const li of nav.querySelectorAll('.lines > li')) li.classList.toggle('flat', li.offsetHeight < 54);
+  lows.disconnect();
+  for (const li of nav.querySelectorAll('.lines > li')) {
+    low(li);
+    lows.observe(li);
+  }
   nav.scrollTop = keep;
   nav.querySelector('.at')?.scrollIntoView({ block: 'nearest' });
   if (had) nav.querySelector('.at button')?.focus({ preventScroll: true });

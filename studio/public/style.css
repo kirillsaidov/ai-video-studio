@@ -1483,7 +1483,7 @@ legend {
 #scenes {
   overflow: auto;
   border-right: 1px solid var(--line);
-  padding: 8px;
+  padding: 12px;
   background: var(--bg);
 }
 #scenes[inert] {
@@ -1495,8 +1495,11 @@ legend {
   gap: 10px;
   background: none;
   text-align: left;
-  padding: 9px 10px;
+  padding: 10px 12px;
   white-space: normal;
+}
+.scene + .scene {
+  margin-top: 8px;
 }
 .scene > button span:first-child {
   flex: 1;
@@ -1515,8 +1518,10 @@ legend {
   color: var(--green);
 }
 .lines {
-  margin: 2px 0 12px;
-  padding: 0;
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 16px;
+  padding: 0 0 0 12px;
   list-style: none;
 }
 .lines li > button {
@@ -1529,7 +1534,7 @@ legend {
   white-space: normal;
   font-size: 14px;
   line-height: 1.4;
-  padding: 6px 36px 6px 10px;
+  padding: 9px 44px 9px 12px;
   color: var(--mute);
 }
 .lines li > button::before {
@@ -1565,9 +1570,9 @@ legend {
   display: none;
   position: absolute;
   z-index: 1;
-  top: 2px;
-  right: 2px;
-  width: 30px;
+  top: 4px;
+  right: 8px;
+  width: 28px;
 }
 .lines .at:not(.typing) .tools {
   display: grid;
@@ -1582,13 +1587,16 @@ legend {
   display: none;
 }
 .lines .tools .iconbtn {
-  padding: 5px;
+  padding: 0;
+  width: 28px;
+  height: 24px;
+  min-height: 0;
 }
 .lines .typing > button {
   display: none;
 }
 .lines .typing {
-  padding: 4px 6px 6px;
+  padding: 2px 0;
 }
 .lines textarea {
   display: block;
