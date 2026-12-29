@@ -33,6 +33,7 @@ const TOOLS = {
   list_work: 'work.list',
   list_files: 'files.list',
   copy_file: 'files.copy',
+  hear_message: 'assistant.hear',
   message_queue: 'queue.list',
   read_text: 'text.read',
   write_text: 'text.write',

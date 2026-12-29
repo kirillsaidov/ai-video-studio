@@ -19,7 +19,7 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 | Editing the script | Sentences changed in place, with undo; recordings of the others stay; the AI checks the pictures when you ask |
 | Recording | Sentence by sentence with highlighted words; every take is kept on disk while you speak |
 | Voice | Record, upload, or generate with ElevenLabs or OpenRouter |
-| Speech recognition | Optional, for footage: Vosk on your computer or OpenRouter; cut by selecting words |
+| Speech recognition | Optional, Vosk on your computer or OpenRouter: cut footage by selecting words, speak in the chat instead of typing |
 | Music | 18 styles made here for free, repeatable by number, with variations; your own; or composed by ElevenLabs |
 | Tracks | Any number, in any order, for video, photos, text, shapes, sound and music; the upper one covers the lower one |
 | Editing | Move, trim, split, fade, copy properties, markers, snapping, solo, choosing several; a key for everything; resizable panels |

@@ -742,9 +742,13 @@ setInterval(async () => {
   if (!app.P || app.mode !== 'idle' || app.script.typing()) return;
   const n = app.P.name;
   try {
-    const { version, extra, saved, job: now } = await api(`projects/${n}/version`);
+    const { version, extra, saved, job: now, hear } = await api(`projects/${n}/version`);
     if (app.P?.name === n) {
       app.P.saved = saved;
+      if (hear !== app.P.hear) {
+        app.P.hear = hear;
+        talk.choices();
+      }
       savedNow();
       if (now && now !== app.job?.id) {
         app.started = true;
@@ -774,6 +778,7 @@ const talk = chat({
   reload: () => reloadP(),
   chosen: () => aiTabs(),
   goBack: f => app.goBack(f),
+  recording: () => (app.mode !== 'idle' && app.mode !== 'play' ? true : film.recording),
 });
 app.talk = talk;
 Object.assign(app, { pick, small, drawer, stop });

@@ -151,7 +151,7 @@ export const SETTINGS = [
     options: { off: 'Off', vosk: 'Vosk, free, on this computer', openrouter: 'OpenRouter, paid' },
     default: 'off',
     label: 'Speech recognition',
-    help: 'Finds out what people say in your footage. Recording from a script never uses it.',
+    help: 'Finds out what people say in your footage, and lets you speak to the AI in the chat. Recording from a script never uses it.',
   },
   {
     name: 'listen.size',

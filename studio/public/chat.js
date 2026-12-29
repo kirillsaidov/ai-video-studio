@@ -1,6 +1,7 @@
 // The assistant without a terminal: write what should happen, see what it does, answer its questions.
 import { recent } from '/engine/dates.mjs';
-import { el, ask, chooser, icon, iconButton, menu, toast } from '/studio/ui.js';
+import { css, el, ask, chooser, icon, iconButton, menu, toast } from '/studio/ui.js';
+import { LONGEST, listenTo, speechFile } from '/studio/mic.js';
 import { markdown } from '/studio/markdown.js';
 const TOOLS = {
   Bash: 'Ran',
@@ -77,7 +78,7 @@ function answers(m) {
     ? ['Yes', 'No']
     : [];
 }
-export function chat({ $, act, api, get, reload, chosen, goBack }) {
+export function chat({ $, act, api, get, reload, chosen, goBack, recording }) {
   const box = $('chat'),
     talk = el('div'),
     form = el('form'),
@@ -142,7 +143,144 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
   who.setAttribute('aria-haspopup', 'menu');
   const say = el('span', 'dim grow');
   r.append(clip, who, perm, say, stop, go, pick);
-  form.append(chips, t, r);
+  const field = el('div', 'speakfield'),
+    mic = iconButton('mic', 'Speak', null, 'mic');
+  field.append(t, mic);
+  form.append(chips, field, r);
+  // ---- speaking instead of typing: the strip lies over the field until the words are in it
+  let ear = null;
+  mic.onclick = async () => {
+    if (ear) return;
+    if (recording()) return toast('The microphone is recording the narration. Stop that first.', true);
+    const strip = el('div', 'ear'),
+      cv = el('canvas'),
+      told = el('span', 'num', '0:00'),
+      no = iconButton('close', 'Throw away'),
+      yes = iconButton('check', 'Finish', null, 'primary'),
+      me = (ear = { n: get().name, strip, parts: [], long: 0, over: false }),
+      levels = [];
+    told.setAttribute('role', 'timer');
+    strip.setAttribute('role', 'group');
+    strip.setAttribute('aria-label', 'Speaking');
+    strip.append(no, cv, told, yes);
+    field.append(strip);
+    field.classList.add('listens');
+    sendable();
+    yes.focus({ preventScroll: true });
+    const shut = () => {
+      me.mic?.close();
+      me.mic = null;
+    };
+    me.end = () => {
+      if (me.over) return;
+      me.over = true;
+      shut();
+      const here = field.contains(document.activeElement) || document.activeElement === document.body;
+      strip.remove();
+      field.classList.remove('listens');
+      ear = null;
+      sendable();
+      if (here) t.focus({ preventScroll: true });
+    };
+    const fail = e =>
+      toast(
+        e.message,
+        true,
+        /Settings|key/.test(e.message) && { text: 'Open Settings', run: () => (location.hash = '#settings') },
+      );
+    // What was said stays, also when something else needs the microphone or the page is left
+    me.finish = async () => {
+      if (me.over || me.sent) return;
+      if (!me.mic || !me.parts.length) return me.end();
+      me.sent = true;
+      shut();
+      cv.hidden = true;
+      yes.hidden = true;
+      told.textContent = 'Writing down…';
+      told.setAttribute('role', 'status');
+      strip.classList.add('writes');
+      no.focus({ preventScroll: true });
+      try {
+        const { text } = await api(`projects/${encodeURIComponent(me.n)}/hear`, {
+          method: 'POST',
+          body: speechFile(me.parts),
+        });
+        if (me.over) return;
+        me.end();
+        put(me.n, text);
+      } catch (e) {
+        if (me.over) return;
+        me.end();
+        fail(e);
+      }
+    };
+    no.onclick = me.end;
+    yes.onclick = me.finish;
+    strip.onkeydown = e => {
+      e.stopPropagation(); // no shortcut of the page
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      me.end();
+    };
+    try {
+      const m = await listenTo(
+        localStorage.mic || '',
+        (at, x) => {
+          if (me.over || me.sent) return;
+          me.parts.push(x);
+          me.long += x.length;
+          let top = 0;
+          for (const v of x) top = Math.max(top, Math.abs(v));
+          me.top = Math.max(me.top || 0, top);
+          if (me.long - (me.drawn || 0) < 2400) return;
+          me.drawn = me.long;
+          levels.push(me.top);
+          me.top = 0;
+          bars(cv, levels);
+          const s = Math.floor(me.long / 48000);
+          told.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+          if (s >= LONGEST) me.finish();
+        },
+        'press the microphone again',
+      );
+      if (me.over) m.close();
+      else me.mic = m;
+    } catch (e) {
+      if (me.over) return;
+      me.end();
+      fail(e);
+    }
+  };
+  // How loud it was, the newest at the right
+  function bars(cv, l) {
+    const d = devicePixelRatio || 1,
+      W = cv.clientWidth,
+      H = cv.clientHeight,
+      g = cv.getContext('2d');
+    cv.width = W * d;
+    cv.height = H * d;
+    g.scale(d, d);
+    g.fillStyle = css('--accent-ink');
+    l.splice(0, l.length - Math.ceil(W / 4));
+    l.forEach((v, i) => {
+      const h = Math.max(2, Math.min(1, Math.sqrt(v) * 1.3) * H);
+      g.fillRect(W - (l.length - i) * 4, (H - h) / 2, 2, h);
+    });
+  }
+  // The words go where the cursor was, in the project they were spoken in
+  function put(n, text) {
+    if (n !== name) {
+      const [v, ...rest] = drafts.get(n) || ['', []];
+      return drafts.set(n, [[v.trimEnd(), text].filter(Boolean).join(' '), ...rest]);
+    }
+    const a = t.value.slice(0, t.selectionStart),
+      b = t.value.slice(t.selectionEnd),
+      x = (a && !/\s$/.test(a) ? ' ' : '') + text + (b && !/^\s/.test(b) ? ' ' : '');
+    t.value = a + x + b;
+    t.selectionStart = t.selectionEnd = (a + x).length;
+    grow();
+    sendable();
+  }
   // The script was changed by hand: one suggestion for all changes together
   const news = el('div', 'news'),
     newsText = el('span', 'grow'),
@@ -210,7 +348,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
   });
   // While it works, the message goes into the queue
   const sendable = () => {
-    go.disabled = !!missing || !t.value.trim();
+    go.disabled = !!missing || !!ear || !t.value.trim();
     go.title = open() ? 'Send when its turn comes' : 'Send';
     t.placeholder = open() ? 'Write the next message' : 'What should the assistant do?';
   };
@@ -695,7 +833,9 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
         }),
       );
     }
-    t.disabled = clip.disabled = !!missing;
+    mic.hidden = !['vosk', 'openrouter'].includes(get()?.hear);
+    field.classList.toggle('hasmic', !mic.hidden);
+    t.disabled = clip.disabled = mic.disabled = !!missing;
     sendable();
     changed();
   }
@@ -965,7 +1105,10 @@ export function chat({ $, act, api, get, reload, chosen, goBack }) {
       changed();
     },
     busy: () => name === get()?.name && busy(),
+    // Someone else needs the microphone, or the page is left: what was said is still written down
+    hush: () => ear?.finish(),
     show(on) {
+      if (!on) ear?.finish();
       box.hidden = !on;
       if (on) {
         choices();

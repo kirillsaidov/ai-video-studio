@@ -18,6 +18,8 @@ Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go 
 
 **AI** opens the assistant: a chat, the assistant in its own terminal, and a plain terminal. Files can be attached to a message. It can do everything the page can.
 To change what you asked, press **Stop** if it is still working, then the pencil at your message, and send it again. That message and everything below it are replaced, and the AI forgets them. It works for every earlier message. What the AI changed in the video stays, unless you tick **Also take back the changes to the video since then**: that also takes back your own changes since then, and what was there is kept as a version.
+**Speak instead of typing**: with speech recognition on in **Settings**, a microphone stands in the message field. Press it, speak, and press the check mark (or `Enter`). Your words appear in the field, where you can correct them before you send. `Esc` throws them away. It ends by itself after 5 minutes. The sound is not kept. With OpenRouter each use costs a little and nothing is asked first; your spending limit applies.
+
 While the AI works you can go on writing: each message you send then waits above the field, and they are done one after another, also with the page closed. **Edit**, **Move up** and **Delete** change one of them and leave the others as they are. A message uses the assistant, model and permissions chosen when it starts.
 When the AI asks you something, has a problem, or you press **Stop**, the others wait. Your answer, or any other message, goes first and then they go on; **Continue queue** starts the next one without an answer. Up to 50 messages can wait in a project.
 The button below the message shows the assistant and its model, for example "Claude Code · Sonnet". Press it to choose another one for this project, from the next message on; the conversation goes on, and another assistant is told what was said before. Without a choice, a project uses what is set in **Settings**. An open terminal keeps its model until you press **Start again**.
@@ -99,6 +101,7 @@ By command: `node video.mjs music <video> lofi 42 --mood dark --length video`.
 
 **Speech recognition** is off at first. *Vosk* is free, runs on your computer and has models for English, Russian and Kazakh; its text has no punctuation.
 *OpenRouter* is paid and receives the sound. With several languages, Vosk tries each one you downloaded on a part of the recording and keeps the best match.
+It is used for footage and for speaking in the chat, never for recording a script. Large Vosk models need several GB of memory and take longer to start; for the chat a small one is quicker.
 
 ## Video styles
 

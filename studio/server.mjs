@@ -450,12 +450,18 @@ const version = n =>
         mtime(L.dir(n) + '/project.json'),
         L.audioStamp(n),
       ].join('-');
+// Who writes down what is said in the chat; off also for someone who may not spend money
+const hears = () => {
+  const p = C.get('listen.provider');
+  return p === 'openrouter' && !U.may('generate') ? 'off' : p;
+};
 const common = n => ({
   music: E.musicOf(n),
   saved: Ver.status(n),
   options: O.values(n),
   extra: extra(n),
   host: Act.hostPath(L.dir(n)),
+  hear: hears(),
   ...(p => ({ folder: p?.folder || '', archived: !!p?.archived }))(Lib.list({ state: 'all' }).find(p => p.name === n)),
 });
 function project(n) {
@@ -781,6 +787,7 @@ async function api(req, res, url, me) {
         extra: extra(n),
         saved: Ver.status(n),
         job: J.current(C.user(), n)?.id || '',
+        hear: hears(),
       });
     if (p[2] === 'preview' && POST) return send(res, 200, { url: preview(n) });
     if (p[2] === 'files' && p[3] === 'upload' && POST)
@@ -792,6 +799,18 @@ async function api(req, res, url, me) {
         'content-security-policy': 'sandbox',
         ...(SPACE(req).has('download') ? { 'content-disposition': disposition(path.basename(real)) } : {}),
       });
+    }
+    if (p[2] === 'hear' && POST) {
+      if (C.get('listen.provider') !== 'vosk') U.need('generate');
+      const d = L.dir(n) + '/build/upload',
+        f = `${d}/said-${crypto.randomUUID()}`;
+      fs.mkdirSync(d, { recursive: true });
+      try {
+        fs.writeFileSync(f, await body(req, 2e7));
+        return send(res, 200, await H.hear(n, f));
+      } finally {
+        fs.rmSync(f, { force: true });
+      }
     }
     if (p[2] === 'tracks' && GET) return send(res, 200, tracks(n));
     if (p[2] === 'peaks' && GET) {

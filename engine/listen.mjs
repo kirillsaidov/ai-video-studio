@@ -1,4 +1,4 @@
-// Speech recognition for footage, off until chosen in Settings. Vosk works on this computer; OpenRouter is paid and receives the sound.
+// Speech recognition for footage and for speaking in the chat, off until chosen in Settings. Vosk works on this computer; OpenRouter is paid and receives the sound.
 import fs from 'fs';
 import { spawn } from 'child_process';
 import * as C from './config.mjs';
@@ -52,7 +52,7 @@ const vosk = (dir, pcm, tick = () => {}) =>
     c.stdin.end(pcm);
   });
 // Vosk does not know which language it hears. Try a piece with each downloaded one; the right one is sure of more words.
-async function language(pcm, models) {
+async function language(pcm, models, slowly) {
   if (models.length === 1) return models[0];
   const step = 16000,
     lv = [];
@@ -71,12 +71,25 @@ async function language(pcm, models) {
       best = i;
     }
   }
-  const piece = pcm.subarray(best * step * 2, (best + n) * step * 2),
-    r = await Promise.all(models.map(m => vosk(m.dir, piece)));
+  const piece = pcm.subarray(best * step * 2, (best + n) * step * 2);
+  let r = [];
+  // A large model needs several GB, so in the chat they take turns
+  if (slowly) for (const m of models) r.push(await vosk(m.dir, piece));
+  else r = await Promise.all(models.map(m => vosk(m.dir, piece)));
   const score = r.map(w => w.reduce((a, x) => a + Math.max(0, x.conf - 0.5) * (x.end - x.start), 0));
   return models[score.indexOf(Math.max(...score))];
 }
 const NAMES = { en: 'English', ru: 'Russian', kz: 'Kazakh' };
+// Which one is chosen, if it can work
+function chosen() {
+  const provider = C.get('listen.provider');
+  if (provider === 'off') throw Error('Speech recognition is off. Choose Vosk or OpenRouter in Settings.');
+  if (provider === 'vosk') {
+    if (!K.voskPython()) throw Error('Vosk is not downloaded yet. Add it in Settings, under Speech recognition.');
+    if (!K.voskModels().length) throw Error('Download at least one language for Vosk in Settings.');
+  }
+  return provider;
+}
 export function plan(n, ids) {
   const M0 = E.media(n),
     all = ids?.length ? ids : Object.keys(M0).filter(k => M0[k].audio && !M.transcript(n, k));
@@ -84,13 +97,7 @@ export function plan(n, ids) {
     if (!M0[k]) throw Error(`There is no media "${k}".`);
     if (!M0[k].audio) throw Error(`"${k}" has no sound.`);
   }
-  const provider = C.get('listen.provider');
-  if (provider === 'off') throw Error('Speech recognition is off. Choose Vosk or OpenRouter in Settings.');
-  if (provider === 'vosk') {
-    if (!K.voskPython()) throw Error('Vosk is not downloaded yet. Add it in Settings, under Speech recognition.');
-    if (!K.voskModels().length) throw Error('Download at least one language for Vosk in Settings.');
-  }
-  return { ids: all, provider, project: n, seconds: all.reduce((a, k) => a + M0[k].duration, 0) };
+  return { ids: all, provider: chosen(), project: n, seconds: all.reduce((a, k) => a + M0[k].duration, 0) };
 }
 // The model from Settings, or the cheapest one with a known price
 async function model() {
@@ -126,8 +133,28 @@ export async function transcribe(n, p, progress = () => {}) {
   }
   return p.ids;
 }
+// What someone said in a sound file, as text to read. The times of the words do not matter here.
+const TOP = 600;
+let turn = Promise.resolve();
+export async function hear(n, f) {
+  const provider = chosen(),
+    x = await L.decode(f);
+  if (x.length > L.RATE * TOP) throw Error(`This is too long. At most ${TOP / 60} minutes at a time.`);
+  // Silence is not worth waiting or paying for
+  let loud = 0;
+  for (let i = 0; i < x.length; i++) loud = Math.max(loud, Math.abs(x[i]));
+  if (x.length < L.RATE * 0.2 || loud < 200) throw Error(NOTHING);
+  const go = () => (provider === 'vosk' ? local(n, f, () => {}, true) : online(n, f, 0, () => {}, true)),
+    // One at a time, for the memory that Vosk needs
+    r = await (provider === 'vosk' ? (turn = turn.catch(() => {}).then(go)) : go()),
+    text = (r.text || r.words.map(w => w.word).join(' ')).trim();
+  if (!text) throw Error(NOTHING);
+  return { text, language: r.language };
+}
+const NOTHING = 'Nothing was heard. Speak closer to the microphone, or choose another one on the Record page.';
+export const hearing = async seconds => (chosen() === 'vosk' ? 0 : S.price('listen', await model(), seconds));
 const language0 = n => L.settings(n).language || 'auto';
-async function local(n, f, say) {
+async function local(n, f, say, slowly = false) {
   const want = language0(n),
     big = C.get('listen.size') === 'small' ? -1 : 1,
     size = x => (x.size === 'large' ? big : 0);
@@ -139,17 +166,18 @@ async function local(n, f, say) {
     if (!models.length) throw Error(`Vosk ${NAMES[want]} is not downloaded. Add it in Settings.`);
   }
   const pcm = await samples(f),
-    m = await language(pcm, models);
+    m = await language(pcm, models, slowly);
   return { language: m.lang, words: (await vosk(m.dir, pcm, say)).map(({ conf, ...w }) => w) };
 }
-async function online(n, f, duration, say) {
+async function online(n, f, duration, say, loose = false) {
   const model0 = await model(),
     want = language0(n),
     x = await L.decode(f),
     R = L.RATE,
     words = [];
   let a = 0,
-    lang = '';
+    lang = '',
+    text = '';
   while (a < x.length - R * 0.2) {
     let b = Math.min(x.length, a + 50 * R);
     if (b < x.length) {
@@ -192,7 +220,8 @@ async function online(n, f, duration, say) {
           return { cost: j.usage?.cost ?? null, value: j };
         },
       );
-    if (!Array.isArray(r.words) && r.text?.trim())
+    if (r.text?.trim()) text += (text ? ' ' : '') + r.text.trim();
+    if (!loose && !Array.isArray(r.words) && r.text?.trim())
       throw Error('This model did not return the time of each word. Choose another one in Settings.');
     lang ||= r.language || '';
     for (const w of r.words || [])
@@ -204,7 +233,7 @@ async function online(n, f, duration, say) {
     a = b;
     say(a / x.length);
   }
-  return { language: lang, words };
+  return { language: lang, words, ...(loose ? { text } : {}) };
 }
 // Correct the text by hand: the same number of words keeps every time; otherwise the changed part shares its time evenly.
 export function correct(n, id, text) {

@@ -11,7 +11,7 @@ installed, and what was spent. Start there. The Settings page shows the same thi
 Go through these one at a time. Ask what the user wants, recommend one choice with a reason, then set it. Skip what they do not need.
 1. **What will they make?** Narrated programming videos, videos from their own footage, scheduled videos?
 2. **Generated voice**, only if they want one: a key for ElevenLabs (also for a cloned voice) or OpenRouter. The service and the voice themselves are chosen in each project.
-3. **Speech recognition**, only for footage: Vosk is free and private, OpenRouter is better with difficult sound and costs money. For Vosk, ask for the
+3. **Speech recognition**, for footage and the microphone in the chat, never for recording a script: Vosk is free and private, OpenRouter is better with difficult sound and costs money. For Vosk, ask for the
    languages and size, and say how much each downloads: `components` lists them.
 4. **Spending limit**: one amount (`limits.amount`) for a day, a week or a month (`limits.period`). Scheduled videos spend nothing until it is set.
 5. **Scheduled videos**: `schedule.on` lets an AI work without asking. Turn it on only when the user clearly says so.

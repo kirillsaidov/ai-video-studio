@@ -101,6 +101,18 @@ test('nobody copies files from the videos of another user', async () => {
   assert.deepEqual(fs.readdirSync(s.dir + '/videos/@anna/hers/assets'), []);
   fs.rmSync(s.dir + '/videos/mine/assets/secret.txt');
 });
+test('someone who may not spend money has no paid microphone', async () => {
+  const set = (name, value) => doit(anna, 'settings.set', { name, value });
+  await set('listen.provider', 'openrouter');
+  const hear = async () => (await call('/api/projects/hers', { cookie: anna })).x.hear;
+  await doit(admin, 'users.change', { id: 'anna', rights: { generate: true } });
+  assert.equal(await hear(), 'openrouter');
+  await doit(admin, 'users.change', { id: 'anna', rights: { generate: false } });
+  assert.equal(await hear(), 'off');
+  assert.match((await call('/api/projects/hers/hear', { cookie: anna, body: 'x' })).t, /do not have the right/);
+  await set('listen.provider', 'off');
+  await doit(admin, 'users.change', { id: 'anna', rights: { generate: true } });
+});
 test('every action refuses who may not use it', async () => {
   const { actions } = (await call('/api/actions', { cookie: admin })).x;
   assert.ok(actions.length > 70);

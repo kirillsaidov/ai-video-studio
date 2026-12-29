@@ -1,6 +1,7 @@
 // The Record page: playing with the recorded voice, the microphone, and recording
 import { css, el, iconButton, toast } from '/studio/ui.js';
 import { startTake } from '/studio/take.js';
+import { listenTo } from '/studio/mic.js';
 export function recording(app) {
   const {
     settled,
@@ -97,50 +98,17 @@ export function recording(app) {
   // ---------- record
   let mic = null;
   async function openMic() {
+    // Only one of them listens
+    app.talk?.hush();
     if (mic && mic.want === (localStorage.mic || '') && mic.stream.active) return mic;
     closeMic();
-    let id = localStorage.mic || '';
-    if (!navigator.mediaDevices)
-      throw Error('Recording needs the address http://localhost, not an IP address of another computer.');
-    const want = id,
-      ask1 = id =>
-        navigator.mediaDevices.getUserMedia({
-          audio: {
-            deviceId: id ? { exact: id } : undefined,
-            echoCancellation: false,
-            noiseSuppression: false,
-            autoGainControl: false,
-          },
-        });
-    let stream;
-    try {
-      stream = await ask1(id).catch(e => {
-        if (!id || e.name === 'NotAllowedError') throw e;
-        id = '';
-        toast('The microphone you chose is not connected. The default one is used.');
-        return ask1('');
-      });
-    } catch (e) {
-      throw Error(
-        e.name === 'NotAllowedError'
-          ? 'The browser blocked the microphone. Allow it in the address bar, then press Record again.'
-          : 'No microphone was found. Connect one, then press Record again.',
-      );
-    }
-    const ctx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
-    await ctx.audioWorklet.addModule('/studio/recorder.js');
-    await ctx.resume();
-    const node = new AudioWorkletNode(ctx, 'tap', { numberOfOutputs: 0 }),
-      source = ctx.createMediaStreamSource(stream);
-    source.connect(node);
-    mic = { id, want, stream, ctx, node, source, take: null }; // the source must stay referenced, or Firefox stops it after a while
-    node.port.onmessage = ({ data: [at, x] }) => {
+    mic = await listenTo(localStorage.mic || '', (at, x) => {
       let m = 0;
       for (const v of x) m = Math.max(m, Math.abs(v));
       level(m);
       mic?.take?.push(at, x);
-    };
-    await micList(id);
+    });
+    await micList(mic.id);
     return mic;
   }
   async function micList(id = localStorage.mic || '') {
@@ -156,8 +124,7 @@ export function recording(app) {
   }
   function closeMic() {
     if (mic) {
-      mic.stream.getTracks().forEach(t => t.stop());
-      mic.ctx.close();
+      mic.close();
       mic = null;
       $('meter').firstChild.style.width = '0';
     }

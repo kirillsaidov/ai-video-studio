@@ -71,6 +71,12 @@ const byPerson = c => {
   if (c.via === 'mcp' || process.env.STUDIO_AI || Spend.unattended())
     throw Error('Only a person can change what an assistant may do: in the chat of the project, or in Settings.');
 };
+// A sound file of the project, as a path
+const sound = x => {
+  const f = Files.list(exists(x.project), { kind: 'audio' }).find(f => f.file === x.file || f.id === x.file);
+  if (!f) throw Error(`There is no sound file "${x.file}" in this project.`);
+  return Files.where(x.project, f.file);
+};
 // Files of the project, given by an action
 const some = (n, l) =>
   [l ?? []]
@@ -965,6 +971,14 @@ export const ACTIONS = {
         files: some(x.project, x.files),
         queue: !!x.queue,
       }),
+  },
+  'assistant.hear': {
+    about:
+      'Write down what is said in a sound file of the project, with the speech recognition from Settings, for example a spoken task. Nothing is sent to the assistant.',
+    in: { project: P, file: 'text* A sound file of the project' },
+    price: x => H.hearing(Tunes.secondsOf(sound(x))),
+    pays: () => ['openrouter', 'listen'],
+    run: x => H.hear(x.project, sound(x)),
   },
   'queue.list': {
     about:

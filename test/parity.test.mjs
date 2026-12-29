@@ -26,6 +26,7 @@ const SAME = {
   settings: 'project.set',
   film: 'timeline.get',
   tracks: 'timeline.get',
+  hear: 'assistant.hear',
   peaks: 'media.look',
   strip: 'media.pictures',
   'media/upload': 'files.list',
