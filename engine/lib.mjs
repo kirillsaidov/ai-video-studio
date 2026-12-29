@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import * as C from './config.mjs';
 import * as Options from './options.mjs';
 import * as Users from './users.mjs';
-import { parse, spoken as heard } from './script.mjs';
+import { parse, placeOld, spoken as heard } from './script.mjs';
 export const ROOT = C.ROOT;
 const at = C.place;
 export const VIDEOS = at(process.env.VIDEOS_DIR, 'videos');
@@ -130,6 +130,7 @@ export function create(
   Options.write(n, rest);
 }
 // SCRIPT.md -> scenes with the time of every sentence. This is the timing of the recording and of the video.
+// was = earlier wordings of the scene with their time now, for pictures that wait for words from before a change
 export function timings(n) {
   if (kind(n) === 'footage') {
     fs.mkdirSync(dir(n) + '/build', { recursive: true });
@@ -158,6 +159,7 @@ export function timings(n) {
     }
     return { title: s.title, lines, duration: +(lines.at(-1).end + TAIL).toFixed(3) };
   });
+  placeOld(n, T).forEach((was, i) => was.length && Object.assign(T[i], { was }));
   fs.mkdirSync(dir(n) + '/build', { recursive: true });
   fs.writeFileSync(dir(n) + '/build/timings.js', 'window.TIMINGS=' + JSON.stringify(T));
   return T;

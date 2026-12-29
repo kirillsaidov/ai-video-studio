@@ -147,6 +147,7 @@ export const edit = (n, x, { own = false } = {}) =>
     if (r.text === before) return { sentences: 0, same: true };
     const k = x.sentence - 1 + (x.op === 'join' ? 1 : 0),
       lines = L.moveLines(n, x.scene, k, r.more, ['join', 'remove'].includes(x.op) ? k : null);
+    if (!own) remember(n, x.scene, before);
     write(n, r.text);
     if (!own) notes.base ??= before;
     notes.undo = [...(notes.undo || []), { before, after: r.text, scene: x.scene, lines }].slice(-10);
@@ -170,8 +171,8 @@ export const undo = n =>
     return { scene: u.scene };
   });
 
-// Which sentences belong together: the same ones first, then those that share the most words
-function compare(a, b) {
+// Which sentences belong together: the same ones first, then those that share the most words. Answers pairs of places, null where one has no counterpart.
+function align(a, b) {
   const words = t => new Set(spoken(t).split(' ')),
     A = a.map(words),
     B = b.map(words),
@@ -191,16 +192,110 @@ function compare(a, b) {
   const out = [];
   let i = a.length,
     j = b.length;
-  while (i || j) {
-    if (i && j && Math.abs(D[i][j] - D[i - 1][j - 1] - cost(i - 1, j - 1)) < 1e-9) {
-      i--;
-      j--;
-      if (a[i] !== b[j]) out.push({ kind: 'changed', sentence: j + 1, was: a[i], text: b[j] });
-    } else if (j && Math.abs(D[i][j] - D[i][j - 1] - LONE) < 1e-9)
-      out.push({ kind: 'added', sentence: j--, text: b[j] });
-    else out.push({ kind: 'removed', after: j, was: a[--i] });
-  }
+  while (i || j)
+    if (i && j && Math.abs(D[i][j] - D[i - 1][j - 1] - cost(i - 1, j - 1)) < 1e-9) out.push([--i, --j]);
+    else if (j && Math.abs(D[i][j] - D[i][j - 1] - LONE) < 1e-9) out.push([null, --j]);
+    else out.push([--i, null]);
   return out.reverse();
+}
+function compare(a, b) {
+  let after = 0;
+  return align(a, b).flatMap(([i, j]) => {
+    if (j === null) return [{ kind: 'removed', after, was: a[i] }];
+    after = j + 1;
+    if (i === null) return [{ kind: 'added', sentence: after, text: b[j] }];
+    return a[i] === b[j] ? [] : [{ kind: 'changed', sentence: after, was: a[i], text: b[j] }];
+  });
+}
+// ---- earlier wordings. Pictures wait for words, and those may be gone after a change by hand. The sentences of a scene as they were
+// stay in wording.json: [{scene, title, lines}], the newest last. So the words still have a place, and the pictures keep their moment.
+const WORDING = '/wording.json',
+  id = w => JSON.stringify([w.title, w.lines]);
+const wordings = n => {
+  const l = C.readJson(L.dir(n) + WORDING, []);
+  return [].concat(l).filter(w => w && Array.isArray(w.lines) && w.lines.every(t => typeof t === 'string' && t));
+};
+// With what is kept for taking changes back, which is all there is from before wording.json existed
+function earlier(n) {
+  const u = read(n).undo,
+    out = new Map();
+  for (const x of Array.isArray(u) ? u : []) {
+    const s = sentences(String(x?.before || ''))[x?.scene - 1];
+    if (s) out.set(id(s), { scene: x.scene, ...s });
+  }
+  for (const w of wordings(n)) {
+    out.delete(id(w));
+    out.set(id(w), w);
+  }
+  return [...out.values()];
+}
+function remember(n, scene, before) {
+  const s = sentences(before)[scene - 1],
+    now = { scene, ...s },
+    all = [...earlier(n).filter(w => id(w) !== id(now)), now],
+    of = all.filter(w => w.title === s.title),
+    old = new Set(of.slice(0, Math.max(0, of.length - 30)));
+  C.saveJson(
+    L.dir(n) + WORDING,
+    all.filter(w => !old.has(w)),
+  );
+}
+// Old sentences with their time in the scene as it is now
+function placed(old, lines) {
+  const words = t => spoken(t).replace(/[?!]/g, '').split(' ').filter(Boolean),
+    N = lines.map(l => words(l.text)),
+    // The part of a sentence that has all these words, one after the other
+    part = (w, j) => {
+      const k = w.length && N[j] ? N[j].findIndex((_, i) => w.every((x, q) => N[j][i + q] === x)) : -1;
+      if (k < 0) return null;
+      const { start, end } = lines[j],
+        at = i => +(start + ((end - start) * i) / N[j].length).toFixed(3);
+      return { start: at(k), end: at(k + w.length) };
+    };
+  let next = 0;
+  return align(
+    old,
+    lines.map(l => l.text),
+  )
+    .map(([i, j]) => {
+      if (j !== null) next = j + 1;
+      if (i === null) return null;
+      const text = old[i],
+        w = words(text);
+      if (j === null) {
+        // Taken out, or joined with the one before or after it
+        const p = part(w, next - 1) || part(w, next);
+        if (p) return { text, ...p };
+        const t = lines[next]?.start ?? lines.at(-1).end;
+        return { text, start: t, end: t };
+      }
+      if (text !== lines[j].text) {
+        const p = part(w, j);
+        if (p) return { text, ...p };
+        // Split into several
+        for (let a = Math.max(0, j - 4); a <= j; a++)
+          for (let b = Math.max(a + 1, j); b < Math.min(lines.length, a + 5); b++)
+            if (
+              N.slice(a, b + 1)
+                .flat()
+                .join(' ') === w.join(' ')
+            )
+              return { text, start: lines[a].start, end: lines[b].end };
+      }
+      return { text, start: lines[j].start, end: lines[j].end };
+    })
+    .filter(Boolean);
+}
+// For every scene its earlier wordings, the newest first; scenes = [{title, lines: [{text, start, end}]}]
+export function placeOld(n, scenes) {
+  const all = earlier(n).reverse(),
+    titles = new Set(scenes.map(s => s.title));
+  return scenes.map((s, i) =>
+    all
+      .filter(w => w.title === s.title || (w.scene === i + 1 && !titles.has(w.title)))
+      .filter(w => w.lines.join('\n') !== s.lines.map(l => l.text).join('\n'))
+      .map(w => placed(w.lines, s.lines)),
+  );
 }
 export function differences(before, now) {
   const a = sentences(before),
@@ -238,7 +333,11 @@ export const dismiss = n =>
     const { undo } = read(n);
     store(n, { undo });
   });
-export const forget = n => fs.rmSync(notes(n), { force: true });
+export function forget(n) {
+  const w = earlier(n);
+  if (w.length && !fs.existsSync(L.dir(n) + WORDING)) C.saveJson(L.dir(n) + WORDING, w);
+  fs.rmSync(notes(n), { force: true });
+}
 // A check begins with the script as it is now. When it ends well, only what was changed after that is still open.
 export const given = (n, id) => locked(n, () => store(n, { ...read(n), given: { id, text: text(n) } }));
 export const checked = (n, id, well) =>
@@ -278,8 +377,8 @@ export function task(n) {
 ${list}
 
 Find out whether the pictures still fit, and decide yourself whether anything has to be done. Often nothing has to.
-- Look at these scenes in scenes.js: phrases the pictures are tied to, and words, numbers, names or code on the screen that the changed sentences speak of. Look at the titles on the tracks too, if there are any. Run the review of the video.
-- If everything still fits, change nothing and say so in one sentence.
+- Look at these scenes in scenes.js: phrases the pictures are tied to, and words, numbers, names or code on the screen that the changed sentences speak of. Look at the titles on the tracks too, if there are any. Run the review of the video: it also names pictures that still wait for words from before the change. They follow the new sentence by themselves; tie them to its words.
+- If everything fits, change nothing and say so in one sentence.
 - Otherwise change only the pictures, and titles that quote the old words, as little as needed, and check them again.
 - The wording is the user's decision: never change SCRIPT.md or a recording. If a sentence looks like a mistake, say so.
 - Finish with what you changed, and ${

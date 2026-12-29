@@ -2,6 +2,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
+import { spawnSync } from 'child_process';
 import { studio, browser, firefox, ready, sleep, ff } from './helpers.mjs';
 import { parse, change, spoken, differences } from '../engine/script.mjs';
 const s = await studio({ start: false }),
@@ -66,7 +67,7 @@ It takes 1.5 seconds. Yes. Yes. Mir is fast.
 Only one here
 `;
 const DRAW =
-  "scene(c=>{c.add('<b>One</b>');c.at('goes on')});\nscene(c=>{c.add('<b>Two</b>')});\nscene(c=>{c.add('<b>Three</b>')});\n";
+  "scene(c=>{c.add('<b>One</b>');c.add('<i id=when>'+c.at('goes on')+'</i>')});\nscene(c=>{c.add('<b>Two</b>')});\nscene(c=>{c.add('<b>Three</b>')});\n";
 const make = async (n, text = TEXT, draw = DRAW) => {
   await act('projects.create', { name: n });
   fs.writeFileSync(s.video(n) + '/SCRIPT.md', text);
@@ -259,6 +260,123 @@ test('all changes are collected, and gone when the text is back', async () => {
     ],
   );
 });
+test('pictures that wait for old words keep their moment', async () => {
+  const text = '## 1. One\n\nHi all. The red fox jumps over a lazy dog. It is late.\n\n## 2. Two\n\nBye now.\n',
+    draw = l =>
+      `scene(c=>{${l.map(w => `c.at(${JSON.stringify(w)});c.after(${JSON.stringify(w)});`).join('')}c.add('<b>One</b>','font-size:90px')});\nscene(c=>{c.at('Bye');c.add('<b>Two</b>','font-size:90px')});\n`,
+    P = async () => (await s.api('projects/' + n)).scenes[0],
+    e = x => act('script.edit', { project: n, scene: 1, sentence: 2, op: 'change', ...x }),
+    // When old words are spoken now, from the newest wording that has them
+    old = async w => {
+      for (const l of (await P()).was || []) {
+        const q = l.find(q => q.text.includes(w));
+        if (q) return [q.start, q.end];
+      }
+    },
+    line = async k => (({ start, end }) => [start, end])((await P()).lines[k]),
+    review = async () => (await s.cli(['review', n])).out;
+  let n = 'words';
+  await make(n, text, draw(['The red fox', 'lazy dog']));
+  assert.equal((await P()).was, undefined);
+  await e({ text: 'A quick animal leaps across a sleepy one.' });
+  assert.deepEqual(await old('red fox'), await line(1), 'the place of the new sentence');
+  await act('script.dismiss', { project: n });
+  await e({ text: 'Something runs.' });
+  await act('script.dismiss', { project: n });
+  assert.deepEqual(await old('red fox'), await line(1), 'also after a second change');
+  assert.deepEqual(await old('quick'), await line(1));
+  const r = await review();
+  assert.match(r, /not a fault: scenes\.js waits for "The red fox"/);
+  assert.match(r, /No problems found/);
+  // Back as it was: nothing is needed from before
+  await e({ text: 'The red fox jumps over a lazy dog.' });
+  assert.doesNotMatch(await review(), /waits for/);
+  // Now there twice: the place it had before
+  await e({ text: 'The red fox and the lazy dog. The red fox jumps over a lazy dog.' });
+  assert.match(await review(), /not a fault[^]*No problems found/);
+  n = 'more';
+  await make(n, text, draw(['red fox', 'It is late', 'jumps']));
+  await e({ text: 'The red fox. Jumps over a lazy dog.' });
+  assert.deepEqual(await old('red fox jumps'), [(await line(1))[0], (await line(2))[1]], 'split in two');
+  await act('script.undo', { project: n });
+  await e({ op: 'join' });
+  const [a, b] = [await old('red fox jumps'), await old('It is late')],
+    j = await line(1);
+  assert.ok(a[0] === j[0] && a[1] < j[1] && b[0] >= a[1] && b[1] === j[1], 'joined: each its part of the sentence');
+  await act('script.undo', { project: n });
+  await e({ op: 'remove' });
+  assert.equal((await old('red fox'))[0], (await line(1))[0], 'deleted: where it stood');
+  assert.match(await review(), /No problems found/);
+  // It goes with versions, copies and files
+  const v = await act('versions.save', { project: n, name: 'reworded' });
+  await e({ sentence: 1, text: 'Hello you.' });
+  fs.rmSync(s.video(n) + '/wording.json');
+  await act('versions.restore', { project: n, version: v.id });
+  assert.match(await review(), /No problems found/);
+  const f = await act('files.list', { project: n });
+  assert.ok(!JSON.stringify(f).includes('wording.json'));
+  // Rewritten elsewhere: the studio cannot know the place
+  fs.writeFileSync(s.video(n) + '/SCRIPT.md', text);
+  fs.rmSync(s.video(n) + '/wording.json');
+  await act('script.dismiss', { project: n });
+  fs.rmSync(s.video(n) + '/script-changes.json', { force: true });
+  fs.writeFileSync(s.video(n) + '/SCRIPT.md', text.replace('It is late', 'It is early'));
+  assert.match(await review(), /waits for the words "It is late"/);
+});
+test('a project from before earlier wordings were kept, and one that is moved', async () => {
+  await make('legacy');
+  await act('script.edit', { project: 'legacy', scene: 1, sentence: 2, op: 'change', text: 'Another line.' });
+  await act('script.dismiss', { project: 'legacy' });
+  fs.rmSync(s.video('legacy') + '/wording.json');
+  assert.match((await s.cli(['review', 'legacy'])).out, /not a fault: scenes\.js waits for "goes on"/);
+  await act('script.edit', { project: 'legacy', scene: 1, sentence: 2, op: 'change', text: 'One more line.' });
+  await act('projects.duplicate', { project: 'legacy', name: 'moved' });
+  assert.equal(JSON.parse(fs.readFileSync(s.video('moved') + '/wording.json', 'utf8')).length, 2);
+  assert.match((await s.cli(['review', 'moved'])).out, /not a fault/);
+  const x = await act('projects.export', { project: 'moved' });
+  fs.writeFileSync(s.dir + '/moved.zip', Buffer.from(await (await fetch(x.url)).arrayBuffer()));
+  const { link } = await act('projects.import', { name: 'again' });
+  assert.equal((await fetch(link, { method: 'PUT', body: fs.readFileSync(s.dir + '/moved.zip') })).status, 200);
+  assert.equal(JSON.parse(fs.readFileSync(s.video('again') + '/wording.json', 'utf8')).length, 2);
+  // Damaged: ignored, not fatal
+  fs.writeFileSync(s.video('moved') + '/wording.json', '[{"scene":1},null,3]');
+  assert.equal((await s.api('projects/moved')).scenes[0].was, undefined);
+});
+test('the finished video follows a changed sentence', async () => {
+  await make(
+    'film',
+    '## 1. One\n\nFirst words. The box turns red.\n',
+    "scene(c=>{const b=c.add('','left:0;top:0;width:1920px;height:1080px;background:#00f'),t=c.at('The box turns');c.on(q=>b.style.background=q<t?'#00f':'#f00')});\n",
+  );
+  await act('script.edit', { project: 'film', scene: 1, sentence: 2, op: 'change', text: 'Now it is another color.' });
+  await act('script.dismiss', { project: 'film' });
+  voice('film', 1, ['First words.', 'Now it is another color.']);
+  await act('project.set', { project: 'film', options: { size: 720, fps: 24 } });
+  const r = await s.cli(['final', 'film']);
+  assert.equal(r.code, 0, r.err + r.out);
+  const { start } = (await s.api('projects/film')).scenes[0].lines[1],
+    at = t => {
+      const [r, , b] = spawnSync('ffmpeg', [
+        '-loglevel',
+        'error',
+        '-ss',
+        String(t),
+        '-i',
+        s.video('film') + '/output/final.mp4',
+        '-frames:v',
+        '1',
+        '-vf',
+        'scale=1:1',
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgb24',
+        '-',
+      ]).stdout;
+      return r > b ? 'red' : 'blue';
+    };
+  assert.deepEqual([at(start - 0.3), at(start + 0.3)], ['blue', 'red']);
+});
 test('one check gets all changes; stopped or failed it stays open, later changes too', async () => {
   await make('ai');
   const e = x => act('script.edit', { project: 'ai', scene: 1, sentence: 1, op: 'change', ...x }),
@@ -385,11 +503,21 @@ for (const [name, open] of [
       await at(2).click({ button: 'right' });
       await p.click('.menu >> text="Delete"');
       await until(() => !read(n).includes('Is it?'), 'deleted');
-      // The phrase the pictures wait for is gone: the preview says so and offers the check
+      // The phrase the pictures wait for is gone: they keep their moment, and the check is only offered
       await at(1).dblclick();
       await field.fill('Another line.');
       await p.keyboard.press('Enter');
-      await p.waitForSelector('#problem button');
+      await until(async () => (await at(1).textContent()) === 'Another line.', 'the list follows');
+      const when = () => p.frameLocator('#stage').locator('#when').textContent(),
+        fits = async () => {
+          const { lines: l } = (await s.api('projects/' + n)).scenes[0];
+          await until(
+            async () => +(await when()) >= l[1].start && +(await when()) <= l[1].end,
+            'the moment is in the new sentence',
+          );
+          assert.ok(await p.$eval('#problem', e => e.hidden));
+        };
+      await fits();
       assert.match(await p.textContent('.news'), /2 sentences changed, 1 removed/);
       // Changed elsewhere meanwhile: nothing is overwritten, and what was typed is still there
       await at(0).dblclick();
@@ -425,6 +553,19 @@ for (const [name, open] of [
       await until(async () => /Everything still fits/.test(await p.textContent('#talk')), 'the answer');
       await until(() => p.$eval('#problem', e => e.hidden), 'the pictures fit again');
       await sleep(1800);
+      assert.ok(await p.$eval('.news', e => e.hidden));
+      // Closed without the AI: the pictures still work, also after loading the page again
+      fs.writeFileSync(s.video(n) + '/scenes.js', DRAW);
+      await at(1).dblclick();
+      await field.fill('Yet another line.');
+      await p.keyboard.press('Enter');
+      await until(async () => !(await p.$eval('.news', e => e.hidden)), 'the suggestion again');
+      await p.click('.news [aria-label="Not needed"]');
+      await until(() => p.$eval('.news', e => e.hidden), 'closed');
+      await fits();
+      await p.reload();
+      await ready(p);
+      await fits();
       assert.ok(await p.$eval('.news', e => e.hidden));
       // Leaving while typing saves
       await at(0).dblclick();

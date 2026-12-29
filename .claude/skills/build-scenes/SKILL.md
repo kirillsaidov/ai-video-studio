@@ -10,6 +10,7 @@ the basic helpers in `engine/engine.js`.
 
 - `scenes.js` has one `scene(c=>{...})` per `## ` heading in `SCRIPT.md`, in the same order. The picture is 1920x1080, whatever size is exported.
 - `c.at('phrase')` is the moment a phrase is spoken. It must match the script exactly and occur once in that scene.
+  After the user changed a sentence by hand, an old phrase still works at the same place of the new one; `review` names it. Tie it to the new words when you work on that scene.
   Never write times in seconds; they change when the user records. Small offsets such as `c.at('...')+.4` are fine.
 - Parts: `P.title, text, code, output, terminal, table, bars, compare, counter, image, cards, end`. `t` is when a part appears, `out` when it leaves.
 - Light up a piece: write `[[name:text]]` in output, terminal or compare text, then `c.mark(part,'name',from,to)`.

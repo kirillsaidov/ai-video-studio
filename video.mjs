@@ -974,6 +974,10 @@ else if (cmd === 'final') {
       say(i, null, e.replace(/^scene \d+: /i, ''));
       continue;
     }
+    for (const w of await p.evaluate(() => MOVED))
+      console.log(
+        `scene ${i}, not a fault: scenes.js waits for "${w}" from before a change of the script. It now follows the new sentence.`,
+      );
     await p.evaluate(async () => {
       await document.fonts.ready;
       await Promise.all([...document.images].map(i => i.decode().catch(() => {})));

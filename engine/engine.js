@@ -38,40 +38,54 @@ function thumbnail(build) {
   SCENES.length = 0;
   scene(c => build(Object.assign(c, { at: () => -9, after: () => -9 })));
 }
-let ctx;
+let ctx,
+  MOVED = []; // words the open scene waits for that are only in an earlier wording
 function load(n) {
   const T = TIMINGS[n],
     stage = document.getElementById('stage');
   stage.innerHTML = '';
   const fns = [];
-  const full = T.lines.map(l => l.text).join(' ');
-  const starts = [];
-  let o = 0;
-  for (const l of T.lines) {
-    starts.push(o);
-    o += l.text.length + 1;
-  }
-  const time = i => {
-    let k = starts.length - 1;
-    while (starts[k] > i) k--;
-    const l = T.lines[k];
-    return l.start + (l.end - l.start) * clamp((i - starts[k]) / l.text.length);
-  };
-  const find = p => {
-    const i = full.indexOf(p);
-    if (i < 0)
-      throw Error(`Scene ${n + 1}: scenes.js waits for the words "${p}", which are not in the script of this scene.`);
-    if (full.indexOf(p, i + 1) >= 0)
-      throw Error(
-        `Scene ${n + 1}: the words "${p}" are in the script more than once, so scenes.js cannot tell which place is meant.`,
-      );
-    return i;
+  MOVED = [];
+  const track = lines => {
+      const full = lines.map(l => l.text).join(' '),
+        starts = [];
+      let o = 0;
+      for (const l of lines) {
+        starts.push(o);
+        o += l.text.length + 1;
+      }
+      return {
+        many: p => (full.indexOf(p) < 0 ? 0 : full.indexOf(p, full.indexOf(p) + 1) < 0 ? 1 : 2),
+        time(p, more) {
+          const i = full.indexOf(p) + more;
+          let k = starts.length - 1;
+          while (starts[k] > i) k--;
+          const l = lines[k];
+          return l.start + (l.end - l.start) * clamp((i - starts[k]) / l.text.length);
+        },
+      };
+    },
+    now = track(T.lines),
+    was = (T.was || []).map(track);
+  // The moment of these words. After a change of the script by hand they may only be in an earlier wording, which has its place in the new one.
+  const find = (p, more) => {
+    if (now.many(p) === 1) return now.time(p, more);
+    const old = was.find(w => w.many(p) === 1);
+    if (old) {
+      if (!MOVED.includes(p)) MOVED.push(p);
+      return old.time(p, more);
+    }
+    throw Error(
+      now.many(p)
+        ? `Scene ${n + 1}: the words "${p}" are in the script more than once, so scenes.js cannot tell which place is meant.`
+        : `Scene ${n + 1}: scenes.js waits for the words "${p}", which are not in the script of this scene.`,
+    );
   };
   const c = {
     T,
     dur: T.duration,
-    at: p => time(find(p)),
-    after: p => time(find(p) + p.length - 1),
+    at: p => find(p, 0),
+    after: p => find(p, p.length - 1),
     on: f => fns.push(f),
     add(html, css = '', cls = '', parent = stage) {
       const e = document.createElement('div');

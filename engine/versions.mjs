@@ -10,6 +10,7 @@ import * as L from './lib.mjs';
 import * as Script from './script.mjs';
 const TOP = [
     'SCRIPT.md',
+    'wording.json',
     'PLAN.md',
     'scenes.js',
     'thumbnail.js',

@@ -39,6 +39,9 @@ A changed sentence has to be recorded again, unless only capitals, commas, quote
 After a change, a line above the chat offers **Let the AI check**; with the panel closed, **AI** has a dot. One press gives the AI all changes together. It decides
 itself whether the pictures have to follow, often changes nothing, and never touches your wording. Nothing starts by itself.
 
+The pictures keep working without that check: what was tied to the old words happens at the same place of the new sentence, in the preview and in the
+finished video. Close the offer when the meaning is the same. Use it when something on the screen, such as a number or a name, may no longer be right.
+
 For a selected sentence: **Edit recording** cuts, keeps a part, changes volume or adds a pause. **Upload** takes a recording of the sentence, the scene
 or the whole video and divides it at your pauses. **Generate voice** sends the text to the service you chose. **Undo** takes back the last change.
 None of this uses speech recognition.
@@ -169,6 +172,7 @@ videos/<name>/
   publish.json              title, description and tags
   project.json              style, size, frame rate, quality, voice, pace, repository, music
   layers.json               titles, pictures and sounds over drawn scenes
+  wording.json              sentences before they were changed, so pictures tied to them keep their moment
   look.json                 look and characters, for generated styles
   generated.json            which pictures and clips were generated
   assets/ footage/ audio/   pictures, uploaded footage, recordings and music
@@ -177,7 +181,8 @@ videos/<name>/
   build/                    temporary files, safe to delete
 ```
 
-Pictures are tied to phrases: `c.at('some phrase')` is the moment that phrase is spoken. If the script no longer contains
-the phrase, the preview says which one.
+Pictures are tied to phrases: `c.at('some phrase')` is the moment that phrase is spoken. After a sentence was changed on the Record
+page or with `script.edit`, `wording.json` still knows the old words and their place, and `review` names the phrases that rely on it. If the script was
+rewritten elsewhere and no longer contains the phrase, the preview says which one.
 
 Git ignores `videos/` completely: your projects are yours. How to back them up is in [DEPLOYMENT.md](../DEPLOYMENT.md#backup).

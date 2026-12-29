@@ -356,7 +356,7 @@ export function pack(n, { footage = true } = {}) {
   return out;
 }
 const MAY =
-  /^(SCRIPT\.md|PLAN\.md|scenes\.js|thumbnail\.js|project\.json|publish\.json|edit\.json|edit-history\.json|layers\.json|layers-history\.json|media\.json|generated\.json|look\.json|studio\.json|(code|audio|assets|footage|notes|output|transcripts)\/.+)$/;
+  /^(SCRIPT\.md|wording\.json|PLAN\.md|scenes\.js|thumbnail\.js|project\.json|publish\.json|edit\.json|edit-history\.json|layers\.json|layers-history\.json|media\.json|generated\.json|look\.json|studio\.json|(code|audio|assets|footage|notes|output|transcripts)\/.+)$/;
 export async function unpack(file, { name } = {}) {
   const z = await Zip.read(file),
     tmp = `${L.videos()}/.import-${crypto.randomUUID()}`;
@@ -513,6 +513,8 @@ function verify(d) {
         fs.rmSync(`${d}/${f}`);
       }
   }
+  if ((json('wording.json') || []).some?.(w => !Array.isArray(w?.lines)) ?? true)
+    throw Error('wording.json in this project is damaged.');
   json('publish.json');
   json('generated.json');
   json('look.json');
