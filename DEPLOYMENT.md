@@ -83,6 +83,12 @@ studio.example.com {
 
 What users may do is described in the [guide](docs/GUIDE.md#several-users).
 
+## Restarts
+
+Tasks of the AI and videos being made go on by themselves after `docker compose restart`, an update or a restart of the computer; see [Work](docs/GUIDE.md#work). The computer has to be on: while it sleeps, everything pauses. With Docker, the studio starts again with the computer if Docker does.
+
+Without Docker, `Ctrl+C` ends the studio and **Make video**, while tasks of the AI that already run go on. What waits continues at the next start.
+
 ## Update
 
 ```sh

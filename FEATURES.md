@@ -32,6 +32,7 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 | Media | All files of a project: search, preview, upload, rename, drag onto tracks |
 | Saving | Autosave, versions to go back to, a question only if something is not saved |
 | AI assistants | Claude Code and OpenCode: chat with files, own tabs, terminal |
+| Work page | Tasks of the AI in all projects, several at once; they go on without the page, after a restart, and after a used-up limit |
 | Scheduled videos | Once or repeated, checked by the studio at each stage; asks when it needs you |
 | MCP server | Other AI apps use every action of the studio with a personal token |
 | Spending limit | By day, week or month; prices are shown first |

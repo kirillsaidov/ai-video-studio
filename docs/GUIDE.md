@@ -2,7 +2,7 @@
 
 How to use the studio, page by page. What it is: [README.md](../README.md). How to install it: [DEPLOYMENT.md](../DEPLOYMENT.md).
 
-[Projects](#projects) · [Videos with a script](#videos-with-a-script) · [Videos from footage](#videos-from-footage) · [Video styles](#video-styles) · [Export](#export) · [Settings](#settings) · [Scheduled videos](#scheduled-videos) · [Other AI apps (MCP)](#other-ai-apps-mcp) · [Several users](#several-users) · [Files](#files)
+[Projects](#projects) · [Videos with a script](#videos-with-a-script) · [Videos from footage](#videos-from-footage) · [Video styles](#video-styles) · [Export](#export) · [Settings](#settings) · [Work](#work) · [Scheduled videos](#scheduled-videos) · [Other AI apps (MCP)](#other-ai-apps-mcp) · [Several users](#several-users) · [Files](#files)
 
 ## Projects
 
@@ -111,6 +111,20 @@ Keys are kept in the data folder (`DATA_DIR`), readable only by you. The page an
 Every paid request shows its price first where the service publishes one, and is refused if it would pass the limit.
 A working assistant holds a part of the limit, so several at once cannot pass it together. When a price is not known in advance, you are asked; with the limit used up, or for users of a shared key, it is refused.
 ElevenLabs does not report costs in dollars, so enter your own price per 1,000 characters.
+
+## Work
+
+**Work** shows what is going on in all projects: tasks of the AI, scheduled videos, and videos being made. You can answer a question of the AI there, stop a task, continue it, or open its project.
+
+- A task goes on when you open another project, close the page or sign out. Give one to project A, one to project B, and edit project C meanwhile.
+- Three assistants work at the same time (**Settings > Assistants working at the same time**). Further tasks wait in line. In one project, one task runs at a time.
+- After a restart of the studio or the computer, tasks continue in the same conversation, and **Make video** starts again with the pictures it already has. Work that costs money, such as a generated picture, is not repeated by itself.
+- After a lost connection it tries again after 1, 5 and then every 15 minutes. When the limit of your Claude plan is used up, it continues after the reset. After a day of waiting it stops and says so.
+- It never continues by itself after **Stop**, when it asks you something, when a login is missing, or when your spending limit is reached. A task ends after 12 hours of work, or when nothing was heard from it for an hour.
+- The number at **Work** counts what needs you and what is newly finished. **Notify me** turns on notifications of the browser, while the studio is open in a tab. Browsers allow them only on `localhost` or over HTTPS.
+- Programs in a terminal tab also run on when the page is closed, but end when the studio is restarted.
+
+For an AI or a script: `node video.mjs do work.list`, `assistant.continue`, `assistant.stop`.
 
 ## Scheduled videos
 
