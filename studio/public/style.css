@@ -840,8 +840,6 @@ output {
   margin-left: 7px;
   padding: 0 6px;
   border-radius: 99px;
-  background: var(--accent);
-  color: var(--on-accent);
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
@@ -850,9 +848,40 @@ output {
 .nav .count[hidden] {
   display: none;
 }
-#towork {
+/* Quiet while there is only work going on, in the accent color when something is unread */
+:is(.nav .count, #towork) {
+  background: var(--raise);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:is(.nav .count, #towork).new {
   background: var(--accent);
   color: var(--on-accent);
+  box-shadow: none;
+}
+:is(.nav .count, #towork).busy::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -1px;
+  animation: turn 1.1s linear infinite;
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.nav .count, #towork).busy::before {
+    animation: none;
+  }
+}
+#towork {
   border-radius: 99px;
   padding: 2px 11px;
   font-size: 14px;

@@ -241,7 +241,13 @@ test('the Work page, its number, and the marks on the videos', async () => {
   const { p, close } = await browser(s.url + '/');
   try {
     await p.waitForSelector('.nav .count:not([hidden])');
-    await each(p, [['the number', '.nav .count']]);
+    await each(p, [['the number', '.nav .count.new']]);
+    // Without anything unread it is quiet
+    await act('work.seen', {});
+    await p.waitForSelector('.nav .count:not(.new)');
+    await each(p, [['the quiet number', '.nav .count:not(.new)']]);
+    one('wa', { state: 'asked', answer: 'Shall I go on?', ended: Date.now() + 2000 });
+    one('wc', { state: 'failed', error: 'Something went wrong.', ended: Date.now() + 2000 });
     await p.goto(s.url + '/#tasks');
     await p.waitForSelector('#worklist .unread');
     await each(

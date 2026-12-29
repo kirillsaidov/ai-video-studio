@@ -137,6 +137,7 @@ function cards(l) {
               ? 'project'
               : '',
         ...(next ? { next } : {}),
+        ...(live.some(y => y.group === 'working') ? { working: true } : {}),
         ...(!next && live.length ? { stop: live.map(stops) } : {}),
         ...(x.unread
           ? { unread: true, seen: { do: 'work.seen', with: x.project ? { project: x.project } : { id: x.id } } }
@@ -231,5 +232,11 @@ export function list(/** @type {{brief?: boolean, jobs?: any[]}} */ { brief, job
   const live = l.filter(x => x.group !== 'ended').sort((a, b) => a.at - b.at),
     ended = l.filter(x => x.group === 'ended' && x.ended > Date.now() - DAYS).sort(by),
     show = cards([...live.filter(x => x.group !== 'needs' || x.unread), ...ended.filter(x => x.unread)]);
-  return { cards: show, items: [...live, ...ended.slice(0, 30)], count: show.filter(x => x.unread).length };
+  return {
+    cards: show,
+    items: [...live, ...ended.slice(0, 30)],
+    count: show.filter(x => x.unread).length,
+    active: show.filter(x => x.working).length,
+    total: show.length,
+  };
 }

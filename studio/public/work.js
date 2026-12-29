@@ -165,6 +165,22 @@ export function workPage({ $, act, get, chat, shows, unread }) {
         } catch {}
     }
   }
+  // How many rows the page has. Its color says whether something is unread, a turning ring that something is being done.
+  function sign(at, l, before, where) {
+    const n = f => l.filter(f).length,
+      fresh = n(x => x.unread),
+      going = n(x => x.working),
+      rest = n(x => !x.unread && !x.working),
+      text = [going && `${going} in progress`, rest && `${rest} waiting`, fresh && `${fresh} not read yet`].filter(
+        Boolean,
+      );
+    at.hidden = !l.length;
+    at.classList.toggle('new', !!fresh);
+    at.classList.toggle('busy', !!going);
+    if (at.textContent !== before + l.length) at.textContent = before + l.length;
+    at.title = text.join(', ') + where;
+    at.setAttribute('aria-label', `${before}${text.join(', ')}${where}`);
+  }
   const fetchAll = () => act('work.list', { brief: true });
   async function look() {
     clearTimeout(timer);
@@ -175,13 +191,13 @@ export function workPage({ $, act, get, chat, shows, unread }) {
       if (mine !== turn) return;
       const l = X.items.filter(x => x.unread);
       news(l);
-      nav.hidden = !X.count;
-      nav.textContent = X.count;
-      nav.title = `${X.count} not read yet`;
-      const others = X.cards.filter(x => x.unread && x.project !== get()).length;
-      top.hidden = !others;
-      top.textContent = `Work ${others}`;
-      top.title = `${others} not read yet in other projects`;
+      sign(nav, X.cards, '', '');
+      sign(
+        top,
+        X.cards.filter(x => x.project !== get()),
+        'Work ',
+        ' in other projects',
+      );
       unread(!!get() && l.some(x => x.type === 'assistant' && x.project === get()));
       if (!box.hidden) draw(X.cards);
     } catch {}

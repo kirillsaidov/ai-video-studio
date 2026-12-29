@@ -35,13 +35,22 @@ for (const [name, start, on] of BOTH)
     await s.act('work.seen');
     await s.ask(n('one'), { hold: true, steps: ['node video.mjs review one'] }, 'Improve the pictures');
     await s.ask(n('two'), [{ answer: 'It is ready. Shall I add titles?' }, { hold: true }], 'Check it');
-    await s.ask(n('three'), { error: 'fetch failed' }, 'Write the script');
+    await s.ask(n('three'), { error: "You've hit your limit", reset: 3e5 }, 'Write the script');
     await s.until(n('two'), 'asked');
     await s.until(n('three'), 'paused');
     const { p, errors, close } = await start(s.url + '/', { side: true });
     try {
       await p.waitForSelector('#cards li a');
-      await p.waitForFunction(() => document.querySelector('#nav .count').textContent === '1');
+      // Three rows: one is being worked on, one is paused, one is unread
+      const sign = (x = '#nav .count') =>
+        p.$eval(x, e => [e.hidden, e.textContent, e.classList.contains('new'), e.classList.contains('busy'), e.title]);
+      await p.waitForFunction(() => document.querySelector('#nav .count').textContent === '3');
+      assert.deepEqual(await sign(), [false, '3', true, true, '1 in progress, 1 waiting, 1 not read yet']);
+      const turns = () => p.$eval('#nav .count', e => getComputedStyle(e, '::before').animationName);
+      assert.equal(await turns(), 'turn');
+      await p.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(await turns(), 'none');
+      await p.emulateMedia({ reducedMotion: 'no-preference' });
       assert.doesNotMatch(
         await p.textContent('#home'),
         /AI is working|Needs|New reply/,
@@ -54,7 +63,7 @@ for (const [name, start, on] of BOTH)
       await t('three')
         .getByText(/Paused until/)
         .waitFor();
-      assert.match(await t('three').locator('.about').getAttribute('title'), /connection was lost/);
+      assert.match(await t('three').locator('.about').getAttribute('title'), /usage limit/);
       assert.doesNotMatch(await p.textContent('#tasks'), /Improve the pictures|Shall I add|review one/, 'no messages');
       await p.shot?.('work-' + k);
       const l = await boxes(p, '#worklist');
@@ -74,7 +83,8 @@ for (const [name, start, on] of BOTH)
       // Marked as read
       await t('two').getByRole('button', { name: 'as read' }).click();
       await t('two').waitFor({ state: 'detached' });
-      await p.waitForFunction(() => document.querySelector('#nav .count').hidden);
+      await p.waitForFunction(() => document.querySelector('#nav .count').textContent === '1');
+      assert.deepEqual(await sign(), [false, '1', false, false, '1 waiting']);
       // A reply that comes while its chat is open is read; the user is told nothing
       await p.goto(s.url + '/#/' + n('one'));
       await p.waitForSelector('#chat .msg.ai');
@@ -87,11 +97,11 @@ for (const [name, start, on] of BOTH)
       assert.equal(await p.locator('#toast', { hasText: 'New reply' }).count(), 0);
       await p.click('#back');
       await p.waitForSelector('#cards li a');
-      assert.ok(await p.locator('#nav .count').isHidden());
+      assert.deepEqual((await sign()).slice(1, 4), ['1', false, false]);
       // One that comes on another page is new, and is read by opening it
       await s.ask(n('one'), { wait: 300 }, 'Again');
       await p.locator('#toast', { hasText: `New reply in "${n('one')}".` }).waitFor();
-      assert.equal(await p.textContent('#nav .count'), '1');
+      assert.deepEqual((await sign()).slice(1, 4), ['2', true, false]);
       await p.locator('#toast button').click();
       await chat(p, `Finished with ${n('one')}.`);
       await s.when(async () => !(await card('one')), 'read after opening');
@@ -104,6 +114,27 @@ for (const [name, start, on] of BOTH)
       await chat(p, 'The third answer.');
       await p.waitForSelector('#toggleterm:not(.hasnews)');
       await s.when(async () => !(await card('one')), 'read with the panel open');
+      // Right after sending: nothing on top for the open project itself, and at once in the menu
+      s.does(n('one'), { hold: true });
+      await p.fill('#say textarea', 'Something long');
+      await p.press('#say textarea', 'Enter');
+      await p.waitForSelector('#chat .working');
+      assert.doesNotMatch(await p.getAttribute('#towork', 'title'), /in progress/);
+      await p.click('#back');
+      await p.waitForSelector('#nav .count.busy', { timeout: 1500 });
+      assert.deepEqual((await sign()).slice(1, 4), ['2', false, true]);
+      await p.goto(s.url + '/#/' + n('two'));
+      await p.waitForSelector('#towork.busy');
+      assert.deepEqual((await sign('#towork')).slice(1), [
+        'Work 2',
+        false,
+        true,
+        '1 in progress, 1 waiting in other projects',
+      ]);
+      s.go(n('one'));
+      await p.waitForSelector('#towork.new');
+      await p.goto(s.url + '/#/' + n('one'));
+      await s.when(async () => !(await card('one')), 'read');
       // Beside a terminal, the chat is not on the screen
       await p.click('.tabs [data-kind=shell]');
       await s.ask(n('one'), { wait: 300, answer: 'The fourth answer.' }, 'And again');
@@ -126,6 +157,7 @@ for (const [name, start, on] of BOTH)
       assert.equal(await p.locator('#worklist li').count(), 2);
       await p.getByRole('button', { name: 'Mark all as read' }).click();
       await p.getByText('Nothing is going on.').waitFor();
+      await p.waitForFunction(() => document.querySelector('#nav .count').hidden);
       assert.deepEqual(errors, []);
     } finally {
       await close();

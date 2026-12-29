@@ -123,7 +123,7 @@ ElevenLabs does not report costs in dollars, so enter your own price per 1,000 c
 - After a restart of the studio or the computer, tasks continue in the same conversation, and **Make video** starts again with the pictures it already has. Work that costs money, such as a generated picture, is not repeated by itself.
 - After a lost connection it tries again after 1, 5 and then every 15 minutes. When the limit of your Claude plan is used up, it continues after the reset. After a day of waiting it stops and says so.
 - It never continues by itself after **Stop**, when it asks you something, when a login is missing, or when your spending limit is reached. A task ends after 12 hours of work, or when nothing was heard from it for an hour.
-- The number at **Work** counts what you have not read. **Notify me** turns on notifications of the browser, while the studio is open in a tab. Browsers allow them only on `localhost` or over HTTPS.
+- The number at **Work** is the number of rows on its page. It is quiet while work is only going on, with a turning ring while something is being done, and gets the accent color when something is new. Inside a project it is on top and counts the other projects. **Notify me** turns on notifications of the browser, while the studio is open in a tab. Browsers allow them only on `localhost` or over HTTPS.
 - Programs in a terminal tab also run on when the page is closed, but end when the studio is restarted.
 
 For an AI or a script: `node video.mjs do work.list`, `work.seen`, `assistant.continue`, `assistant.stop`.

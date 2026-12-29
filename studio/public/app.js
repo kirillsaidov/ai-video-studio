@@ -291,6 +291,7 @@ async function route() {
       ? ''
       : decodeURIComponent(location.hash.replace(/^#\/?/, ''));
   $('nav').hidden = !!name;
+  if (!name) sheets.tasks.look();
   scrollTo(0, 0);
   document
     .querySelectorAll('#nav [data-page]')

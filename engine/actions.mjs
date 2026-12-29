@@ -974,7 +974,7 @@ export const ACTIONS = {
   },
   'work.list': {
     about:
-      'Everything that is being done in all projects: tasks of the assistant, scheduled videos and videos being made. `cards` has one entry for each project as the Work page shows it: what goes on there, and what the user has not read yet (unread), with the actions that stop, continue or mark it; `items` has every single task. group: needs (a scheduled video waits for an answer), working, waiting (in line or paused), ended.',
+      'Everything that is being done in all projects: tasks of the assistant, scheduled videos and videos being made. `cards` has one entry for each project as the Work page shows it: what goes on there, and what the user has not read yet (unread), with the actions that stop, continue or mark it; `items` has every single task. `total` is the number of these entries, `active` of those where something is being done now, `count` of those with something unread. group: needs (a scheduled video waits for an answer), working, waiting (in line or paused), ended.',
     read: true,
     in: { brief: 'yes Without steps and answers' },
     run: (x, c) => Work.list({ brief: x.brief, jobs: c.jobs?.() }),
