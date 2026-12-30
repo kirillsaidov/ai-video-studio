@@ -37,6 +37,7 @@ import * as Lib from '../engine/library.mjs';
 import * as Bundle from '../engine/bundle.mjs';
 import * as Zip from '../engine/zip.mjs';
 import * as Files from '../engine/files.mjs';
+import * as Skills from '../engine/skills.mjs';
 import * as Styles from '../engine/styles.mjs';
 import * as Peaks from '../engine/peaks.mjs';
 import * as Mcp from '../engine/mcp.mjs';
@@ -1412,6 +1413,7 @@ server.on('error', e => {
 });
 fs.mkdirSync(L.VIDEOS, { recursive: true });
 L.upgrade();
+Skills.share();
 server.listen(PORT, HOST, () => {
   tend();
   J.restore(u => (U.PANEL ? !!U.actor(u) : !u));

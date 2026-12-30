@@ -4,7 +4,8 @@ description: Generate pictures or short video clips with OpenRouter, for scenes,
 ---
 # Generated pictures and clips
 
-They cost money and the description is sent to OpenRouter. Draw diagrams, code, charts and text with scene parts instead: that is free, exact and sharp.
+For what cannot be drawn with code: a place, a mood, a character. Scenes, footage projects and thumbnails use the files afterwards, so look and light have to fit the rest of the video.
+They cost money and the description is sent to OpenRouter. Draw diagrams, code, charts and text with scene parts instead: that is free, exact and sharp (the build-scenes skill lists the parts).
 
 - `node video.mjs image <video> "<description>" [--ratio 16:9] [--size 2K] [--from assets/x.png] [--name lake]`
 - `node video.mjs clip <video> "<description>" [--seconds 5] [--ratio 16:9] [--size 1080p] [--from assets/first.png] [--sound]`

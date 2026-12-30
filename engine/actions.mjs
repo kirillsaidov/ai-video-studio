@@ -27,6 +27,7 @@ import * as When from './repeat.mjs';
 import * as V from './verify.mjs';
 import * as Lib from './library.mjs';
 import * as Files from './files.mjs';
+import * as Skills from './skills.mjs';
 import * as Styles from './styles.mjs';
 import * as Look from './look.mjs';
 import * as Out from './output.mjs';
@@ -49,6 +50,7 @@ const halt = async (id, c) => {
       } catch {}
   await R.halted(r);
 };
+const SKILL = 'text* Its id or name in skills.list';
 const SERIES = 'text* The id from series.list';
 const P = "text* The project's id or name",
   exists = n => {
@@ -94,6 +96,12 @@ const written = (order, c) => {
   if (person(c)) return order;
   if (order?.mode && order.mode !== 'video') byPerson(c);
   return { ...order, mode: 'video' };
+};
+// Who did it, for the lists that say so
+const hand = c => (person(c) ? 'you' : 'ai');
+const need = (v, name) => {
+  if (!v) throw Error(`"${name}" is missing.`);
+  return v;
 };
 const narrow = async (series, c) => person(c) || (await Series.choose(series, { mode: 'video' }));
 // The answer to a question of a job, from the Jobs page or from the chat of its video
@@ -891,6 +899,71 @@ export const ACTIONS = {
     danger: () => 'The style is deleted for good. Videos that use it fall back to Studio.',
     in: { style: 'text* Its name' },
     run: x => Styles.remove(x.style),
+  },
+  // Skills steer all later work, so an AI that works alone may only read them (alone)
+  'skills.list': {
+    about:
+      'The skills of the assistants: what each is for, whether it belongs to the studio (builtin), was changed or removed, and whether jobs use it. newer = the studio brought another original since it was changed.',
+    read: true,
+    in: {},
+    run: () => ({ skills: Skills.list() }),
+  },
+  'skills.read': {
+    about:
+      'A skill with its instructions, and its original when it was changed. Of an added one, also the earlier versions.',
+    read: true,
+    in: { skill: SKILL },
+    run: x => Skills.read(x.skill),
+  },
+  'skills.add': {
+    about:
+      'Add a skill of the user: instructions the assistants follow from the next message or job step on, in all videos.',
+    in: {
+      title: 'text* Its name, as people read it',
+      about:
+        'text* What it does and when to use it, in one or two sentences. By this alone an assistant decides to read it',
+      text: 'text* The instructions, in Markdown, without the heading',
+    },
+    run: (x, c) => Skills.add(x, hand(c)),
+  },
+  'skills.write': {
+    about:
+      'Change a skill, a built-in one too: its original stays and can be restored. Only what is given changes. Of an added one, the version before is kept.',
+    in: {
+      skill: SKILL,
+      title: 'text Its name',
+      about: 'text What it does and when to use it',
+      text: 'text The whole new instructions',
+    },
+    run: (x, c) => Skills.write(x.skill, x, hand(c)),
+  },
+  'skills.remove': {
+    about: 'Remove a skill. A built-in one can be restored; an added one is deleted for good.',
+    danger: x => {
+      const s = Skills.read(x.skill);
+      return `${s.builtin ? `"${s.title}" is not used any more${s.changed ? ', and what was changed in it is lost' : ''}. The original can be restored.` : `"${s.title}" and its earlier versions are deleted for good.`}${s.jobs ? ' Jobs use this skill in their steps, and work worse without it.' : ''}`;
+    },
+    in: { skill: SKILL },
+    run: (x, c) => Skills.remove(x.skill, hand(c)),
+  },
+  'skills.restore': {
+    about:
+      'Bring back a skill. A built-in one becomes as the studio brings it, whoever changed or removed it; all does this for every changed one. An added one goes back to an earlier version.',
+    danger: x => {
+      if (x.all) return 'What was changed in the built-in skills is lost. Added skills stay as they are.';
+      const s = Skills.read(need(x.skill, 'skill'));
+      return !s.builtin
+        ? 'The earlier version is used again. The one of now is kept among the versions.'
+        : s.changed
+          ? `What was changed in "${s.title}" is lost.`
+          : `"${s.title}" is used again.`;
+    },
+    in: {
+      skill: 'text Its id or name in skills.list',
+      version: 'text For an added skill: an id from skills.read',
+      all: 'yes Every changed built-in skill',
+    },
+    run: (x, c) => (x.all ? Skills.restoreAll() : Skills.restore(need(x.skill, 'skill'), x.version, hand(c))),
   },
   'video.review': {
     about: 'Look for cut-off or overlapping text, empty pictures and phrases that do not match the script.',
@@ -1746,7 +1819,7 @@ export async function run(name, input = {}, ctx = {}) {
 // What a scheduled video may do without a person: look around, and work on its own project. It may copy a file from another project, but not change one, nor settings, users, or another assistant.
 const ALONE =
     /^(project\.set|text\.write|media\.|timeline\.|voice\.|image\.|clip\.|music\.|look\.|video\.|thumbnail\.|publish\.|repo\.|versions\.save|files\.rename|files\.copy)/,
-  LOOK = /^(projects|options|versions|files|styles|models|spending)\./;
+  LOOK = /^(projects|options|versions|files|styles|skills|models|spending)\./;
 export function alone(name, x, project) {
   const a = ACTIONS[name];
   if (!a || a.danger) return false;

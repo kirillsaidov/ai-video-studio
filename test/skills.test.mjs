@@ -6,7 +6,7 @@ import { ROOT } from './helpers.mjs';
 import { ACTIONS } from '../engine/actions.mjs';
 import * as C from '../engine/config.mjs';
 import * as Music from '../engine/tunes.mjs';
-const D = ROOT + '/.claude/skills',
+const D = ROOT + '/skills',
   docs = [
     ...fs.readdirSync(D).map(n => [n, fs.readFileSync(`${D}/${n}/SKILL.md`, 'utf8')]),
     ['CLAUDE.md', fs.readFileSync(ROOT + '/CLAUDE.md', 'utf8')],
@@ -32,6 +32,50 @@ test('every skill says what it is for', () => {
     ),
     [],
   );
+});
+// Read alone, a skill has to say where it stands, and what does harm when it is missed. The same rule stands in several, so it is looked for in each.
+test('each skill makes sense by itself', () => {
+  const RULES = {
+      'asks before costs': [
+        /(ask|price)[^]{0,80}(first|cost|price|agree)|name the price/i,
+        [
+          'build-scenes',
+          'images-and-clips',
+          'voice-and-music',
+          'edit-footage',
+          'publish-video',
+          'video-styles',
+          'write-skills',
+        ],
+      ],
+      'recorded sentences stay': [
+        /record/i,
+        ['plan-video', 'build-scenes', 'review-video', 'make-video', 'voice-and-music'],
+      ],
+      'code and output are real': [
+        /(real|not remember|never from memory)/i,
+        ['build-scenes', 'plan-video', 'review-video', 'make-video'],
+      ],
+      'people are not invented': [
+        /never (invent|change)[^.]*(people|person)|No real or recognizable people|not change how real people/i,
+        ['build-scenes', 'images-and-clips', 'edit-footage', 'make-video', 'publish-video'],
+      ],
+      'nobody answers in a job': [
+        /Nobody answers|nobody answers/,
+        ['make-video', 'make-series', 'review-script', 'plan-video'],
+      ],
+    },
+    of = n => docs.find(d => d[0] === n)[1];
+  for (const [what, [re, l]] of Object.entries(RULES)) for (const n of l) assert.match(of(n), re, `${n}: ${what}`);
+  for (const [n, t] of docs.filter(([n]) => n !== 'CLAUDE.md')) {
+    assert.ok(t.split('\n').length <= 100, n + ' is too long');
+    // Some sentences before the first list or command
+    const start = t
+      .split(/^# .*$/m)[1]
+      .trim()
+      .split(/\n(?=\n?(?:[-#]|\d\.))/)[0];
+    assert.ok(start.length > 150, `${n} begins without context: ${start}`);
+  }
 });
 test('commands exist', () => {
   assert.deepEqual(

@@ -4,10 +4,10 @@ description: Generate a voice for sentences or make, vary and place background m
 ---
 # Voice and music
 
-The user normally records the narration. Generate a voice only when they ask: it costs money, and the text is sent to the provider.
+The script is written and the pictures are timed to it; now it gets its sound. The user normally records the narration. Generate a voice only when they ask: it costs money, and the text is sent to the provider.
 
 ## Voice
-- The user picks the voice with **Generate voice** or on the Project page; `project <video> voice=openrouter` does the same. Without a choice the cheapest fitting one is used. If a key or voice is missing, use the configure-studio skill.
+- The user picks the voice with **Generate voice** or on the Project page; `project <video> voice=openrouter` does the same. Without a choice the cheapest fitting one is used. If a key or voice is missing, the configure-studio skill says how the user adds it.
 - `speak` and `compose` first print the price. Tell the user, and add `--yes` after they agree. In a scheduled video the limit decides.
 - `node video.mjs speak <video>` fills sentences without a voice; `speak <video> 2` does scene 2, `2:3` its third sentence, `all` replaces everything, recordings too. Ask before `all`.
   In a footage project it fills voice-overs without a voice, or the one whose id you give.

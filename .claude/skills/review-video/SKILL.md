@@ -4,9 +4,12 @@ description: Check a video's pictures, code and claims before recording or publi
 ---
 # Review a video
 
+You check what was built, before the user spends an evening recording it or shows it to others. After you, only they will look. (Judging a script of another AI in a job, before there are pictures, is the review-script skill.)
+Change pictures freely. Change a sentence only when it is wrong, and ask first if it is recorded, because it has to be recorded again.
+
 1. `node video.mjs review <video>` finds cut-off, tiny or overlapping text, missing images, empty pictures, and phrases missing from the script.
    For a video from footage, `node video.mjs timeline <video>` lists the problems instead.
-2. `node video.mjs check <video>` compiles the code, for videos with `code/check.json`.
+2. `node video.mjs check <video>` compiles the code, for videos with `code/check.json`. What is shown on screen must be its real output.
 3. Look at every scene. `node video.mjs stills <video> 1:3,1:9,2:4` (scene:second) prints the picture files; open them.
    Choose moments just after something appears and just before it leaves. Look for: attention on the right thing, unused space,
    text appearing before it is mentioned, highlighted parts matching the words, text that stands out clearly from what is behind it.

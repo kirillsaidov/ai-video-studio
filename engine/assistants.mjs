@@ -6,6 +6,7 @@ import { spawn } from 'child_process';
 import * as C from './config.mjs';
 import * as K from './components.mjs';
 import * as L from './lib.mjs';
+import * as Skills from './skills.mjs';
 import * as Styles from './styles.mjs';
 import * as D from './dates.mjs';
 import * as U from './users.mjs';
@@ -33,7 +34,7 @@ const SCOPE = {
 export function context(n, alone, tool, may = 'video') {
   const repo = L.settings(n).repo,
     film = L.kind(n) === 'footage';
-  return `You are running inside the video studio, a local web app, with the video ${L.title(n) === n ? `project "${n}"` : `"${L.title(n)}"`} open. ${L.title(n) === n ? '' : `Its id, for commands, is ${n}; the user does not see it, so use the name when you speak of the video. `} Its folder is the current directory. ${film ? 'It is a video made from footage: its timeline is edit.json. Change it only with "' + V() + ' edit", so the user can undo your changes.' : 'The studio shows SCRIPT.md and scenes.js live and reloads them when they change. Over the scenes lie the tracks, the timeline of the video: titles, texts, shapes, pictures, sounds, music and captions, which need no narration. When the user speaks of the tracks or the timeline, change them with "' + V() + ' edit ' + n + '", and leave the script and the scenes as they are.'} Everything the user can do in the studio you can do with "${V()} <command>"; run it without a command to see them all. The user's other videos are there to learn from and to reuse, when that helps or they ask for it: "${V()} list" names them, their folders are beside this one, and "${V()} do files.copy" takes a picture, clip, sound or piece of music from one of them. Say what you reused, and never change another video unless the user asks for it. Commands that cost money tell you the price first: ask the user, then add --yes. Skills are in ${C.ROOT}/.claude/skills, rules in ${C.ROOT}/CLAUDE.md.${styleOf(n)}${['plan', 'review'].includes(may) ? SCOPE[may]() : ''}${alone ? (may === 'video' ? rules(n, repo, film, tool === 'opencode') : ['plan', 'review'].includes(may) ? '' : SCOPE.free()) + (alone === 'chat' ? " The user reads your answers in a chat and cannot see your work, so say in a few plain sentences what you did and what they can look at. Never end while something you started is still running: wait for it, because nobody wakes you when it is finished. If you need a decision, or a command names a price, end your answer with one question; the user's next message answers it." : '') : `${repo && L.reposDir() ? ` The video is about the repository at ${L.reposDir()}/${repo}. Read it, but do not change it unless asked.` : ''}${L.reposDir() && !repo && !film ? ` The user's repositories are in ${L.reposDir()}.` : ''}${L.footage() && film ? ` The user's footage is in ${L.footage()}. Never change it.` : ''}`}`;
+  return `You are running inside the video studio, a local web app, with the video ${L.title(n) === n ? `project "${n}"` : `"${L.title(n)}"`} open. ${L.title(n) === n ? '' : `Its id, for commands, is ${n}; the user does not see it, so use the name when you speak of the video. `} Its folder is the current directory. ${film ? 'It is a video made from footage: its timeline is edit.json. Change it only with "' + V() + ' edit", so the user can undo your changes.' : 'The studio shows SCRIPT.md and scenes.js live and reloads them when they change. Over the scenes lie the tracks, the timeline of the video: titles, texts, shapes, pictures, sounds, music and captions, which need no narration. When the user speaks of the tracks or the timeline, change them with "' + V() + ' edit ' + n + '", and leave the script and the scenes as they are.'} Everything the user can do in the studio you can do with "${V()} <command>"; run it without a command to see them all. The user's other videos are there to learn from and to reuse, when that helps or they ask for it: "${V()} list" names them, their folders are beside this one, and "${V()} do files.copy" takes a picture, clip, sound or piece of music from one of them. Say what you reused, and never change another video unless the user asks for it. Commands that cost money tell you the price first: ask the user, then add --yes. Skills are in ${Skills.where(n, tool)}, rules in ${C.ROOT}/CLAUDE.md.${styleOf(n)}${['plan', 'review'].includes(may) ? SCOPE[may]() : ''}${alone ? (may === 'video' ? rules(n, repo, film, tool === 'opencode') : ['plan', 'review'].includes(may) ? '' : SCOPE.free()) + (alone === 'chat' ? " The user reads your answers in a chat and cannot see your work, so say in a few plain sentences what you did and what they can look at. Never end while something you started is still running: wait for it, because nobody wakes you when it is finished. If you need a decision, or a command names a price, end your answer with one question; the user's next message answers it." : '') : `${repo && L.reposDir() ? ` The video is about the repository at ${L.reposDir()}/${repo}. Read it, but do not change it unless asked.` : ''}${L.reposDir() && !repo && !film ? ` The user's repositories are in ${L.reposDir()}.` : ''}${L.footage() && film ? ` The user's footage is in ${L.footage()}. Never change it.` : ''}`}`;
 }
 const clean = () =>
   Object.fromEntries(
@@ -58,6 +59,8 @@ function openConfig(n, permissions, alone, m, may) {
   const url = process.env.OPENROUTER_URL;
   return {
     OPENCODE_DISABLE_AUTOUPDATE: '1',
+    // It would take those of all folders above the project as well, also the ones the user removed
+    OPENCODE_DISABLE_CLAUDE_CODE_SKILLS: '1',
     OPENROUTER_API_KEY: C.key('openrouter', 'assistant'),
     OPENCODE_CONFIG_CONTENT: JSON.stringify({
       $schema: 'https://opencode.ai/config.json',
@@ -68,7 +71,7 @@ function openConfig(n, permissions, alone, m, may) {
           models: { [m]: {} },
         },
       },
-      skills: [C.ROOT + '/.claude/skills'],
+      skills: [Skills.folder(n) + '/.claude/skills'],
       instructions: [f],
       permissions,
     }),
@@ -100,13 +103,9 @@ export function modelFor(tool, m) {
 }
 export const MODELS = C.SETTINGS.find(s => s.name === 'assistant.claude').options;
 export const modelText = (tool, m) => (tool === 'claude' && Object.hasOwn(MODELS, m) ? MODELS[m] : m);
-// The skills as a folder of their own, so that an assistant on its own does not need the studio's folder, where .env and the keys can be
-function skillsFor(n) {
-  const d = L.dir(n) + '/build/assistant';
-  fs.rmSync(d, { recursive: true, force: true });
-  fs.cpSync(C.ROOT + '/.claude/skills', d + '/.claude/skills', { recursive: true });
-  return d;
-}
+// The skills as a folder of their own, so that an assistant on its own does not need the studio's folder, where .env and the keys can be.
+// Claude Code finds those of the folders above by itself; given twice, they would have two names.
+const skillsFor = n => (Skills.above(n) ? [] : [Skills.folder(n)]);
 const SECRETS = ['**/.env', '**/.env.*', '**/*keys.json', '**/*.pem', '**/.ssh/**', '**/.git/config'];
 const rule = (action, resource, effect) => ({ action, resource, effect });
 // What an assistant may do when nobody is watching: read, write inside its video, run the studio's commands
@@ -223,8 +222,7 @@ export const ASSISTANTS = {
       args: [
         ...(m ? ['--model', m] : []),
         ...(may === 'video' ? [] : ['--permission-mode', CLAUDE[may], '--disallowedTools', ...closed()]),
-        '--add-dir',
-        C.ROOT,
+        ...[C.ROOT, ...skillsFor(n)].flatMap(d => ['--add-dir', d]),
         ...(readable().length ? ['--allowedTools', ...readable().map(d => `Read(/${d}/**)`)] : []),
         '--append-system-prompt',
         context(n, undefined, undefined, may),
@@ -245,7 +243,7 @@ export const ASSISTANTS = {
         '--setting-sources',
         'project',
         '--strict-mcp-config',
-        ...[skillsFor(n), ...studioParts().filter(d => !d.endsWith('/.claude'))].flatMap(d => ['--add-dir', d]),
+        ...[...skillsFor(n), ...studioParts().filter(d => !d.endsWith('/.claude'))].flatMap(d => ['--add-dir', d]),
         ...(session ? ['--resume', session] : []),
         // From this answer on, without what came after it
         ...(session && point ? ['--resume-session-at', point] : []),

@@ -4,6 +4,7 @@ description: Make a video from the user's own footage, photos and sound - find t
 ---
 # Edit footage
 
+The user filmed this, and often it cannot be filmed again. You choose, order and shorten; they watch the result, record a voice-over if there is one, and publish.
 The timeline is `edit.json`. Change it only with `node video.mjs edit <video> '<operations>'`; without operations it explains them all. Every change can be undone,
 by you and by the user. Originals are never changed.
 
@@ -28,7 +29,8 @@ For a trip: where and with whom, setting off, what happened, the high point, the
 - Titles: few and short, on screen long enough to read twice. `chapter` on a title makes a YouTube chapter.
 - Vertical (`format` tall): choose `x` for each clip so that the subject stays visible, or `fit` blur. Check it with `frames <video> <times> tall`.
 - Voice-over only where the pictures do not say it themselves; the user records it or generates it in the studio.
-- Music: see voice-and-music. It gets quieter under speech and other sound.
+- Voice-overs that are recorded stay as they are unless the user asks. A generated voice costs money: name the price and ask first.
+- Music: the voice-and-music skill lists the free kinds and how to place them. It gets quieter under speech and other sound.
 
 ## 4. Check
 `timeline <video>` lists problems. Look at `frames <video> 1,4,9` for every clip and title, then fix framing, order and rhythm. Tell the user what to watch for, above all in the sound.

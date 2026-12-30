@@ -708,7 +708,7 @@ const reviewStage = {
   name: 'Review',
   apart: true,
   work: r =>
-    `Review ${r.kind === 'footage' ? 'the edit (PLAN.md and the timeline)' : 'the script (PLAN.md and SCRIPT.md)'} as the section "Review by a separate AI" of the make-video skill says. Pictures, voice, title and music come later, so do not miss them. Write ${A.REVIEW}: {"findings":[{"problem":"what is wrong, with the sentence or time","change":"what should be there instead"}]}. Only real faults; with none, the list is empty.${r.series ? ' Compare it with the earlier videos too: nothing is explained twice, contradicted, or used before it was explained. When the fault is in an EARLIER video, add "video":<its number>.' : ''}`,
+    `Review ${r.kind === 'footage' ? 'the edit (PLAN.md and the timeline)' : 'the script (PLAN.md and SCRIPT.md)'} as the review-script skill says. Pictures, voice, title and music come later, so do not miss them. Write ${A.REVIEW}: {"findings":[{"problem":"what is wrong, with the sentence or time","change":"what should be there instead"}]}. Only real faults; with none, the list is empty.${r.series ? ' Compare it with the earlier videos too: nothing is explained twice, contradicted, or used before it was explained. When the fault is in an EARLIER video, add "video":<its number>.' : ''}`,
   check: r => Series.checked(faults)(r),
   async after(r) {
     const l = faults(r);
@@ -763,7 +763,7 @@ const nameFor = r => {
 const voiceText = r =>
   `VOICE\n${{ own: 'The user records it later, in the studio.', none: 'No voice.' }[voiceOf(r)] || 'The studio generates it after the script and the pictures are ready. You do not have to do anything for it.'}\n`;
 const REVIEWER =
-  'You are reviewing a video that another AI is making. You see it for the first time and do not know how it was made. Follow the section "Review by a separate AI" of the make-video skill.';
+  'You are reviewing a video that another AI is making. You see it for the first time and do not know how it was made. Follow the review-script skill.';
 function brief(r, lead) {
   if (r.series) return Series.brief(r, lead) + (r.task ? '' : '\n' + voiceText(r));
   const before = r.repeats

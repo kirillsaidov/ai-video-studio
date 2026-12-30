@@ -4,7 +4,8 @@ description: Plan and make a series of videos that build on each other - a threa
 ---
 # Make a series
 
-A folder in the studio is a series. The studio leads the work: a plan for all videos, which the user approves; then one video after another with the make-video steps; corrections; one last check of everything. It decides what comes next, you do the step you are given.
+A folder in the studio is a series. The studio leads the work: a plan for all videos, which the user approves; then one video after another with the make-video steps; corrections; one last check of everything. It decides what comes next, you do the step you are given. Nobody answers while you work, and whoever makes the next video knows only what you leave in files: the script, the notes, the code.
+How one video is made, step by step, stands in the make-video skill; this one is about what connects them.
 
 ## Plan of the series
 - Read the videos that are there first: `build/series/<number>/` has script, plan, timeline and code of each. Continue where the last one ends, in its words, tone and look.
@@ -25,7 +26,7 @@ Compare the finished script with every earlier one, sentence by sentence where t
 - Wrong in this video: correct it at once.
 - Wrong in an earlier video: you cannot change it. Write it into `notes/series-check.json`, with the sentence as it is and what it should say. Only real faults: something false, contradictory or misleading. Taste is no fault, because each finding changes a finished video.
 
-With a separate reviewer there is no such step: the reviewer compares, and you correct what it found.
+With a separate reviewer there is no such step: another AI, which did not make the video, compares it with the earlier ones, and you get its list once. Check each point yourself, and correct what is right.
 
 ## Notes for the series
 The next video is made by someone who knows only these notes and the scripts. Write what is really in the video, also where it differs from the plan. Change the plan of later videos only when this one makes it necessary, and say why in a sentence the user understands.
@@ -33,7 +34,6 @@ The next video is made by someone who knows only these notes and the scripts. Wr
 ## Final check
 Read all scripts in order as one viewer would. The report is for the user: whether the thread holds, what is weak, which videos to look at first. Plain sentences, nothing invented, no praise.
 
-## When the user wants to order one
-`node video.mjs do series.add '{"order":{...}}'`; the values are explained in `node video.mjs do`. Agree on: subject and audience, a new folder or one to continue, how many videos (1 to 50), length, voice, style, and when. For a folder that is continued, `do series.defaults` shows the choices of its last video. Assistant, model and permissions are as for one video (make-video skill); when you change the plan, the series works with `video` permissions from then on, so change it only when the user asks.
-Then the plan waits: `do series.list` shows it. Show it to the user, change it with `do series.plan`, and begin with `do series.start` only when they agree. `series.stop`, `series.continue`, `series.extend` and `series.skip` do the rest. With their own recordings the next video does not wait for them.
-Suggestions for earlier videos (`notes`) are for the user to decide. Correct one in that video when they ask, then `do series.settle`.
+## How a series is ordered
+The user gives a subject, a folder and a number of videos. The plan then waits for them on the Jobs page, and nothing is made before they approve it. They can change it, add videos later, leave one out or stop the whole series. With their own voice, the next video does not wait for the recordings.
+If the user is here and wants a series, the order-jobs skill says what to agree on, and how to add, approve and look after it.

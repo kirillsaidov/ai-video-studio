@@ -20,6 +20,8 @@ data/
 !.env.example
 compose.override.yaml
 .claude/settings.local.json
+# Your skills of now, written by the studio from skills/ and data/skills/
+.claude/skills/
 CLAUDE.local.md
 # The backup from DEPLOYMENT.md holds keys and logins
 *.tgz
