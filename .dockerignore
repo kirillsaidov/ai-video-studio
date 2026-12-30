@@ -34,3 +34,6 @@ compose.override.example.yaml
 **/.DS_Store
 **/*.swp
 **/*.log
+
+# Videos made to test the studio
+/__tmp_results_test

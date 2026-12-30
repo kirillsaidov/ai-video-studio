@@ -32,3 +32,6 @@ CLAUDE.local.md
 .DS_Store
 *.swp
 *.log
+
+# Videos made to test the studio
+__tmp_results_test/

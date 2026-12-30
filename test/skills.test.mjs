@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
+import { execFileSync } from 'child_process';
 import { ROOT } from './helpers.mjs';
 import { ACTIONS } from '../engine/actions.mjs';
 import * as C from '../engine/config.mjs';
@@ -76,6 +77,14 @@ test('each skill makes sense by itself', () => {
       .split(/\n(?=\n?(?:[-#]|\d\.))/)[0];
     assert.ok(start.length > 150, `${n} begins without context: ${start}`);
   }
+});
+// Made by the studio from what the user changed, so it differs on every computer
+test('the generated copy of the skills is not in git', { skip: !fs.existsSync(ROOT + '/.git') }, () => {
+  const l = execFileSync('git', ['ls-files', '.claude/skills', 'data', '__tmp_results_test'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  assert.equal(l, '');
 });
 test('ordering a job belongs to one skill', () => {
   const about = n => docs.find(d => d[0] === n)[1].match(/^description: (.*)$/m)[1];
