@@ -5231,3 +5231,305 @@ dialog.borrow[open] {
   grid-column: 1 / -1;
   margin: 4px 0 10px;
 }
+/* ---- Skills: what the assistants know how to do */
+#skills .lead {
+  max-width: 68ch;
+  margin: -10px 0 20px;
+}
+#skills h2 {
+  font-size: 18px;
+  margin: 26px 0 12px;
+}
+.sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: calc(var(--r) * 0.9);
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
+  color: var(--accent-ink);
+}
+.sign.own {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+}
+.sign .icon {
+  width: 22px;
+  height: 22px;
+}
+.skillcards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 16px;
+}
+.skillcards li {
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r) * 1.1);
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
+}
+.skillcards li:is(:hover, :focus-within) {
+  border-color: var(--accent-ink);
+}
+.skillcards li:hover {
+  transform: translateY(-2px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .skillcards li,
+  .skillcards li:hover {
+    transition: none;
+    transform: none;
+  }
+}
+.skillcards a {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 14px;
+  align-items: center;
+  align-content: start;
+  padding: 18px 18px 12px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: inherit;
+}
+.skillcards b {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.skillcards .about {
+  grid-column: 1/-1;
+  color: var(--mute);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+.skillcards .foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 18px 16px;
+}
+.skillcards .foot button {
+  font-size: 14px;
+  padding: 4px 11px;
+}
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.tag.hot {
+  color: var(--accent-ink);
+  border-color: currentColor;
+}
+.goneskills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.goneskills li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.goneskills .sign {
+  width: 34px;
+  height: 34px;
+  background: none;
+  border-color: var(--line);
+  color: var(--mute);
+}
+.goneskills b {
+  flex: none;
+  max-width: 40%;
+  overflow-wrap: anywhere;
+}
+.goneskills .grow {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.noskill {
+  text-align: center;
+  max-width: 52ch;
+  margin: 40px auto;
+}
+.backto {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: -12px 0 14px -6px;
+  color: var(--mute);
+  text-decoration: none;
+}
+.backto:hover {
+  color: var(--ink);
+}
+.skillhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 18px;
+  margin-bottom: 22px;
+}
+.skillhead .sign {
+  width: 58px;
+  height: 58px;
+}
+.skillhead .sign .icon {
+  width: 28px;
+  height: 28px;
+}
+.skillhead > .grow {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.skillhead h1 {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.skillhead .row {
+  margin: 0;
+}
+.skillmain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 20px 32px;
+  align-items: start;
+}
+.skilltext {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r) * 1.1);
+  padding: 24px 28px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.skilltext h3 {
+  font-size: 18px;
+  margin: 22px 0 8px;
+}
+.skillside > h2:first-child {
+  margin-top: 0 !important;
+}
+.skillside h2 {
+  font-size: 15px !important;
+  margin: 22px 0 6px !important;
+}
+.skillside p,
+.skillside li {
+  font-size: 15px;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.skillside ul {
+  margin: 0 0 14px;
+  padding-left: 18px;
+}
+.oldskills {
+  list-style: none;
+  padding: 0 !important;
+}
+.oldskills li {
+  border-top: 1px solid var(--line);
+  padding: 8px 0 2px;
+}
+.oldskills .row {
+  margin: 4px 0;
+}
+.oldskills button {
+  font-size: 14px;
+  padding: 4px 10px;
+}
+.skillform > .row {
+  margin: 0 0 8px;
+}
+.skillform .chips {
+  margin: 0;
+}
+.skillform textarea {
+  width: 100%;
+  resize: vertical;
+}
+.skillform textarea.code {
+  font:
+    14px/1.6 JB,
+    monospace;
+  min-height: 300px;
+  tab-size: 2;
+}
+.skillform > small {
+  display: block;
+  margin: 6px 0 12px;
+}
+.skillform > .row.end {
+  justify-content: flex-end;
+  gap: 10px;
+}
+.difflines {
+  font:
+    13px/1.6 JB,
+    monospace;
+}
+.difflines > * {
+  display: block;
+  padding: 1px 8px 1px 22px;
+  text-indent: -14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.difflines > ins {
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+}
+.difflines > del {
+  background: color-mix(in srgb, var(--red) 14%, transparent);
+}
+.difflines > ins::before {
+  content: '+ ';
+}
+.difflines > del::before {
+  content: '- ';
+}
+.difflines > .cut {
+  color: var(--mute);
+}
+@media (max-width: 860px) {
+  .skillmain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .skilltext {
+    padding: 18px 16px;
+  }
+  .goneskills .grow {
+    display: none;
+  }
+  .goneskills b {
+    flex: 1;
+    max-width: none;
+  }
+}

@@ -2,7 +2,7 @@
 
 How to use the studio, page by page. What it is: [README.md](../README.md). How to install it: [DEPLOYMENT.md](../DEPLOYMENT.md).
 
-[Projects](#projects) · [Videos with a script](#videos-with-a-script) · [Videos from footage](#videos-from-footage) · [Video styles](#video-styles) · [Export](#export) · [Settings](#settings) · [Work](#work) · [Jobs and series](#jobs-and-series) · [Other AI apps (MCP)](#other-ai-apps-mcp) · [Several users](#several-users) · [Files](#files)
+[Projects](#projects) · [Videos with a script](#videos-with-a-script) · [Videos from footage](#videos-from-footage) · [Video styles](#video-styles) · [Export](#export) · [Settings](#settings) · [Work](#work) · [Jobs and series](#jobs-and-series) · [Skills](#skills) · [Other AI apps (MCP)](#other-ai-apps-mcp) · [Several users](#several-users) · [Files](#files)
 
 ## Projects
 
@@ -205,6 +205,21 @@ The AI does the work of a job in the chat of the video, so you can follow it the
 - With **This video**, the assistant may write only in its project and run the studio's commands. It sees repositories through `video.mjs repo`, which leaves out files that usually hold secrets, such as `.env`, and sees footage through `media`. Reading websites is a separate setting.
 - For programming videos the studio compiles and runs code the AI wrote. With `npm start` that happens with your user account; in Docker it stays in the container.
 
+## Skills
+
+A skill is a text that tells the AI how to do something: plan a video, build scenes, look for mistakes. It reads one when its description fits the task, in the chat, in the terminal and in jobs. The **Skills** page shows all of them.
+
+- **Read and change**: open a card and press **Edit**. A change counts for all videos, from the next message or job step on; an open terminal needs **Start again**.
+- **Restore original**: every built-in skill can go back to the version of the studio, whoever changed it, you or the AI, and however often. **Compare with original** shows what is different. Under **Changed**, **Restore all originals** does it for all of them.
+- **Remove**: the AI no longer uses the skill. Built-in ones wait at the end of the page, where **Restore** brings them back. Skills marked **Used by jobs** are named in the steps of jobs, which work worse without them.
+- **New skill**, or **Copy as new** in the menu of one: for what you ask the AI again and again. Your own skills keep their last ten versions, and **Use again** brings one back. Removing one deletes it for good.
+- **Newer original**: an update of the studio brought another version of a skill you changed. Yours stays until you restore it.
+
+You can also ask in the chat: "from now on, always open videos with a question; make a skill of that". An AI that works alone in a job can only read skills. With several users, each has their own.
+By command: `node video.mjs do skills.list`, `skills.read`, `skills.add`, `skills.write`, `skills.remove` and `skills.restore`.
+
+The originals are in `skills/`, what you changed or added is in `data/skills/`. `.claude/skills/` is made by the studio, so that `claude` started in the studio's folder knows the same; changes there are overwritten.
+
 ## Other AI apps (MCP)
 
 **Settings > Connections** makes a personal token and shows the command to paste, for example for Claude Code:
@@ -241,7 +256,7 @@ template/        what a new video starts from
 examples/        a video that shows every ready-made scene part
 test/            npm test, with stand-ins for the paid services; needs about 4 GB of free memory
                  npm run format and npm run types check the code while developing; nothing has to be built
-.claude/skills/  how the assistant plans, builds, edits, checks and publishes
+skills/          how the assistant plans, builds, edits, checks and publishes; yours are in data/skills/
 data/            settings, keys, spending, jobs, downloads (DATA_DIR)
 videos/<name>/
   SCRIPT.md, scenes.js      narration and pictures, in videos with a script

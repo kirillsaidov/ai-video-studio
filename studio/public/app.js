@@ -8,6 +8,7 @@ import { library } from '/studio/library.js';
 import { mediaPage, wave, peaks } from '/studio/media.js';
 import { chat } from '/studio/chat.js';
 import { gate, usersPage } from '/studio/users.js';
+import { skillsPage } from '/studio/skills.js';
 
 import { el, enhance, menu, choose, icon, iconButton, load, toast, setLook, getLook, css } from '/studio/ui.js';
 import { versionList } from '/studio/app-versions.js';
@@ -314,6 +315,13 @@ async function route() {
   if (leaving) return;
   leaving = true;
   try {
+    const to = location.hash,
+      was = sheets.skills.typing() && sheets.skills.address();
+    if (was && to !== was) {
+      history.replaceState(null, '', was);
+      if (!(await sheets.skills.leave())) return;
+      history.replaceState(null, '', to || '#/');
+    }
     if (!(await mayLeave())) return;
   } finally {
     leaving = false;
@@ -331,8 +339,8 @@ async function route() {
   app.script.drop();
   // The name of the page before there were series
   if (location.hash === '#schedule') history.replaceState(null, '', '#jobs');
-  const page = /^#(tasks|settings|jobs|users)$/.exec(location.hash)?.[1];
-  for (const k of ['tasks', 'settings', 'jobs', 'users']) $(k).hidden = k !== page;
+  const page = /^#(tasks|settings|jobs|users|skills(?=\/|$))(?:\/.*)?$/.exec(location.hash)?.[1];
+  for (const k of ['tasks', 'settings', 'jobs', 'users', 'skills']) $(k).hidden = k !== page;
   document.querySelectorAll('.pop').forEach(p => p.hidePopover());
   drawer('');
   const name = page || /^#(in\/.*|archived|trash)$/.test(location.hash) ? '' : place().name;
@@ -348,7 +356,8 @@ async function route() {
     app.P = null;
     app.ready = false;
     $('home').hidden = $('work').hidden = true;
-    document.title = { tasks: 'Work', settings: 'Settings', jobs: 'Jobs', users: 'Users' }[page] + ' · Video studio';
+    document.title =
+      { tasks: 'Work', settings: 'Settings', jobs: 'Jobs', users: 'Users', skills: 'Skills' }[page] + ' · Video studio';
     return sheets[page].open();
   }
   app.P = null;
@@ -775,6 +784,7 @@ addEventListener('beforeunload', e => {
     app.failed.length ||
     film.recording ||
     film.waiting ||
+    sheets.skills.typing() ||
     ui.busy() ||
     $('project').querySelector('form[data-typed]')
   )
@@ -919,6 +929,7 @@ const sheets = {
       },
       chat: n => (app.wantChat = n),
     }),
+    skills: skillsPage({ $, act }),
     users: usersPage({ $, act }),
     tasks: workPage({
       $,

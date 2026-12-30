@@ -53,7 +53,7 @@ Open <http://localhost:4600> and press **New video**. The assistant, keys and op
 
 | File | About |
 |---|---|
-| [docs/GUIDE.md](docs/GUIDE.md) | Using the studio: projects, recording, footage, styles, jobs and series, MCP, users, files |
+| [docs/GUIDE.md](docs/GUIDE.md) | Using the studio: projects, recording, footage, styles, jobs and series, skills, MCP, users, files |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Installing, configuring, updating and backing up |
 | [FEATURES.md](FEATURES.md) | What is planned and what is there |
 | [CLAUDE.md](CLAUDE.md) | Rules for AI assistants that work in this folder |

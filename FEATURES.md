@@ -35,6 +35,7 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 | Work page | What the AI does in all projects and what you have not read yet; tasks go on without the page, after a restart, and after a used-up limit |
 | Jobs | One video or repeated ones made by the AI alone, checked by the studio at each stage; asks when it needs you; its steps stand in the chat of the video, where you can write in between and go on afterwards; a separate reviewer if you like; own assistant, model and permissions for each job; its instructions can be read, copied and used again |
 | Series | Up to 50 videos at a time that build on each other: a plan you approve, notes from video to video, corrections, a last check; new or continued folder |
+| Skills | A page with everything the AI knows how to do: read, change, add, remove; the original of a built-in skill can always be restored |
 | MCP server | Other AI apps use every action of the studio with a personal token |
 | Spending limit | By day, week or month; prices are shown first |
 | Several users | Optional admin panel with rights, limits, storage and activity |
