@@ -9,7 +9,7 @@ They cost money and the description is sent to OpenRouter. Draw diagrams, code, 
 
 - `node video.mjs image <video> "<description>" [--ratio 16:9] [--size 2K] [--from assets/x.png] [--name lake]`
 - `node video.mjs clip <video> "<description>" [--seconds 5] [--ratio 16:9] [--size 1080p] [--from assets/first.png] [--sound]`
-  Both print the price first. Tell the user, and add `--yes` after they agree. In a scheduled video the limit decides.
+  Both print the price first. Tell the user, and add `--yes` after they agree. In a job the limit decides.
 - The file lands in `assets/`; in a footage project also in the library. Look at it before you use it, and make it again only for a reason you can name.
 - `clip <video> resume` collects a clip that was paid for while the studio stopped.
 - **Model:** if none is set in Settings, you choose. `settings models images` and `settings models video` list them with prices, cheapest first.

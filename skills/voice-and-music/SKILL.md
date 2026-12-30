@@ -8,7 +8,7 @@ The script is written and the pictures are timed to it; now it gets its sound. T
 
 ## Voice
 - The user picks the voice with **Generate voice** or on the Project page; `project <video> voice=openrouter` does the same. Without a choice the cheapest fitting one is used. If a key or voice is missing, the configure-studio skill says how the user adds it.
-- `speak` and `compose` first print the price. Tell the user, and add `--yes` after they agree. In a scheduled video the limit decides.
+- `speak` and `compose` first print the price. Tell the user, and add `--yes` after they agree. In a job the limit decides.
 - `node video.mjs speak <video>` fills sentences without a voice; `speak <video> 2` does scene 2, `2:3` its third sentence, `all` replaces everything, recordings too. Ask before `all`.
   In a footage project it fills voice-overs without a voice, or the one whose id you give.
 - `node video.mjs voice <video> 2:3 cut 1.2-1.9` (or `keep`, `volume`, `pause`, `remove`) changes one recorded sentence; `voice <video> 2 undo` takes it back.

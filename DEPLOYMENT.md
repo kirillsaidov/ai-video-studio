@@ -22,6 +22,7 @@ Needs Linux, [Node](https://nodejs.org) 22 or later, ffmpeg with libx264 and vid
 
 ```sh
 sudo apt install ffmpeg g++ make python3 python3-venv
+sudo apt install bubblewrap     # only for 3D videos
 ```
 
 Once, in the folder of the studio:
@@ -40,7 +41,7 @@ npm start
 
 Open <http://localhost:4600>. The studio runs as long as this terminal is open; `Ctrl+C` stops it. Jobs are done only while it runs.
 
-3D videos need Blender and `bubblewrap` as well: [docs/BLENDER.md](docs/BLENDER.md). In Docker they are not available yet.
+3D videos need Blender 5.1 or newer and `bubblewrap` as well: [docs/BLENDER.md](docs/BLENDER.md). In Docker they are not available yet.
 
 ## Settings in `.env`
 
@@ -54,7 +55,9 @@ Open <http://localhost:4600>. The studio runs as long as this terminal is open; 
 | `PUID`, `PGID` | `1000` | Docker: owner of the files; build again after a change |
 | `TZ` | `UTC` | Docker: the clock of the studio, for the days of the spending limit. Pages and new orders use the time zone of the browser |
 | `RENDER_JOBS` | `4` | Scenes drawn at the same time; lower it if memory runs out |
-| `DATA_DIR` | `./data` | Without Docker: settings, keys, spending, schedule, downloads |
+| `DATA_DIR` | `./data` | Without Docker: settings, keys, spending, jobs, downloads, and your own styles, skills and tools |
+| `BLENDER` | | Without Docker: where Blender is, if the studio does not find it. A place entered on the MCP page wins; `off` = never use it |
+| `BLENDER_PORT` | `9876` | Without Docker: the port of the add-on in your open Blender |
 | `ADMIN_PANEL` | `off` | Several users with passwords |
 | `ALLOWED_HOSTS` | | Other addresses the studio may be opened at; only with the admin panel |
 | `OPENROUTER_API_KEY`, `ELEVENLABS_API_KEY`, `ANTHROPIC_API_KEY` | | Optional; keys can also be saved in the app, and those win |
@@ -106,7 +109,7 @@ Projects, settings and logins stay.
 Git keeps the studio, not your work. Two things need a copy:
 
 - **Projects**: the folder `VIDEOS_DIR`. A single project can also be exported as a zip in the app.
-- **Settings, keys, schedule and logins**: without Docker the folder `DATA_DIR`. With Docker they are in volumes:
+- **Settings, keys, jobs, chats, logins, and your own styles, skills and tools**: without Docker the folder `DATA_DIR`; the logins of the assistants then stay in your home folder. With Docker they are in volumes:
 
 ```sh
 # save; the file contains your keys and logins, so keep it private
@@ -126,3 +129,4 @@ docker compose exec -T studio tar xz -C / < studio-backup.tgz && docker compose 
 | The computer runs out of memory | Lower `RENDER_JOBS` |
 | No microphone on another device | Open the studio through HTTPS |
 | "This address is not allowed" | Add the address to `ALLOWED_HOSTS` |
+| Something about Blender or 3D | See [docs/BLENDER.md](docs/BLENDER.md#problems) |

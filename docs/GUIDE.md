@@ -11,7 +11,7 @@ Give a video any name of up to 100 characters, in any language; two videos canno
 The menu of a project (**...** or right-click) renames, duplicates, archives, exports or deletes it.
 Deleted projects wait in the trash until you empty it. An exported project is one zip with everything in it; **More > Import a project** brings it back, here or on another computer. By command: `node video.mjs do projects.export` and `projects.import`.
 
-**Media** shows every file of a project. **Where is it from?** narrows it to what you uploaded, files from the footage folder, pictures made with AI, voice recordings, music, finished videos (also the guide video) or the project's texts. Drag a file from there, or from your computer, onto the tracks. **From another video** copies files of your other videos into this one, for example for a series; the copies stay when the other video is changed or deleted. Files from the footage folder are not copied; both videos use the same original. The AI can do this too, and can read the scripts and scenes of your other videos.
+**Media** shows every file of a project. **Where is it from?** narrows it to what you uploaded, files from the footage folder, pictures made with AI, voice recordings, music, finished videos (also the guide video) or the project's texts. Drag a file from there, or from your computer, onto the tracks. 3D models can be uploaded too, for [3D scenes](BLENDER.md); tell the AI where one should stand. **From another video** copies files of your other videos into this one, for example for a series; the copies stay when the other video is changed or deleted. Files from the footage folder are not copied; both videos use the same original. The AI can do this too, and can read the scripts and scenes of your other videos.
 **Tracks** shows everything the video is made of, with sound waves and pictures. **Music** makes, uploads and lists the music of the project. Both are described below.
 
 Changes are saved by themselves. **Save** (`Ctrl+S`) keeps a version you can go back to; the clock beside it lists them. The studio also keeps the state before each request to the AI, named after your message. Leaving a project asks nothing: what changed is kept as a version too. Only if something could not be saved, or while you record, the studio asks first; what you were just typing is saved before leaving. Recordings are never deleted by going back.
@@ -122,6 +122,7 @@ A style is a folder: `STYLE.md` (rules for the AI), `style.css`, `parts.js` (rea
 ## Export
 
 **Make video** starts with the project's size, frame rate and quality. Other values make another file beside the main one, for example `final-2160p60.mp4`. Drawn scenes are drawn in the chosen size, so text in 4K is sharp.
+3D scenes are rendered in this step, which can take from minutes to hours; the draft says how long. What did not change is not rendered again, and a stopped render goes on where it was.
 
 ## Settings
 
@@ -134,7 +135,7 @@ Nothing optional is downloaded until you choose it. **Settings** shows what is m
 - set one **spending limit** for a day, a week or a month
 - choose a design for the studio, light or dark
 
-What belongs to one video is not in Settings. You choose it with **New video** and can change it on its **Project** page: style, size, frame rate, quality, voice, pace, language.
+What belongs to one video is not in Settings. You choose it with **New video** and can change it on its **Project** page: style, size, frame rate, quality, 3D rendering, voice, pace, language.
 
 Or ask the assistant: "help me set up the studio". It follows the same list. Keys are better entered on the Settings page: what you write in the chat is kept in the conversation.
 Keys are kept in the data folder (`DATA_DIR`), readable only by you. The page and the assistant see only their last four characters.
@@ -145,7 +146,7 @@ ElevenLabs does not report costs in dollars, so enter your own price per 1,000 c
 
 ## Work
 
-**Work** shows a row for each project where something is going on, or where something is new that you have not read: a reply of the AI, a problem, or a finished video. A click opens the project with its chat; **Stop** and **Continue** are in the row. A reply counts as read as soon as you see it in the chat, a video when you open its project. **✓** and **Mark all as read** remove rows without opening them. A question of a scheduled video is answered on the **Schedule** page.
+**Work** shows a row for each project where something is going on, or where something is new that you have not read: a reply of the AI, a problem, or a finished video. A click opens the project with its chat; **Stop** and **Continue** are in the row. A reply counts as read as soon as you see it in the chat, a video when you open its project. **✓** and **Mark all as read** remove rows without opening them. A question of a job is answered in the chat of its video or on the **Jobs** page.
 
 - A task goes on when you open another project, close the page or sign out. Give one to project A, one to project B, and edit project C meanwhile.
 - Three assistants work at the same time (**Settings > Assistants working at the same time**). Further tasks wait in line. In one project, one task runs at a time.
