@@ -63,6 +63,13 @@ export function jobOf(n) {
     asks = r.state === 'waiting' && s?.phase !== 'stopped' && !['recordings', 'chat'].includes(r.question?.need);
   return { run: r, works, asks, holds: works || asks };
 }
+// While a job works, asks or is next in line, its assistant answers in the conversation, whatever is chosen for the project
+const worker = n => {
+  const j = jobOf(n);
+  return j && (j.holds || j.run.state === 'queued')
+    ? { tool: j.run.assistant || C.get('assistant.tool'), model: j.run.model }
+    : null;
+};
 // The last request of every project of the current user. Files that did not change are not read again.
 const kept = new Map();
 export function latest() {
@@ -245,7 +252,8 @@ export async function ask(
     queue,
   } = {},
 ) {
-  const [w, said] = allowed(n, text, want, model),
+  const by = want ? null : worker(n),
+    [w, said] = allowed(n, text, want || by?.tool, model ?? by?.model),
     id = crypto.randomUUID().slice(0, 8);
   if (queue) {
     // One that could give itself new work would never stop
@@ -376,6 +384,7 @@ export async function unqueue(n, id) {
 async function next(n, now = false, by = null) {
   const first = load(n).queue?.[0];
   if (!first) return null;
+  by ||= worker(n);
   const w = which(n, first.with || by?.tool, first.model ?? (first.with ? undefined : by?.model)),
     before = await keep(n, first.text);
   return change(n, x => {

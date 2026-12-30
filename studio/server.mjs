@@ -681,6 +681,7 @@ async function api(req, res, url, me) {
           stages: R.stagesOf(r),
           uses: R.uses(r),
           session: undefined,
+          apart: undefined,
           spent: r.project ? Spend.spentOn(r.project) : 0,
           exists: !!r.project && L.exists(r.project),
           ...(r.project && L.exists(r.project) ? { name: L.title(r.project), cover: Lib.cover(r.project) } : {}),

@@ -82,6 +82,37 @@ for (const [name, start, on, how] of [
       await close();
     }
   });
+test('the field is open while the job has an assistant, also when the one in Settings cannot work', async () => {
+  const s = await make({ 'schedule.on': true, 'assistant.tool': 'opencode' }, { STUDIO_POLL: '100' });
+  s.does('any', {
+    on: { Plan: [{ hold: true, run: [['ask', 'tea', 'Should it be green tea?']] }, PLAN], Script: { wait: 90000 } },
+  });
+  await s.act('schedule.add', {
+    order: { title: 'Tea', brief: 'All about tea', assistant: 'claude', when: { type: 'now' } },
+  });
+  await s.when(() => s.asked('tea').length, 'its start');
+  const { p, errors, close } = await browser(s.url + '/#jobs');
+  try {
+    await p.click('.job h3 a');
+    await p.waitForSelector('#say .stop >> text="Stop job"');
+    await p.waitForSelector('#say textarea:enabled', { timeout: 5000 });
+    assert.ok(await p.isHidden('#chat .news >> text=cannot work yet'));
+    await p.shot?.('jobfield-open');
+    s.go('tea');
+    await p.waitForSelector('#talk .msg.job >> text=needs your answer');
+    await p.fill('#say textarea', 'Yes, green');
+    await p.click('#say .send');
+    await p.waitForSelector('#talk >> text=Your answer: Yes, green');
+    await p.click('#say .stop');
+    // Now it is the turn of the one in Settings
+    await p.waitForSelector('#say textarea:disabled');
+    await p.waitForSelector('#chat .news >> text=cannot work yet');
+    await p.shot?.('jobfield-locked');
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
 test('the Jobs page leads to a message that needs the user; a series says what Stop means', async () => {
   const s = await make({ 'schedule.on': true }, { STUDIO_POLL: '100' }),
     videos = ['Alpha', 'Beta'].map(title => ({

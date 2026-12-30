@@ -936,7 +936,7 @@ export async function make(id) {
           // It may have been changed meanwhile
           const tool = r.assistant || usualTool();
           // Another assistant does not know the conversation of the one before
-          if (r.session && (r.by || tool) !== tool) delete r.session;
+          if ((r.by || tool) !== tool) for (const k of ['session', 'apart']) delete r[k];
           r.by = tool;
           const all = r.answers || [],
             found = bad?.length ? bad.join('\n').slice(0, 5000) : '';

@@ -1198,6 +1198,7 @@ export const ACTIONS = {
         .map(r => ({
           ...r,
           session: undefined,
+          apart: undefined,
           pid: undefined,
           born: undefined,
           log: x.log === 0 ? [] : r.log.slice(-Math.min(300, x.log || 5)),

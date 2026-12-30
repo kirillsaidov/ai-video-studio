@@ -179,6 +179,22 @@ test('another assistant gets the order and what was said; a cleared chat begins 
   assert.equal(l.session, undefined);
   assert.match(l.prompt, /TEALEAVES[^]*THIS STEP: Script/);
 });
+test('the assistant of the job counts while it works or asks, not the one in Settings', async () => {
+  const s = await start(
+    { Plan: [{ hold: true, run: [['ask', 'tea', 'Which color should it have?']] }, PLAN], Script: LONG },
+    { assistant: 'claude' },
+    { 'assistant.tool': 'opencode' },
+  );
+  assert.equal((await s.say('Use short words')).queued, 1);
+  s.go('tea');
+  await s.when(async () => (await s.chat()).job?.asks, 'its question');
+  assert.equal((await s.say('Red')).answered, true);
+  await s.step(2);
+  assert.ok(s.asked('tea').every(x => x.tool !== 'opencode'));
+  assert.ok(told(s).includes('Use short words'));
+  await s.act('assistant.stop', { project: 'tea' });
+  await assert.rejects(s.say('And now?'), /OpenCode|model/);
+});
 test('a job from before brings its conversation along', async () => {
   const s = await start({ Plan: { ...PLAN, hold: true }, Script: LONG });
   await s.act('assistant.stop', { project: 'tea' });

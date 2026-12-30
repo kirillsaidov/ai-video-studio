@@ -361,6 +361,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
   function takesJob(j) {
     job = j || null;
     jobBar.hidden = !job;
+    locks();
     const sig = JSON.stringify([job?.id, job?.state, job?.need, job?.text]);
     if (sig === jobSig) return;
     jobSig = sig;
@@ -481,11 +482,16 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
     // Also in line or paused: it goes on by itself, so nothing else can be sent
     open = () => ['working', 'waiting', 'paused'].includes(last.at(-1)?.state) || (!!job?.holds && !job.asks),
     // A job has an assistant of its own
-    lacks = () => !!missing && !job?.holds,
+    lacks = () => !!missing && !job?.holds && job?.state !== 'queued',
     label = id =>
       get()?.assistants?.find(a => a.id === id)?.label ||
       { claude: 'Claude Code', opencode: 'OpenCode' }[id] ||
       'Assistant';
+  // Without an assistant that can work there is nothing to write to
+  function locks() {
+    lack.hidden = !lacks();
+    t.disabled = clip.disabled = mic.disabled = lacks();
+  }
   // Everything the assistant was told, loaded when it is opened
   function whole(m) {
     const d = el('details', 'told'),
@@ -985,7 +991,6 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
       perm.setAttribute('aria-label', perm.title);
     }
     missing = a && !a.ready ? a : null;
-    lack.hidden = !missing;
     if (missing) {
       const b = el('button', 'primary', missing.pick ? 'Choose a model' : 'Open Settings'),
         others = get().assistants.filter(x => x.ready);
@@ -1002,7 +1007,7 @@ export function chat({ $, act, api, get, reload, chosen, goBack, recording, user
     }
     mic.hidden = !['vosk', 'openrouter'].includes(get()?.hear);
     field.classList.toggle('hasmic', !mic.hidden);
-    t.disabled = clip.disabled = mic.disabled = !!missing;
+    locks();
     sendable();
     changed();
   }

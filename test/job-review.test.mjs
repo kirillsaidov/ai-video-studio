@@ -72,6 +72,24 @@ test('one video: its own conversation, only its list, and one correction', async
   assert.match(m[8].text, /Corrections\n\nThe review found:\n1\. Says that water boils at 90/);
   assert.equal(m[8].text.match(/Step (\d+) of (\d+)/)[0], 'Step 4 of 10');
 });
+test('another assistant in the middle of the review begins a conversation of its own', async () => {
+  const s = await studio({ Review: [{ hold: true, write: { 'notes/review.json': '{}' } }, finds()] });
+  await s.act('keys.set', { name: 'openrouter', key: 'sk-or-test' });
+  await s.act('settings.set', { name: 'limits.amount', value: 5 });
+  await s.act('schedule.add', {
+    order: { title: 'Tea', brief: 'All about TEALEAVES', when: { type: 'now' }, review: true },
+  });
+  await s.when(() => s.steps('tea').includes('Review'), 'the review', 30000);
+  const { id } = (await s.act('schedule.list')).runs[0];
+  await s.act('schedule.choose', { id, assistant: 'opencode', model: 'x/y' });
+  s.go('tea');
+  await s.when(() => s.asked('tea').some(x => x.tool === 'opencode'), 'the other one', 30000);
+  const x = s.asked('tea').find(x => x.tool === 'opencode');
+  assert.equal(x.session, undefined);
+  assert.match(x.prompt, /reviewing a video that another AI is making[^]*TEALEAVES[^]*THIS STEP: Review/);
+  const run = (await s.act('schedule.list')).runs[0];
+  assert.deepEqual([run.session, run.apart], [undefined, undefined]);
+});
 test('a video from footage is reviewed after the edit', () => {
   const l = stagesOf({ kind: 'footage', review: true });
   assert.deepEqual(l.slice(1, 5), ['Plan', 'Edit', 'Review', 'Corrections']);
