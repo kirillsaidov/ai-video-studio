@@ -1764,7 +1764,7 @@ legend {
   padding: 10px 12px;
   white-space: normal;
 }
-.scene + .scene {
+.scene + .scene:not(.block) {
   margin-top: 8px;
 }
 .scene > button span:first-child {
