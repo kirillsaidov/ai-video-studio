@@ -17,6 +17,7 @@ The user normally records the narration themselves in the studio's page. Generat
 Before large changes, keep the project with save_version; restore_version brings it back.
 To plan videos, turn the user's words into a rule, show what preview_schedule answers, then use schedule_video.
 For several videos that build on each other use create_series. The AI plans them first: show the plan from list_series to the user, change it with change_series_plan if they want, and begin with start_series.
+3D videos (style 3d) need Blender, which a person sets up on the page MCP > Blender; blender.status says whether it is ready.
 You can also work directly: edit_timeline (tracks, titles, texts, shapes, pictures, sounds and more), read_text, write_text, timeline_pictures, make_video, and run_action for everything else.
 When a tool answers with confirm: true, it would cost money or delete something. Ask the user, then call it again with "confirm": true.
 Long work is queued and returns a job; wait for it with jobs.`;

@@ -5,6 +5,7 @@ import { choose, ask, el, icon, iconButton, make, menu, toast } from '/studio/ui
 const SIGNS = {
     'plan-video': 'text',
     'build-scenes': 'grid',
+    'blender-scenes': 'box',
     'review-video': 'eye',
     'review-script': 'search',
     'publish-video': 'up',

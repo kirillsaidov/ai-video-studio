@@ -41,6 +41,16 @@ export const OPTIONS = [
     label: 'Quality',
     help: 'YouTube compresses videos again, so Standard is enough for it.',
   },
+  {
+    name: 'render3d',
+    type: 'choice',
+    options: { fast: 'Fast', realistic: 'Realistic, very slow without a graphics card' },
+    default: 'fast',
+    kind: 'script',
+    more: true,
+    label: '3D rendering',
+    help: 'For scenes made with Blender. Fast draws them up to 1080p and 30 pictures per second.',
+  },
   { name: 'codec', type: 'choice', options: CODECS, default: 'h264', more: true, label: 'Video format', help: '' },
   {
     name: 'voice',
@@ -153,11 +163,16 @@ export const values = n => {
   return Object.fromEntries(OPTIONS.filter(o => fits(o, k)).map(o => [o.name, read(x, n, o.name) ?? o.default]));
 };
 export const value = (n, name) => read(saved(n), n, name) ?? find(name).default;
-export function check(name, v, kind) {
+// kept = it was chosen before, for example in a project from another computer
+export function check(name, v, kind, kept) {
   const o = find(name);
   if (kind && !fits(o, kind))
     throw Error(`${o.label} does not apply to a video ${kind === 'footage' ? 'from footage' : 'with a script'}.`);
   if (v === undefined || v === null || v === '') return o.default;
+  if (name === 'style' && !kept) {
+    const s = Styles.load(String(v));
+    if (!s.missing && s.locked) throw Error(`The style "${s.label}" cannot be used yet. ${s.locked}`);
+  }
   if (o.type === 'choice') {
     if (!Object.hasOwn(o.options, String(v)))
       throw Error(`${o.label}: choose one of ${Object.keys(o.options).filter(Boolean).join(', ')}.`);
@@ -180,6 +195,8 @@ export const checkAll = (x, kind) =>
   );
 export async function set(n, x) {
   const kind = L.kind(n);
+  // The page sends all options; a style that was chosen before stays, also when Blender is gone
+  if (x?.style && x.style === value(n, 'style')) x = { ...x, style: undefined };
   x = checkAll(x, kind);
   if ((x['voice.model'] || x['voice.voice']) && x.voice === undefined && value(n, 'voice') === 'own')
     throw Error(

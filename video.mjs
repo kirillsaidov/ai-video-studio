@@ -13,6 +13,7 @@ import { TIDY, master } from './engine/mix.mjs';
 import * as O from './engine/options.mjs';
 import * as Out from './engine/output.mjs';
 import * as Styles from './engine/styles.mjs';
+import * as B3 from './engine/blender.mjs';
 const { ROOT, COUNT, RATE, pad, mmss } = L,
   ARGS = process.argv.slice(2),
   YES = ARGS.includes('--yes'),
@@ -31,6 +32,8 @@ node video.mjs times  <video>             scene lengths and start times
 node video.mjs stills <video> [1:5,2:10]  review images (scene:second), plus one contact sheet per scene
 node video.mjs review <video>             look for cut-off or overlapping text, empty pictures and script mismatches
 node video.mjs check  <video>             compile and run the D code shown on screen (code/check.json)
+node video.mjs blender <video> [2]         small drafts of the 3D scenes for the preview (of all scenes, or of scene 2), and how long the finished ones take
+node video.mjs blender <video> save 3d/x.py    the same scene as a Blender file beside it, to work on by hand
 node video.mjs guide  <video>             video with the narration strip -> output/guide.mp4
 node video.mjs clean  <video>             the picture only, no sound -> output/clean.mp4
 node video.mjs final  <video> [--size 2160] [--fps 60] [--quality high] [--codec h265]    picture and your voice, captions, chapters -> output/final.mp4; with other values than the project's, a file beside it
@@ -424,6 +427,7 @@ if (
     'music',
     'thumbnail',
     'check',
+    'blender',
     'stills',
   ].includes(cmd) ||
   (cmd === 'media' && rest[0] === 'add')
@@ -450,22 +454,28 @@ async function open(b, guide, extra = '', scale = 1) {
   if (guide) await p.evaluate(() => document.body.classList.add('guide'));
   return p;
 }
-const ready = async (p, n) => {
+// at = the seconds that are needed, else the whole scene
+const ready = async (p, n, at) => {
   await p
     .evaluate(n => {
       window.CLIPS = [];
+      window.SHOTS = [];
       load(n);
     }, n - 1)
     .catch(() => {});
   await clipFrames(p);
+  await shotFrames(p, at);
   await p
-    .evaluate(async n => {
-      load(n);
-      seek(0, true);
-      await window._wait;
-      await document.fonts.ready;
-      await Promise.all([...document.images].map(i => i.decode()));
-    }, n - 1)
+    .evaluate(
+      async ([n, t]) => {
+        load(n);
+        seek(t, true);
+        await window._wait;
+        await document.fonts.ready;
+        await Promise.all([...document.images].map(i => i.decode()));
+      },
+      [n - 1, at?.[0] ?? 0],
+    )
     .catch(e => die('scenes.js: ' + e.message.split('\n')[0].replace(/^page.evaluate: (Error: )?/, '')));
 };
 // P.clip: footage inside a drawn scene is turned into single pictures, so every frame is exact
@@ -502,6 +512,52 @@ async function clipFrames(p) {
     );
   }
 }
+// P.blender: 3D scenes. Blender renders the pictures that are missing
+const LOOK3D = FILM ? 'fast' : O.value(name, 'render3d');
+const shotsOn = (p, how) =>
+  p
+    .evaluate(() => window.SHOTS || [])
+    .then(l => l.map(x => ({ x, shot: B3.shot(name, x, { size: EXPORT.size, fps: FPS, look: LOOK3D, ...how }) })));
+const indexes = ({ x, shot }, at) =>
+  at &&
+  (shot.one
+    ? [0]
+    : at.map(t =>
+        Math.min(shot.count - 1, Math.max(0, Math.floor(Math.min(x.dur - 0.01, t - x.t) * shot.fps + 1e-6))),
+      ));
+async function shotFrames(p, at) {
+  try {
+    const l = await shotsOn(p);
+    if (!l.length) return;
+    await B3.render(
+      name,
+      l.map(s => ({ shot: s.shot, only: indexes(s, at) })),
+      progress,
+    );
+    await p.evaluate(
+      l => l.forEach(([k, f]) => ((window.FRAMES ??= {})[k] = f)),
+      l.map(({ x, shot }) => [x.name, { d: `build/3d/${shot.id}`, n: shot.count, fps: shot.fps, ext: shot.ext }]),
+    );
+  } catch (e) {
+    die(e);
+  }
+}
+// The 3D scenes of several scenes in one go, because starting Blender takes a while
+async function shotsOf(b, list, how) {
+  const p = await open(b, false),
+    all = [];
+  for (const n of list) {
+    await p
+      .evaluate(n => {
+        window.SHOTS = [];
+        load(n);
+      }, n - 1)
+      .catch(e => die('scenes.js: ' + e.message.split('\n')[0].replace(/^page.evaluate: (Error: )?/, '')));
+    all.push(...(await shotsOn(p, how).catch(die)).map(s => ({ ...s, scene: n })));
+  }
+  await p.close();
+  return all;
+}
 const ff = a => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a], { stdio: ['ignore', 'inherit', 'inherit'] });
 const frames = (n, lead) => Math.round((T[n - 1].duration + lead) * FPS);
 
@@ -529,6 +585,13 @@ async function picture(kind, o = USUAL) {
     ...['page.html', 'style.css', 'engine.js', 'parts.js'].map(f => fs.readFileSync(`${ROOT}/engine/${f}`)),
     fs.readFileSync(V + '/scenes.js'),
     ...files(V + '/assets').flatMap(f => [f.slice(V.length), fs.readFileSync(f)]),
+    ...(fs.existsSync(V + '/3d')
+      ? [
+          LOOK3D,
+          fs.readFileSync(ROOT + '/engine/stage.py'),
+          ...files(V + '/3d').flatMap(f => [f.slice(V.length), fs.readFileSync(f)]),
+        ]
+      : []),
   );
   const key = n => L.hash(look, String(n), String(T.length), JSON.stringify(T[n - 1])),
     mp4 = n => `${out}/${pad(n)}.mp4`,
@@ -541,6 +604,14 @@ async function picture(kind, o = USUAL) {
   let done = 0;
   if (count) {
     const b = await browser();
+    if (fs.existsSync(V + '/3d')) {
+      const l = await shotsOf(b, q, { size: o.size, fps: o.fps });
+      await B3.render(name, l, (x, t) => progress(x * 0.9, t)).catch(die);
+      B3.tidy(
+        name,
+        l.map(s => s.shot),
+      );
+    }
     progress(0, `Drawing ${count} scene${count > 1 ? 's' : ''}`);
     await Promise.all(
       Array.from({ length: Math.min(JOBS, count) }, async () => {
@@ -613,12 +684,12 @@ const span = t => {
   if (!m) die('Give the part as from-to in seconds, for example 1.2-1.9.');
   return [+m[1], +m[2]];
 };
-if (FILM && ['times', 'stills', 'review', 'check', 'guide', 'clean', 'voice'].includes(cmd))
+if (FILM && ['times', 'stills', 'blender', 'review', 'check', 'guide', 'clean', 'voice'].includes(cmd))
   die(`"${name}" is made from footage. Use timeline, frames and edit instead.`);
 if (
   !FILM &&
   !T.length &&
-  ['times', 'stills', 'review', 'guide', 'clean', 'final', 'speak', 'thumbnail', 'compose'].includes(cmd)
+  ['times', 'stills', 'blender', 'review', 'guide', 'clean', 'final', 'speak', 'thumbnail', 'compose'].includes(cmd)
 )
   die('SCRIPT.md has no scenes yet. Each one starts with a line like "## 1. Opening".');
 if (!FILM && ['transcribe', 'frames'].includes(cmd))
@@ -810,11 +881,27 @@ if (cmd === 'times') {
       rest[0] && rest[0] !== 'clean'
         ? rest[0].split(',').map(x => x.split(':').map(Number))
         : T.flatMap((s, i) => [0.12, 0.3, 0.5, 0.7, 0.85, 0.98].map(f => [i + 1, +(s.duration * f).toFixed(1)]));
-  const b = await browser(),
-    p = await open(b, !bare),
+  const b = await browser();
+  if (fs.existsSync(V + '/3d'))
+    await B3.render(
+      name,
+      (await shotsOf(b, [...new Set(at.map(a => a[0]))])).map(s => ({
+        shot: s.shot,
+        only: indexes(
+          s,
+          at.filter(a => a[0] === s.scene).map(a => a[1]),
+        ),
+      })),
+      progress,
+    ).catch(die);
+  const p = await open(b, !bare),
     shots = [];
   for (const [n, t] of at) {
-    await ready(p, n);
+    await ready(
+      p,
+      n,
+      at.filter(a => a[0] === n).map(a => a[1]),
+    );
     await p.evaluate(async t => {
       seek(t, true);
       await window._wait;
@@ -839,6 +926,44 @@ if (cmd === 'times') {
       `${out}/sheet${pad(n)}.png`,
     ]);
   console.log(out);
+} else if (cmd === 'blender') {
+  const file = rest[0] === 'save' && rest[1],
+    want = rest[0] && !file ? [+rest[0]] : T.map((_, i) => i + 1);
+  if (want.some(n => !T[n - 1])) die('Give the number of a scene, or nothing for all of them.');
+  const b = await browser(),
+    small = await shotsOf(b, want, { draft: true }),
+    full = await shotsOf(b, want);
+  await b.close();
+  if (file) {
+    const s = small.find(s => s.x.file === file);
+    if (!s) die(`No scene in scenes.js shows ${file}.`);
+    show(await B3.toBlend(name, s.x).catch(die));
+  }
+  if (!small.length) show('There are no 3D scenes here. In scenes.js they are P.blender(c, { file: "3d/name.py" }).');
+  try {
+    await B3.render(name, small, progress);
+    for (const { x, shot } of small) await B3.draft(name, x, shot);
+    fs.writeFileSync(V + '/build/3d/drafts', String(Date.now()));
+    B3.tidy(
+      name,
+      [...small, ...full].map(s => s.shot),
+    );
+  } catch (e) {
+    die(e);
+  }
+  const todo = full.reduce((a, s) => a + B3.missing(s.shot).length, 0),
+    each = B3.speed(LOOK3D === 'realistic' ? 'real' : 'fast');
+  console.log(
+    small
+      .map(
+        ({ scene, x }) =>
+          `scene ${scene}: ${x.file}, ${x.still === undefined ? x.dur + ' s' : 'one picture'}, draft ready`,
+      )
+      .join('\n') +
+      (todo
+        ? `\nFor the finished video ${todo} pictures are still to be rendered${each ? `, ${B3.minutes(todo * each)} on this computer, less where nothing moves` : ''}.`
+        : '\nAll finished pictures are there.'),
+  );
 } else if (cmd === 'guide' || cmd === 'clean') console.log(await picture(cmd));
 else if (cmd === 'final') {
   try {

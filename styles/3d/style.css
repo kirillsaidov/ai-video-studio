@@ -1,0 +1,24 @@
+/* Words stand over 3D pictures of any brightness, so each has its own dark ground */
+:root {
+  --bg: #1b2130;
+}
+.tag3d {
+  background: rgba(16, 20, 31, 0.86);
+  color: #fff;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.25;
+  padding: 14px 28px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+.head3d {
+  background: rgba(16, 20, 31, 0.86);
+  color: #fff;
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 20px 40px;
+  border-radius: 18px;
+  text-align: center;
+}

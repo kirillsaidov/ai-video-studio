@@ -30,6 +30,8 @@ import * as Files from './files.mjs';
 import * as Skills from './skills.mjs';
 import * as Styles from './styles.mjs';
 import * as Look from './look.mjs';
+import * as B3 from './blender.mjs';
+import * as T from './tools.mjs';
 import * as Out from './output.mjs';
 import * as U from './users.mjs';
 import * as Chat from './chat.mjs';
@@ -82,13 +84,15 @@ const mayEdit = n => {
     throw Error('The AI is working on this video. Change the script when it has finished, or stop it first.');
 };
 const TEXT =
-  /^(SCRIPT\.md|PLAN\.md|scenes\.js|thumbnail\.js|look\.json|notes\/[^/]+\.(md|txt|json|csv)|code\/check\.json|code\/(?:[\w-]+\/)*[\w.-]+\.(d|di|sdl|json|md|txt|py|js|ts|c|h|cpp|rs|go|java|sh|css|html|csv))$/;
+  /^(SCRIPT\.md|PLAN\.md|scenes\.js|thumbnail\.js|look\.json|notes\/[^/]+\.(md|txt|json|csv)|3d\/[\w-]+\.py|code\/check\.json|code\/(?:[\w-]+\/)*[\w.-]+\.(d|di|sdl|json|md|txt|py|js|ts|c|h|cpp|rs|go|java|sh|css|html|csv))$/;
 // An assistant that could widen its own permissions would have none
 const person = c => !(c.via === 'mcp' || process.env.STUDIO_AI || Spend.unattended());
-const byPerson = c => {
+const GIVES = 'Only a person can give tools to an assistant: on the MCP page, or by command in their own terminal.';
+const byPerson = (c, why) => {
   if (!person(c))
     throw Error(
-      'Only a person can change what an assistant may do: in the chat of the project, on the Jobs page, or in Settings.',
+      why ||
+        'Only a person can change what an assistant may do: in the chat of the project, on the Jobs page, or in Settings.',
     );
 };
 // Otherwise a limited assistant could have one without limits work for it: what an AI has written is done with "This video" only
@@ -96,6 +100,14 @@ const written = (order, c) => {
   if (person(c)) return order;
   if (order?.mode && order.mode !== 'video') byPerson(c);
   return { ...order, mode: 'video' };
+};
+// The zip of a style: one that was sent to the studio, or a file of this computer
+const styleFile = x => {
+  if (x.held) return Styles.held(x.held);
+  if (!fs.existsSync(x.file)) throw Error('There is no such file.');
+  if (C.user() && !fs.realpathSync(x.file).startsWith(fs.realpathSync(L.videos()) + '/'))
+    throw Error('Only files of your own projects can be imported this way.');
+  return x.file;
 };
 // Who did it, for the lists that say so
 const hand = c => (person(c) ? 'you' : 'ai');
@@ -134,7 +146,7 @@ const textFile = (n, f) => {
   exists(n);
   if (!TEXT.test(f || '') || f.includes('..'))
     throw Error(
-      'Only the script, the plan, scenes.js, thumbnail.js, look.json, and files in notes/ and code/ can be read or written like this.',
+      'Only the script, the plan, scenes.js, thumbnail.js, look.json, and files in notes/, code/ and 3d/ can be read or written like this.',
     );
   const full = path.join(L.dir(n), f),
     real = fs.existsSync(full) ? fs.realpathSync(full) : full;
@@ -495,7 +507,7 @@ export const ACTIONS = {
     run: x => Files.remove(exists(x.project), x.file, { force: true }),
   },
   'text.read': {
-    about: 'Read SCRIPT.md, PLAN.md, scenes.js, thumbnail.js, look.json, or a file in notes/ or code/.',
+    about: 'Read SCRIPT.md, PLAN.md, scenes.js, thumbnail.js, look.json, or a file in notes/, code/ or 3d/.',
     read: true,
     in: { project: P, file: 'text* For example SCRIPT.md' },
     run(x) {
@@ -860,7 +872,7 @@ export const ACTIONS = {
   'styles.read': {
     about: 'The rules of a video style.',
     read: true,
-    in: { style: 'text* Its name in styles.list' },
+    in: { style: 'text* Its name in styles.list', all: 'yes With the text of style.css, parts.js and style.json' },
     run: x => {
       const { dir, ...s } = Styles.load(x.style),
         ex = f => {
@@ -871,6 +883,15 @@ export const ACTIONS = {
       return {
         ...s,
         rules: Styles.rules(x.style),
+        files: Styles.parts(s.missing ? 'studio' : x.style),
+        ...(x.all
+          ? Object.fromEntries(
+              ['style.css', 'parts.js', 'style.json'].map(f => [
+                f,
+                fs.existsSync(`${dir}/${f}`) ? fs.readFileSync(`${dir}/${f}`, 'utf8') : '',
+              ]),
+            )
+          : {}),
         example: ex('scenes.js') && { script: ex('SCRIPT.md'), scenes: ex('scenes.js') },
       };
     },
@@ -879,7 +900,7 @@ export const ACTIONS = {
     about: 'Make your own video style, starting from another one. Then change its rules.',
     in: {
       from: 'text* The style to start from',
-      name: 'text* Lowercase letters, digits, dashes',
+      name: 'text Lowercase letters, digits, dashes; without it, made from the label',
       label: 'text The name that is shown',
       about: 'text What it looks like and suits, in one sentence',
     },
@@ -899,6 +920,58 @@ export const ACTIONS = {
     danger: () => 'The style is deleted for good. Videos that use it fall back to Studio.',
     in: { style: 'text* Its name' },
     run: x => Styles.remove(x.style),
+  },
+  'styles.picture': {
+    about: 'Choose the picture your own style is shown with: a moment of a video.',
+    in: { style: 'text* Its name', project: P, second: 'number* A moment on the timeline of the video' },
+    run: async (x, c) => {
+      const { pictures } = await ACTIONS['timeline.pictures'].run({ project: x.project, seconds: [x.second] });
+      const { dir, ...s } = await Styles.picture(x.style, pictures[0]);
+      return s;
+    },
+  },
+  'styles.export': {
+    about:
+      'A video style as one file, to share it. Answers with the address to download it, or as a command with the file that was written.',
+    read: true,
+    in: { style: 'text* Its name in styles.list' },
+    run: async (x, c) => {
+      const l = Styles.packed(x.style),
+        name = `style-${x.style}.zip`;
+      if (c.via === 'mcp') {
+        const u = c.link({ kind: 'download', style: x.style, name });
+        return { link: u, how: `curl -o '<where to save it>' '${u}'` };
+      }
+      if (c.url) return { url: `${c.url}/api/styles/${x.style}/zip` };
+      const f = `${C.home()}/exports/${name}`;
+      fs.mkdirSync(C.home() + '/exports', { recursive: true });
+      const o = fs.createWriteStream(f),
+        end = /** @type {Promise<void>} */ (new Promise((ok, no) => o.on('close', () => ok()).on('error', no)));
+      await (await import('./zip.mjs')).write(o, l);
+      await end;
+      return { file: f };
+    },
+  },
+  'styles.import': {
+    about:
+      'Bring in a style that somebody shared. It contains instructions for the AI and code for the pictures, so first everything in it is shown; show it to the user, and confirm only when they agree. As a command: file is the zip on this computer. Over MCP: without a value it gives a link to send the zip to, which answers with "held". Nothing that is there is replaced.',
+    in: {
+      file: 'text The zip on this computer',
+      held: 'text What the upload answered, instead of file',
+      label: 'text Another name for it',
+    },
+    danger: async x =>
+      x.file || x.held
+        ? `Do you trust this style? It contains instructions for the AI and code for the pictures:\n${JSON.stringify(await Styles.look(styleFile(x)), null, 1)}`
+        : 'This gives a link to send the file to. Nothing is brought in yet.',
+    run: async (x, c) => {
+      if (!x.file && !x.held) {
+        if (c.link) return { link: c.link({ kind: 'style' }), how: 'Send the zip there with PUT.' };
+        throw Error('Give the "file" to import.');
+      }
+      const { dir, ...s } = await Styles.bring(styleFile(x), x.label);
+      return s;
+    },
   },
   // Skills steer all later work, so an AI that works alone may only read them (alone)
   'skills.list': {
@@ -965,6 +1038,130 @@ export const ACTIONS = {
       all: 'yes Every changed built-in skill',
     },
     run: (x, c) => (x.all ? Skills.restoreAll() : Skills.restore(need(x.skill, 'skill'), x.version, hand(c))),
+  },
+  'blender.status': {
+    about:
+      'Blender for 3D scenes: the program that was found, whether 3D can be used (ready, or why not), and whether the open window of the user is connected (window.allowed) and answers (window.open).',
+    read: true,
+    in: {},
+    run: async () => ({
+      ...(await B3.status()),
+      chosen: C.get('blender.path'),
+      docker: !!process.env.STUDIO_DOCKER,
+      admin: U.current().admin,
+    }),
+  },
+  // The tools of the user. What one may do is decided by a person, as with permissions; a program among them has the rights of the user.
+  'tools.list': {
+    about:
+      'The tools of other programs that the user gave to the assistants over MCP: whether each is on, also in jobs, what it can do, and its problem if it has one. Keys are never shown.',
+    read: true,
+    in: {},
+    run: () => ({ tools: T.list(), may: U.may('terminal') }),
+  },
+  'tools.add': {
+    about:
+      'Add an MCP tool for the assistants, and test it: either a command or a web address, or json as the instructions of a tool show it. Only a person can do this; tell them what to enter on the MCP page.',
+    right: 'terminal',
+    in: {
+      name: 'text The name that is shown',
+      command: 'text The command that starts it, such as "uvx some-mcp"',
+      address: 'text Its web address, instead of a command',
+      stream: 'http|sse How the address answers; http without it',
+      keys: 'object {"NAME": "value"}: variables for a command, headers for an address',
+      json: 'text {"mcpServers": {...}} instead of everything else',
+    },
+    run: (x, c) => (byPerson(c, GIVES), T.add(x)),
+  },
+  'tools.write': {
+    about: 'Change a tool and test it again. An empty value of a key keeps the old one. Only a person can do this.',
+    right: 'terminal',
+    in: {
+      tool: 'text* The id from tools.list',
+      name: 'text A new name',
+      command: 'text The command that starts it',
+      address: 'text Its web address',
+      stream: 'http|sse How the address answers',
+      keys: 'object All its keys; what is left out is removed',
+    },
+    run: (x, c) => (byPerson(c, GIVES), T.write(x.tool, x)),
+  },
+  'tools.set': {
+    about: 'Switch a tool on or off for the chat, and for jobs. Only a person can do this.',
+    right: 'terminal',
+    in: { tool: 'text* The id from tools.list', on: 'yes On at all', jobs: 'yes Also in jobs, where nobody watches' },
+    run: (x, c) => (byPerson(c, GIVES), T.choose(x.tool, x)),
+  },
+  'tools.test': {
+    about: 'Start a tool, or call its address, and list what it can do. Only a person can do this.',
+    right: 'terminal',
+    in: { tool: 'text* The id from tools.list' },
+    run: (x, c) => (byPerson(c, GIVES), T.test(x.tool)),
+  },
+  'tools.remove': {
+    about: 'Remove a tool with its keys. Only a person can do this.',
+    right: 'terminal',
+    in: { tool: 'text* The id from tools.list' },
+    danger: () => 'The tool and its keys are removed.',
+    run: (x, c) => (byPerson(c, GIVES), T.remove(x.tool)),
+  },
+  'blender.test': {
+    about:
+      'Look for Blender again and render one small picture with it. After that 3D scenes and the style 3D can be used.',
+    right: 'code',
+    in: {},
+    run: async () => {
+      const { picture, path: at, ...x } = await B3.test();
+      return { ...x, program: at, picture: '/api/blender/picture' };
+    },
+  },
+  'blender.draft': {
+    about:
+      'Render small drafts of the 3D scenes of a video, which the preview then plays. Says how long the finished pictures will take. The finished ones are rendered by video.make.',
+    right: 'code',
+    in: { project: P, scene: 'number Only this scene' },
+    job: x => [exists(x.project), 'blender', ...(x.scene ? [String(x.scene)] : [])],
+  },
+  'blender.look': {
+    about:
+      'What is in the Blender window that the user has open: its objects as a list, and a picture of the 3D view. Only when a person has connected it. Not in jobs.',
+    read: true,
+    in: { project: P },
+    run: async x => {
+      const { picture, ...r } = await B3.look(exists(x.project));
+      return { ...r, ...(picture ? { file: picture } : {}) };
+    },
+  },
+  'blender.run': {
+    about:
+      'Run Python code in the Blender window that the user has open. Begin with `import bpy`. Put what you want to know into the dictionary `result`. Look at the scene before and after. Change only what the user asked for, and save their file only when they want that.',
+    in: { code: 'text* The Python code', seconds: 'number How long to wait, 120 without it' },
+    run: x => B3.run(x.code, x.seconds),
+  },
+  'blender.take': {
+    about:
+      'Copy the scene that is open in Blender into a video, as 3d/<name>.blend. Show it with P.blender in scenes.js. The open file stays as it is.',
+    in: { project: P, name: 'text A name for it, such as robot' },
+    run: x => B3.bring(exists(x.project), x.name),
+  },
+  'blender.open': {
+    about:
+      'Open a 3D scene of a video in Blender on this computer. A .py scene is first saved as a Blender file beside it.',
+    in: { project: P, file: 'text* 3d/<name>.py or 3d/<name>.blend' },
+    run: async x => {
+      const n = exists(x.project);
+      U.need('terminal');
+      if (process.env.STUDIO_DOCKER || process.env.STUDIO_RUN === '1')
+        throw Error('Blender can only be opened by a person or the AI in the chat, on the computer of the studio.');
+      let f = String(x.file);
+      if (f.endsWith('.py')) {
+        const said = (await cli(['blender', n, 'save', f])).split('\n').pop();
+        if (!/^3d\/[\w-]+\.blend$/.test(said)) throw Error(said);
+        f = said;
+      }
+      B3.openWindow(n, f);
+      return { file: f };
+    },
   },
   'video.review': {
     about: 'Look for cut-off or overlapping text, empty pictures and phrases that do not match the script.',
@@ -1486,7 +1683,7 @@ export const ACTIONS = {
       if (s?.studio) U.needAdmin();
       if (s?.person) {
         byPerson(c);
-        if (['auto', 'full'].includes(x.value)) U.need('terminal');
+        if (['auto', 'full'].includes(x.value) || s.name === 'blender.window') U.need('terminal');
       }
       if (x.name === 'schedule.on' && x.value && String(x.value) !== 'false') U.need('schedule');
       K.checkSetting(x.name, x.value);
@@ -1819,8 +2016,8 @@ export async function run(name, input = {}, ctx = {}) {
 }
 // What a scheduled video may do without a person: look around, and work on its own project. It may copy a file from another project, but not change one, nor settings, users, or another assistant.
 const ALONE =
-    /^(project\.set|text\.write|media\.|timeline\.|voice\.|image\.|clip\.|music\.|look\.|video\.|thumbnail\.|publish\.|repo\.|versions\.save|files\.rename|files\.copy)/,
-  LOOK = /^(projects|options|versions|files|styles|skills|models|spending)\./;
+    /^(project\.set|text\.write|media\.|timeline\.|voice\.|image\.|clip\.|blender\.draft|music\.|look\.|video\.|thumbnail\.|publish\.|repo\.|versions\.save|files\.rename|files\.copy)/,
+  LOOK = /^(projects|options|versions|files|styles|skills|models|spending|blender)\./;
 export function alone(name, x, project) {
   const a = ACTIONS[name];
   if (!a || a.danger) return false;

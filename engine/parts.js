@@ -226,6 +226,68 @@ const P = (() => {
       });
       return g;
     },
+    // A 3D scene made with Blender. file: 3d/<name>.py or .blend in the video's folder. cues: {name: second of the scene}, for s.cue('name') there.
+    // still = only the picture at this second. clear = without background, to stand over other things. t, out: from when to when it is seen
+    blender(c, { file, cues = {}, dur, still, clear = false, x = 0, y = 0, w = 1920, h = 1080, t = 0, out }) {
+      const r = v => Math.round(v * 1000) / 1000,
+        s = {
+          file,
+          cues: Object.fromEntries(Object.entries(cues).map(([k, v]) => [k, r(v - t)])),
+          dur: r(Math.max(0.1, dur ?? Math.min(out ?? c.dur, c.dur) - t)),
+          w,
+          h,
+          clear,
+          ...(still === undefined ? {} : { still }),
+        };
+      let a = 0x811c9dc5,
+        b = 5381;
+      for (const q of JSON.stringify(s)) {
+        a = Math.imul(a ^ q.charCodeAt(0), 0x01000193) >>> 0;
+        b = (Math.imul(b, 33) + q.charCodeAt(0)) >>> 0;
+      }
+      s.name = 's' + a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+      (window.SHOTS ??= []).push({ ...s, t });
+      const g = c.add(
+          '<video muted playsinline preload="auto" style="width:100%;height:100%;display:none"></video><div class="sub" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:40px">3D scene, not rendered yet</div>',
+          `left:${x}px;top:${y}px;width:${w}px;height:${h}px;overflow:hidden${w < 1900 && !clear ? ';border-radius:12px' : ''}`,
+          'blender',
+        ),
+        [v, none] = g.children;
+      let img;
+      if (t > 0 || out !== undefined) c.show(g, t, { out, dy: 0, d: t > 0 ? 0.4 : 0.01 });
+      if (window.FRAMES) none.style.display = window.FRAMES[s.name] ? 'none' : 'flex';
+      else {
+        // While the video is made: the draft with these times, else the last one of this scene
+        const from = [`build/3d/${s.name}.webm`, `build/3d/last-${file.split('/').pop().replace('.', '-')}.webm`],
+          next = () => {
+            if (from.length) v.src = from.shift();
+            else none.style.display = 'flex';
+          };
+        v.onerror = next;
+        v.onloadeddata = () => (v.style.display = 'block');
+        next();
+      }
+      c.on(now => {
+        const at = still === undefined ? Math.max(0, Math.min(s.dur - 0.01, now - t)) : 0,
+          f = window.FRAMES?.[s.name];
+        if (f) {
+          const p = `${f.d}/${String(Math.min(f.n - 1, Math.floor(at * f.fps + 1e-6)) + 1).padStart(5, '0')}.${f.ext}`;
+          if (img?.getAttribute('src') !== p) {
+            if (!img) {
+              img = document.createElement('img');
+              img.style.cssText = 'width:100%;height:100%;display:block';
+              g.prepend(img);
+            }
+            img.src = p;
+            window._wait = Promise.all([window._wait, img.decode().catch(() => {})]);
+          }
+        } else if (v.readyState > 0) {
+          const k = Math.min(at, Math.max(0, (v.duration || 0) - 0.01));
+          if (Math.abs(v.currentTime - k) > 0.08) v.currentTime = k;
+        }
+      });
+      return g;
+    },
     // cards: [heading, html, time]
     cards(c, { cards, y = 250, h = 520, t = 0.2, out }) {
       const n = cards.length,

@@ -60,6 +60,7 @@ function files(n) {
       }
     };
   walk('code', f => /\.\w{1,5}$/.test(f));
+  walk('3d', f => /\.py$/.test(f));
   walk('notes', f => /\.(md|txt|json|csv)$/.test(f));
   walk('audio', f => /^audio\/\d+\/lines\.json$/.test(f));
   return out;

@@ -63,6 +63,7 @@ const RENDER = {
   clean: 'video.guide',
 };
 const TOP = {
+  blender: 'blender.status',
   job: 'jobs.stop',
   do: 'every action',
   actions: 'every action',

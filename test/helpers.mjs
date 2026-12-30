@@ -48,6 +48,8 @@ export async function studio({ keys = true, start = true, env: more = {} } = {})
     ELEVENLABS_API_KEY: '',
     OPENROUTER_API_KEY: '',
     ANTHROPIC_API_KEY: '',
+    BLENDER: 'off',
+    BLENDER_PORT: '9',
     STUDIO: '',
     STUDIO_RUN: '',
     RENDER_JOBS: '2',

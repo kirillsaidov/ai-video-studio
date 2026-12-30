@@ -7,7 +7,7 @@ Everything the user can do in the studio is also a command: `node video.mjs`, an
 The only thing kept from the AI: what an assistant may do (`byPerson` in engine/actions.mjs).
 
 ## Making a video
-Skills with the details: plan-video, video-styles, build-scenes, review-video, publish-video, voice-and-music, edit-footage, images-and-clips,
+Skills with the details: plan-video, video-styles, build-scenes, review-video, publish-video, voice-and-music, edit-footage, images-and-clips, blender-scenes (3D),
 configure-studio (settings, keys, downloads), order-jobs (order videos that an AI makes alone, and look after them), make-video (make one alone), make-series (several videos that build on each other),
 review-script (the separate reviewer of a job), write-skills (add or change a skill).
 Originals are in skills/. What the user changed, added or removed is in their data folder; the studio gives assistants the skills that count now. Change one for the user with `do skills.write`, not in skills/.

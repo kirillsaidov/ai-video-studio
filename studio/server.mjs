@@ -39,6 +39,7 @@ import * as Zip from '../engine/zip.mjs';
 import * as Files from '../engine/files.mjs';
 import * as Skills from '../engine/skills.mjs';
 import * as Styles from '../engine/styles.mjs';
+import * as B3 from '../engine/blender.mjs';
 import * as Peaks from '../engine/peaks.mjs';
 import * as Mcp from '../engine/mcp.mjs';
 import * as J from './jobs.mjs';
@@ -287,6 +288,12 @@ async function linked(req, res, url) {
   if (!x || x.end < Date.now() || (U.PANEL && !U.actor(x.user)) || (x.app && !U.hasKey(x.app)))
     return send(res, 404, { error: 'This link has expired.' });
   return C.asUser(x.user, async () => {
+    if (x.kind === 'download' && x.style && ['GET', 'HEAD'].includes(req.method))
+      return Zip.write(zipHead(res, x.name), Styles.packed(x.style));
+    if (['PUT', 'POST'].includes(req.method) && x.kind === 'style') {
+      links.delete(k);
+      return send(res, 200, await styleIn(req));
+    }
     if (x.kind === 'download' && ['GET', 'HEAD'].includes(req.method))
       return x.zip
         ? Zip.write(zipHead(res, x.name), Bundle.files(x.project, x.what || 'project', x.footage !== false))
@@ -337,6 +344,19 @@ async function importing(req, name) {
   } finally {
     fs.rmSync(f, { force: true });
     fs.rmSync(f + '.part', { force: true });
+  }
+}
+// A style somebody shared: kept aside and shown, until a person or an AI confirms it with styles.import
+async function styleIn(req) {
+  const h = Styles.hold();
+  try {
+    await save(req, h.file);
+    return { held: h.id, ...(await Styles.look(h.file)) };
+  } catch (e) {
+    fs.rmSync(h.file, { force: true });
+    throw e;
+  } finally {
+    fs.rmSync(h.file + '.part', { force: true });
   }
 }
 // Show something in the file browser of this computer. Only for a person sitting at it.
@@ -416,7 +436,11 @@ const context = (req, via) => ({
 
 const mtime = f => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs || 0;
 const look = n =>
-  [`${L.dir(n)}/scenes.js`, ...['engine.js', 'parts.js', 'style.css', 'page.html'].map(f => `${ROOT}/engine/${f}`)]
+  [
+    `${L.dir(n)}/scenes.js`,
+    `${L.dir(n)}/build/3d/drafts`,
+    ...['engine.js', 'parts.js', 'style.css', 'page.html'].map(f => `${ROOT}/engine/${f}`),
+  ]
     .map(mtime)
     .join('-');
 const film = n => L.kind(n) === 'footage',
@@ -626,6 +650,13 @@ async function api(req, res, url, me) {
   }
   if (p[0] === 'actions' && GET) return send(res, 200, { actions: Act.list() });
   if (p[0] === 'import' && POST) return send(res, 200, await importing(req, SPACE(req).get('name')));
+  if (p[0] === 'blender' && p[1] === 'picture' && GET)
+    return fs.existsSync(B3.testPicture())
+      ? sendFile(req, res, B3.testPicture())
+      : send(res, 404, { error: 'Not found.' });
+  if (p[0] === 'styles' && p[1] === 'import' && !p[2] && POST) return send(res, 200, await styleIn(req));
+  if (p[0] === 'styles' && p[2] === 'zip' && GET)
+    return Zip.write(zipHead(res, `style-${p[1]}.zip`), Styles.packed(p[1]));
   if (p[0] === 'styles' && p[2] === 'picture' && GET) {
     const s = Styles.load(p[1]),
       f = !s.missing && ['preview.jpg', 'preview.png'].map(f => below(s.dir, f)).find(Boolean);

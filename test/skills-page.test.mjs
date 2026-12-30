@@ -22,7 +22,7 @@ for (const [name, start, on, how] of [
       assert.equal(await cards(), COUNT);
       assert.equal(await p.getAttribute('#nav [data-page=skills]', 'aria-current'), 'page');
       const order = await p.$$eval('#nav [data-page]', l => l.map(a => a.dataset.page));
-      assert.deepEqual(order.slice(2, 5), ['jobs', 'skills', 'settings']);
+      assert.deepEqual(order.slice(2, 5), ['jobs', 'skills', 'styles']);
       await p.shot?.('skills-' + name);
       await p.fill('#skills input[type=search]', 'thumbnail');
       assert.ok((await cards()) < COUNT);

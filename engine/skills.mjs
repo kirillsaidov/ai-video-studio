@@ -16,6 +16,7 @@ export const JOBS = [
   'make-series',
   'plan-video',
   'build-scenes',
+  'blender-scenes',
   'edit-footage',
   'review-script',
   'review-video',

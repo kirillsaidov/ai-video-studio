@@ -1628,6 +1628,17 @@ th.num {
   display: block;
   font-size: 15px;
 }
+.styles label:has(:disabled) {
+  cursor: default;
+}
+.styles label:has(:disabled) img {
+  opacity: 0.45;
+}
+.styles a {
+  display: block;
+  padding: 0 10px 10px;
+  font-size: 14px;
+}
 .styles label:has(:focus-visible) {
   outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
@@ -5232,11 +5243,11 @@ dialog.borrow[open] {
   margin: 4px 0 10px;
 }
 /* ---- Skills: what the assistants know how to do */
-#skills .lead {
+:is(#skills, #styles, #mcp) .lead {
   max-width: 68ch;
   margin: -10px 0 20px;
 }
-#skills h2 {
+:is(#skills, #styles, #mcp) h2 {
   font-size: 18px;
   margin: 26px 0 12px;
 }
@@ -5400,7 +5411,11 @@ dialog.borrow[open] {
   width: 28px;
   height: 28px;
 }
+#mcp .lead + ul + p {
+  margin-top: 18px;
+}
 .skillhead > .grow {
+  overflow-wrap: anywhere;
   flex: 1 1 240px;
   min-width: 0;
 }
@@ -5532,4 +5547,153 @@ dialog.borrow[open] {
     flex: 1;
     max-width: none;
   }
+}
+
+/* The MCP page */
+.mcpparts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.mcppart {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r) * 1.1);
+  padding: 20px 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mcppart h2 {
+  margin: 0 !important;
+}
+.mcppart input[type='text'] {
+  width: 100%;
+}
+.mcppart p {
+  margin: 0 0 12px;
+}
+.mcppart .row {
+  margin: 0 0 12px;
+}
+.mcppart ol {
+  padding-left: 20px;
+}
+.mcppart li {
+  margin-bottom: 8px;
+}
+.mcpswitch {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 14px 0;
+}
+.mcpseen img {
+  width: 100%;
+  max-width: 420px;
+  display: block;
+  margin-top: 14px;
+  border-radius: var(--r);
+}
+.mcpcan {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.mcpcan li {
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  margin: 0;
+}
+.mcpcan b,
+.mcpcan span {
+  display: block;
+}
+.mcpform .chips {
+  margin: 0 0 16px;
+}
+.mcpform textarea.code {
+  min-height: 0;
+}
+
+/* The Styles page */
+.stylecards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+  gap: 18px;
+}
+.stylecards li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--r) * 1.1);
+}
+.stylecards li:is(:hover, :focus-within) {
+  border-color: var(--accent-ink);
+}
+.stylecards a {
+  flex: 1;
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.stylecards a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.stylecards img,
+.stylecards .blank,
+.stylepic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  object-fit: cover;
+  background: var(--raise);
+}
+.stylepic {
+  border-radius: var(--r);
+  margin-bottom: 14px;
+}
+.stylecards b {
+  display: block;
+  margin: 14px 16px 4px;
+  font-size: 17px;
+}
+.stylecards .about {
+  display: block;
+  margin: 0 16px;
+  font-size: 15px;
+  color: var(--mute);
+}
+.stylecards .foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 10px 16px;
+}
+.stylecards .foot button {
+  position: relative;
+  z-index: 1;
+}
+.stylefrom {
+  max-width: 360px;
+}
+.styleseen {
+  max-height: 46vh;
+  overflow: auto;
+  margin: 0 0 14px;
+}
+.styleseen pre,
+#styles details pre {
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

@@ -324,7 +324,7 @@ export function pack(n, { footage = true } = {}) {
   return out;
 }
 const MAY =
-  /^(SCRIPT\.md|wording\.json|PLAN\.md|scenes\.js|thumbnail\.js|project\.json|publish\.json|edit\.json|edit-history\.json|layers\.json|layers-history\.json|media\.json|generated\.json|look\.json|studio\.json|(code|audio|assets|footage|notes|output|transcripts)\/.+)$/;
+  /^(SCRIPT\.md|wording\.json|PLAN\.md|scenes\.js|thumbnail\.js|project\.json|publish\.json|edit\.json|edit-history\.json|layers\.json|layers-history\.json|media\.json|generated\.json|look\.json|studio\.json|(code|3d|audio|assets|footage|notes|output|transcripts)\/.+)$/;
 export async function unpack(file, { name } = {}) {
   const z = await Zip.read(file),
     tmp = `${L.videos()}/.import-${crypto.randomUUID()}`;
@@ -406,14 +406,16 @@ function verify(d) {
             : p[o.name];
     if (v === undefined || o.name === 'repo') continue;
     try {
-      ok[o.name] = O.check(o.name, v);
+      ok[o.name] = O.check(o.name, v, undefined, true);
     } catch {}
   }
   const clean = {
     ...(titled(p.title) ? { title: titled(p.title) } : {}),
     wpm: ok.pace || 140,
     ...Object.fromEntries(
-      ['style', 'size', 'fps', 'quality', 'codec', 'language'].filter(k => ok[k] !== undefined).map(k => [k, ok[k]]),
+      ['style', 'size', 'fps', 'quality', 'codec', 'render3d', 'language']
+        .filter(k => ok[k] !== undefined)
+        .map(k => [k, ok[k]]),
     ),
     ...(ok.voice && ok.voice !== 'own'
       ? {

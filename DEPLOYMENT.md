@@ -40,6 +40,8 @@ npm start
 
 Open <http://localhost:4600>. The studio runs as long as this terminal is open; `Ctrl+C` stops it. Jobs are done only while it runs.
 
+3D videos need Blender and `bubblewrap` as well: [docs/BLENDER.md](docs/BLENDER.md). In Docker they are not available yet.
+
 ## Settings in `.env`
 
 | Name | Default | Used for |

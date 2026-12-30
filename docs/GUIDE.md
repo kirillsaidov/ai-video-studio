@@ -108,8 +108,14 @@ It is used for footage and for speaking in the chat, never for recording a scrip
 
 ## Video styles
 
-A style decides how a video looks and how the AI makes it. *Realistic* and *Anime* use generated pictures that move slowly, so they cost money; all others are drawn by code and free.
-To make your own, ask the assistant, for example: "copy the maps style, name it atlas, with green land". It is kept in `data/styles/`.
+A style decides how a video looks and how the AI makes it. *Realistic* and *Anime* use generated pictures that move slowly, so they cost money; all others are drawn by code and free. *3D* needs Blender, and stays locked until it is set up: [BLENDER.md](BLENDER.md).
+The page **Styles** shows them all.
+
+- **New style** begins as a copy of another one. Under **Edit** you change its name, description, the rules for the AI and, as code, the look; the picture it is shown with is a moment of one of your videos. Built-in styles stay as they are.
+- Or ask the assistant, for example: "copy the maps style, name it atlas, with green land".
+- **Export** gives one file that you can send to others. **Import** takes such a file. It shows the instructions for the AI and the code in it first, because both are used in every video with this style: import only what you trust. Nothing that is there is replaced.
+
+Your own styles are kept in `data/styles/`. By command: `node video.mjs do styles.export`, `styles.import`, `styles.copy`, `styles.write`, `styles.picture` and `styles.delete`.
 
 A style is a folder: `STYLE.md` (rules for the AI), `style.css`, `parts.js` (ready-made parts), `style.json` (name, and the description for generated pictures), `preview.jpg`, `example/`.
 
@@ -220,6 +226,17 @@ By command: `node video.mjs do skills.list`, `skills.read`, `skills.add`, `skill
 
 The originals are in `skills/`, what you changed or added is in `data/skills/`. `.claude/skills/` is made by the studio, so that `claude` started in the studio's folder knows the same; changes there are overwritten.
 
+## Tools for the AI (MCP)
+
+MCP is the common way in which programs offer their abilities to an AI. The page **MCP** shows what your AI can use besides the studio itself.
+
+- **Blender**: 3D videos, and your open Blender window. [BLENDER.md](BLENDER.md) explains the set-up.
+- **Add a tool**: a program on this computer, a web address, or the JSON text from the instructions of the tool. Its keys are entered below. The studio tests it at once and lists what it can do; one that answers is switched on.
+- **Also in jobs** is off at first, because nobody watches there. With "Plan only", and for the reviewer of a job, no tool is available.
+
+The same tools then work with Claude Code and OpenCode. Only a person can add or switch them, here or with `node video.mjs do tools.add` in a terminal; an AI can only list them.
+A program among them runs with your rights and can reach your files, so add only what you trust. With several users it needs the right to use the terminal. Keys are kept in `data/tools.json`, readable only by you, and are never shown again. The studio's own keys are not given to tools.
+
 ## Other AI apps (MCP)
 
 **Settings > Connections** makes a personal token and shows the command to paste, for example for Claude Code:
@@ -271,6 +288,7 @@ videos/<name>/
   look.json                 look and characters, for generated styles
   generated.json            which pictures and clips were generated
   assets/ footage/ audio/   pictures, uploaded footage, recordings and music
+  3d/                       3D scenes for Blender: .py or .blend
   code/                     code shown on screen; check.json and project/ let `check` compile it
   output/                   final.mp4, final-tall.mp4, thumbnail.png, captions.srt, chapters.txt
   build/                    temporary files, safe to delete

@@ -6,7 +6,7 @@
 |---|---|
 | Codex | A third assistant, next to Claude Code and OpenCode |
 | Upload to YouTube | Send the finished video, with its text, thumbnail and captions, as a private video |
-| Blender over MCP | The AI uses Blender for 3D scenes, animations, pictures and models |
+| 3D in Docker | Blender in the image, for 3D videos |
 
 ## Available
 
@@ -24,7 +24,9 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 | Tracks | Any number, in any order, for video, photos, text, shapes, sound and music; the upper one covers the lower one |
 | Editing | Move, trim, split, fade, copy properties, markers, snapping, solo, choosing several; a key for everything; resizable panels |
 | Elements | Titles, text, name plates, callouts, shapes, arrows, highlights, blurred areas, backgrounds, captions |
-| Video styles | Studio, Stickman, Characters, Maps and charts, Whiteboard, Realistic, Anime, Paper cut-out, Blueprint, Pixel, Bold type, Isometric, Newspaper, or your own |
+| Video styles | Studio, Stickman, Characters, Maps and charts, Whiteboard, Realistic, Anime, Paper cut-out, Blueprint, Pixel, Bold type, Isometric, Newspaper, 3D, or your own |
+| 3D with Blender | Scenes in space whose movement follows the narration, with quick drafts; the AI in the chat can work in the Blender window you have open |
+| Styles page | All styles with pictures; make your own from a copy, choose its picture from a video, export it as one file and import those of others after seeing what is inside |
 | Generated pictures and clips | Through OpenRouter, only when asked |
 | Export | 720p to 4K, 24 to 60 frames, H.264 or H.265, estimated file size |
 | Publishing | Thumbnail, title, description, tags, captions and chapters in one download |
@@ -36,6 +38,7 @@ Everything here can be done in the page, by command (`node video.mjs`) and by an
 | Jobs | One video or repeated ones made by the AI alone, checked by the studio at each stage; asks when it needs you; its steps stand in the chat of the video, where you can write in between and go on afterwards; a separate reviewer if you like; own assistant, model and permissions for each job; its instructions can be read, copied and used again |
 | Series | Up to 50 videos at a time that build on each other: a plan you approve, notes from video to video, corrections, a last check; new or continued folder |
 | Skills | A page with everything the AI knows how to do: read, change, add, remove; the original of a built-in skill can always be restored |
+| Tools over MCP | A page for what the AI can use besides the studio: Blender, and your own tools, as a program or a web address, for the chat and, if you want, for jobs |
 | MCP server | Other AI apps use every action of the studio with a personal token |
 | Spending limit | By day, week or month; prices are shown first |
 | Several users | Optional admin panel with rights, limits, storage and activity |

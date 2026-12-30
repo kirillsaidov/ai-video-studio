@@ -44,6 +44,8 @@ export function optionForm({
         r.name = id;
         r.value = s.name;
         r.checked = v.style === s.name;
+        // One that was chosen before stays chosen
+        r.disabled = !!s.locked && !r.checked;
         r.onchange = () => set(o, s.name);
         im.alt = '';
         im.loading = 'lazy';
@@ -52,6 +54,12 @@ export function optionForm({
         t.append(el('b', '', s.label), s.about || '');
         t.lastChild.className = 'dim';
         l.append(r, im, t);
+        if (s.locked) {
+          const a = el('a', '', s.needs === 'blender' ? 'Needs Blender. Set it up' : s.locked);
+          a.href = '#mcp/' + s.needs;
+          a.title = s.locked;
+          l.append(a);
+        }
         i.append(l);
       }
       w.append(i);

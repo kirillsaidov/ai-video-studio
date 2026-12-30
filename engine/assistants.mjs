@@ -10,6 +10,7 @@ import * as Skills from './skills.mjs';
 import * as Styles from './styles.mjs';
 import * as D from './dates.mjs';
 import * as U from './users.mjs';
+import * as T from './tools.mjs';
 const V = () => `node ${C.ROOT}/video.mjs`;
 const readable = () => [L.reposDir(), L.footage()].filter(d => d && fs.existsSync(d)).map(d => path.resolve(d));
 const rules = (n, repo, film, open) =>
@@ -34,7 +35,7 @@ const SCOPE = {
 export function context(n, alone, tool, may = 'video') {
   const repo = L.settings(n).repo,
     film = L.kind(n) === 'footage';
-  return `You are running inside the video studio, a local web app, with the video ${L.title(n) === n ? `project "${n}"` : `"${L.title(n)}"`} open. ${L.title(n) === n ? '' : `Its id, for commands, is ${n}; the user does not see it, so use the name when you speak of the video. `} Its folder is the current directory. ${film ? 'It is a video made from footage: its timeline is edit.json. Change it only with "' + V() + ' edit", so the user can undo your changes.' : 'The studio shows SCRIPT.md and scenes.js live and reloads them when they change. Over the scenes lie the tracks, the timeline of the video: titles, texts, shapes, pictures, sounds, music and captions, which need no narration. When the user speaks of the tracks or the timeline, change them with "' + V() + ' edit ' + n + '", and leave the script and the scenes as they are.'} Everything the user can do in the studio you can do with "${V()} <command>"; run it without a command to see them all. The user's other videos are there to learn from and to reuse, when that helps or they ask for it: "${V()} list" names them, their folders are beside this one, and "${V()} do files.copy" takes a picture, clip, sound or piece of music from one of them. Say what you reused, and never change another video unless the user asks for it. Commands that cost money tell you the price first: ask the user, then add --yes. Skills are in ${Skills.where(n, tool)}, rules in ${C.ROOT}/CLAUDE.md.${styleOf(n)}${['plan', 'review'].includes(may) ? SCOPE[may]() : ''}${alone ? (may === 'video' ? rules(n, repo, film, tool === 'opencode') : ['plan', 'review'].includes(may) ? '' : SCOPE.free()) + (alone === 'chat' ? " The user reads your answers in a chat and cannot see your work, so say in a few plain sentences what you did and what they can look at. Never end while something you started is still running: wait for it, because nobody wakes you when it is finished. If you need a decision, or a command names a price, end your answer with one question; the user's next message answers it." : '') : `${repo && L.reposDir() ? ` The video is about the repository at ${L.reposDir()}/${repo}. Read it, but do not change it unless asked.` : ''}${L.reposDir() && !repo && !film ? ` The user's repositories are in ${L.reposDir()}.` : ''}${L.footage() && film ? ` The user's footage is in ${L.footage()}. Never change it.` : ''}`}`;
+  return `You are running inside the video studio, a local web app, with the video ${L.title(n) === n ? `project "${n}"` : `"${L.title(n)}"`} open. ${L.title(n) === n ? '' : `Its id, for commands, is ${n}; the user does not see it, so use the name when you speak of the video. `} Its folder is the current directory. ${film ? 'It is a video made from footage: its timeline is edit.json. Change it only with "' + V() + ' edit", so the user can undo your changes.' : 'The studio shows SCRIPT.md and scenes.js live and reloads them when they change. Over the scenes lie the tracks, the timeline of the video: titles, texts, shapes, pictures, sounds, music and captions, which need no narration. When the user speaks of the tracks or the timeline, change them with "' + V() + ' edit ' + n + '", and leave the script and the scenes as they are.'} Everything the user can do in the studio you can do with "${V()} <command>"; run it without a command to see them all. The user's other videos are there to learn from and to reuse, when that helps or they ask for it: "${V()} list" names them, their folders are beside this one, and "${V()} do files.copy" takes a picture, clip, sound or piece of music from one of them. Say what you reused, and never change another video unless the user asks for it. Commands that cost money tell you the price first: ask the user, then add --yes. Skills are in ${Skills.where(n, tool)}, rules in ${C.ROOT}/CLAUDE.md.${styleOf(n)}${['plan', 'review'].includes(may) ? SCOPE[may]() : T.about(alone === true, tool)}${alone ? (may === 'video' ? rules(n, repo, film, tool === 'opencode') : ['plan', 'review'].includes(may) ? '' : SCOPE.free()) + (alone === 'chat' ? " The user reads your answers in a chat and cannot see your work, so say in a few plain sentences what you did and what they can look at. Never end while something you started is still running: wait for it, because nobody wakes you when it is finished. If you need a decision, or a command names a price, end your answer with one question; the user's next message answers it." : '') : `${repo && L.reposDir() ? ` The video is about the repository at ${L.reposDir()}/${repo}. Read it, but do not change it unless asked.` : ''}${L.reposDir() && !repo && !film ? ` The user's repositories are in ${L.reposDir()}.` : ''}${L.footage() && film ? ` The user's footage is in ${L.footage()}. Never change it.` : ''}`}`;
 }
 const clean = () =>
   Object.fromEntries(
@@ -56,7 +57,8 @@ function openConfig(n, permissions, alone, m, may) {
   fs.mkdirSync(HOLD(), { recursive: true });
   const f = `${HOLD()}/${n}.md`;
   fs.writeFileSync(f, context(n, alone, 'opencode', may) + '\n\n' + fs.readFileSync(C.ROOT + '/CLAUDE.md', 'utf8'));
-  const url = process.env.OPENROUTER_URL;
+  const url = process.env.OPENROUTER_URL,
+    given = ['plan', 'review'].includes(may) ? undefined : T.forOpenCode(alone === true);
   return {
     OPENCODE_DISABLE_AUTOUPDATE: '1',
     // It would take those of all folders above the project as well, also the ones the user removed
@@ -73,7 +75,11 @@ function openConfig(n, permissions, alone, m, may) {
       },
       skills: [Skills.folder(n) + '/.claude/skills'],
       instructions: [f],
-      permissions,
+      permissions: [
+        ...permissions,
+        ...(given ? Object.keys(given.servers).map(id => rule(`${id}_*`, '*', 'allow')) : []),
+      ],
+      ...(given ? { mcp: given } : {}),
     }),
   };
 }
@@ -165,7 +171,9 @@ const LOOK = n => [
   // Exactly these: with more behind them, some of them change something
   ...['review', 'project', 'times', 'timeline', 'media'].map(x => `${V()} ${x} ${n}`),
   // Actions that only read
-  ...['styles.read', 'skills.list', 'skills.read', 'script.changes'].map(x => `${V()} do ${x} *`),
+  ...['blender.status', 'blender.look', 'styles.read', 'skills.list', 'skills.read', 'script.changes'].map(
+    x => `${V()} do ${x} *`,
+  ),
   ...['files', 'search', 'read'].map(x => `${V()} repo ${n} ${x} *`),
 ];
 // What stays closed in every mode: keys and the private data of the studio
@@ -212,6 +220,11 @@ const guess = ({ model = '', usage: u }) => {
     1e6
   );
 };
+// Tools of the user, never for who may only look
+const given = (n, may, job) => {
+  const f = ['plan', 'review'].includes(may) ? '' : T.forClaude(n, job);
+  return f ? ['--mcp-config', f] : [];
+};
 export const ASSISTANTS = {
   claude: {
     label: 'Claude Code',
@@ -223,6 +236,7 @@ export const ASSISTANTS = {
         ...(m ? ['--model', m] : []),
         ...(may === 'video' ? [] : ['--permission-mode', CLAUDE[may], '--disallowedTools', ...closed()]),
         ...[C.ROOT, ...skillsFor(n)].flatMap(d => ['--add-dir', d]),
+        ...given(n, may, false),
         ...(readable().length ? ['--allowedTools', ...readable().map(d => `Read(/${d}/**)`)] : []),
         '--append-system-prompt',
         context(n, undefined, undefined, may),
@@ -243,6 +257,7 @@ export const ASSISTANTS = {
         '--setting-sources',
         'project',
         '--strict-mcp-config',
+        ...given(n, may, mode !== 'chat'),
         ...[...skillsFor(n), ...studioParts().filter(d => !d.endsWith('/.claude'))].flatMap(d => ['--add-dir', d]),
         ...(session ? ['--resume', session] : []),
         // From this answer on, without what came after it
@@ -257,6 +272,7 @@ export const ASSISTANTS = {
           : [`Bash(${V()} *)`, `Edit(/${L.dir(n)}/**)`, `Write(/${L.dir(n)}/**)`]),
         ...[L.dir(n), ...studioParts()].map(d => `Read(/${d}/**)`),
         'Skill',
+        ...(['plan', 'review'].includes(may) ? [] : T.active(mode !== 'chat').map(x => `mcp__${x.id}`)),
         ...(web ? ['WebFetch', 'WebSearch'] : []),
         '--disallowedTools',
         ...closed(),
@@ -534,7 +550,7 @@ export function work(
       text: '',
       cost: null,
       error: '',
-      say: (text, name, input, fault) => onEvent({ text, tool: name, input, fault }),
+      say: (text, name, input, fault) => onEvent({ text, input, fault, ...T.called(name, input) }),
     };
     let buf = '',
       err = '',

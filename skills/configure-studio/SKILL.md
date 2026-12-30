@@ -28,10 +28,16 @@ What the assistant may do (`assistant.claude.mode`, `assistant.opencode.mode`, `
 `images.model` and `video.model` are normally empty: you choose for each video. `settings models images` and `settings models video` list prices, cheapest first. Set one only if the user wants always the same.
 
 ## Skills
-What the assistants know how to do stands on the **Skills** page, between Jobs and Settings: read, change, add, remove, and restore the original of a built-in one. The write-skills skill does the same by command. A wish such as "always explain code like this" is a skill, not a setting.
+What the assistants know how to do stands on the **Skills** page: read, change, add, remove, and restore the original of a built-in one. The write-skills skill does the same by command. A wish such as "always explain code like this" is a skill, not a setting.
 
 ## D compiler
 `components versions` lists LDC and DMD versions; `components add ldc@1.43.0` downloads one, `settings set d.active ldc@1.43.0` chooses it.
+
+## Blender
+3D videos need Blender 5.1 or newer. `do blender.status` says what is missing. A person sets it up on the page **MCP > Blender**: where the program is, a test, and whether you may use the Blender window they have open. You cannot switch these on. `docs/BLENDER.md` has every step; explain it one step at a time.
+
+## Tools over MCP
+`do tools.list` shows the tools of other programs that the user gave you, and the problem of one that does not answer. Only a person adds or switches them, on the page **MCP**. Tell the user what to enter: the command or address from the instructions of the tool, and the name of each key, never its value.
 
 ## Other AI apps
 The user makes a token for MCP under Settings > Connections; you cannot do it for them. It is shown once and gives access to everything they can do.

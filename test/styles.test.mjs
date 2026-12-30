@@ -1,9 +1,15 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'fs';
+import os from 'os';
 import { studio, browser, sleep, ROOT } from './helpers.mjs';
-const s = await studio();
-after(() => s.close());
+import { pretend, canLock } from './blender.mjs';
+const at = fs.mkdtempSync(os.tmpdir() + '/video-studio-test-blender-'),
+  s = await studio({ env: { BLENDER: pretend(at) } });
+after(async () => {
+  await s.close();
+  fs.rmSync(at, { recursive: true, force: true });
+});
 const names = [
   'stickman',
   'characters',
@@ -17,9 +23,11 @@ const names = [
   'bold',
   'isometric',
   'newspaper',
+  ...(canLock ? ['3d'] : []),
 ];
 test('every style is complete, and its example has no problems', async () => {
-  const l = (await s.api('do/styles.list', {})).styles;
+  if (canLock) assert.equal((await s.api('do/blender.test', {})).status, 200);
+  const l = (await s.api('do/styles.list', {})).styles.filter(x => canLock || x.name !== '3d');
   assert.deepEqual(
     l.map(x => x.name),
     ['studio', ...names],

@@ -15,7 +15,8 @@ the basic helpers in `engine/engine.js`.
 - `c.at('phrase')` is the moment a phrase is spoken. It must match the script exactly and occur once in that scene.
   After the user changed a sentence by hand, an old phrase still works at the same place of the new one; `review` names it. Tie it to the new words when you work on that scene.
   Never write times in seconds; they change when the user records. Small offsets such as `c.at('...')+.4` are fine.
-- Parts: `P.title, text, code, output, terminal, table, bars, compare, counter, image, clip, cards, end`; most styles add parts of their own. `t` is when a part appears, `out` when it leaves.
+- Parts: `P.title, text, code, output, terminal, table, bars, compare, counter, image, clip, blender, cards, end`; most styles add parts of their own. `t` is when a part appears, `out` when it leaves.
+- `P.blender` shows a 3D scene. The blender-scenes skill explains how to make one.
 - Light up a piece: write `[[name:text]]` in output, terminal or compare text, then `c.mark(part,'name',from,to)`.
 - Something should change every few seconds, when the narration mentions it. Show one idea at a time. Text at least 26 px.
 - Make a part yourself with `c.add`, `c.show`, `c.on` if none fits. Drawing must depend only on the time given, never on clocks or randomness.

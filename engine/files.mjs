@@ -37,6 +37,12 @@ export const groups = l =>
   Object.entries(ORIGINS)
     .map(([origin, [name, about]]) => ({ origin, name, about, count: l.filter(f => f.origin === origin).length }))
     .filter(g => g.count);
+// The 3D scenes name their models
+const scenes3d = D =>
+  (fs.existsSync(D + '/3d') ? fs.readdirSync(D + '/3d') : [])
+    .filter(f => f.endsWith('.py'))
+    .map(f => read(`${D}/3d/${f}`))
+    .join('');
 export function list(n, { kind, origin, used, search } = {}) {
   const D = L.dir(n),
     media = E.media(n),
@@ -44,7 +50,7 @@ export function list(n, { kind, origin, used, search } = {}) {
     gen = new Map(G.made(n).map(x => [x.file, x])),
     e = E.load(n),
     on = new Set([...e.clips, ...e.over].map(x => x.src).filter(Boolean)),
-    code = read(D + '/scenes.js') + read(D + '/thumbnail.js') + read(D + '/look.json'),
+    code = read(D + '/scenes.js') + read(D + '/thumbnail.js') + read(D + '/look.json') + scenes3d(D),
     songs = new Set([L.settings(n).music?.file, ...e.over.map(o => o.type === 'music' && o.file)].filter(Boolean)),
     S = L.settings(n);
   const takes = new Set(

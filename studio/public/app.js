@@ -9,6 +9,8 @@ import { mediaPage, wave, peaks } from '/studio/media.js';
 import { chat } from '/studio/chat.js';
 import { gate, usersPage } from '/studio/users.js';
 import { skillsPage } from '/studio/skills.js';
+import { stylesPage } from '/studio/styles.js';
+import { mcpPage } from '/studio/mcp.js';
 
 import { el, enhance, menu, choose, icon, iconButton, load, toast, setLook, getLook, css } from '/studio/ui.js';
 import { versionList } from '/studio/app-versions.js';
@@ -316,10 +318,11 @@ async function route() {
   leaving = true;
   try {
     const to = location.hash,
-      was = sheets.skills.typing() && sheets.skills.address();
+      page = [sheets.skills, sheets.styles].find(s => s.typing()),
+      was = page?.address();
     if (was && to !== was) {
       history.replaceState(null, '', was);
-      if (!(await sheets.skills.leave())) return;
+      if (!(await page.leave())) return;
       history.replaceState(null, '', to || '#/');
     }
     if (!(await mayLeave())) return;
@@ -339,8 +342,8 @@ async function route() {
   app.script.drop();
   // The name of the page before there were series
   if (location.hash === '#schedule') history.replaceState(null, '', '#jobs');
-  const page = /^#(tasks|settings|jobs|users|skills(?=\/|$))(?:\/.*)?$/.exec(location.hash)?.[1];
-  for (const k of ['tasks', 'settings', 'jobs', 'users', 'skills']) $(k).hidden = k !== page;
+  const page = /^#(tasks|settings|jobs|users|(?:skills|styles|mcp)(?=\/|$))(?:\/.*)?$/.exec(location.hash)?.[1];
+  for (const k of ['tasks', 'settings', 'jobs', 'users', 'skills', 'styles', 'mcp']) $(k).hidden = k !== page;
   document.querySelectorAll('.pop').forEach(p => p.hidePopover());
   drawer('');
   const name = page || /^#(in\/.*|archived|trash)$/.test(location.hash) ? '' : place().name;
@@ -352,12 +355,22 @@ async function route() {
     .forEach(a =>
       a.dataset.page === (page || 'home') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'),
     );
+  // On a narrow screen the row of pages can be longer than the screen
+  document.querySelector('#nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (page) {
     app.P = null;
     app.ready = false;
     $('home').hidden = $('work').hidden = true;
     document.title =
-      { tasks: 'Work', settings: 'Settings', jobs: 'Jobs', users: 'Users', skills: 'Skills' }[page] + ' · Video studio';
+      {
+        tasks: 'Work',
+        settings: 'Settings',
+        jobs: 'Jobs',
+        users: 'Users',
+        skills: 'Skills',
+        styles: 'Styles',
+        mcp: 'MCP',
+      }[page] + ' · Video studio';
     return sheets[page].open();
   }
   app.P = null;
@@ -785,6 +798,7 @@ addEventListener('beforeunload', e => {
     film.recording ||
     film.waiting ||
     sheets.skills.typing() ||
+    sheets.styles.typing() ||
     ui.busy() ||
     $('project').querySelector('form[data-typed]')
   )
@@ -930,6 +944,8 @@ const sheets = {
       chat: n => (app.wantChat = n),
     }),
     skills: skillsPage({ $, act }),
+    styles: stylesPage({ $, act }),
+    mcp: mcpPage({ $, act }),
     users: usersPage({ $, act }),
     tasks: workPage({
       $,

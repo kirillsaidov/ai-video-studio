@@ -74,6 +74,7 @@ export const GROUPS = {
   limits: 'Spending',
   schedule: 'Jobs',
   d: 'D compiler',
+  blender: 'Blender',
   look: 'Appearance',
   studio: 'Studio',
 };
@@ -264,6 +265,25 @@ export const SETTINGS = [
     default: '',
     label: 'Compiler in use',
     help: 'Compiles and runs the D code shown in videos.',
+    hidden: true,
+  },
+  {
+    name: 'blender.path',
+    studio: true,
+    person: true,
+    type: 'text',
+    default: '',
+    label: 'Where Blender is',
+    help: 'The program or its folder. Empty: the studio looks for it.',
+    hidden: true,
+  },
+  {
+    name: 'blender.window',
+    person: true,
+    type: 'yes',
+    default: false,
+    label: 'Let the AI in the chat use the open Blender',
+    help: 'Its code then runs inside your Blender and can reach all your files. Jobs never use it.',
     hidden: true,
   },
   {

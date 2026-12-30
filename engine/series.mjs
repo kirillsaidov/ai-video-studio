@@ -334,13 +334,14 @@ function material(s, r) {
         fs.writeFileSync(d + '/timeline.txt', E.describe(x.project));
       } catch {}
     let bytes = 0;
-    if (fs.lstatSync(from + '/code', { throwIfNoEntry: false })?.isDirectory())
-      for (const f of fs.readdirSync(from + '/code')) {
-        const st = fs.lstatSync(`${from}/code/${f}`);
-        if (!st.isFile() || st.size > 4e4 || (bytes += st.size) > 4e5) continue;
-        fs.mkdirSync(d + '/code', { recursive: true });
-        fs.copyFileSync(`${from}/code/${f}`, `${d}/code/${f}`);
-      }
+    for (const k of ['code', '3d'])
+      if (fs.lstatSync(`${from}/${k}`, { throwIfNoEntry: false })?.isDirectory())
+        for (const f of fs.readdirSync(`${from}/${k}`)) {
+          const st = fs.lstatSync(`${from}/${k}/${f}`);
+          if (!st.isFile() || f.endsWith('.blend') || st.size > 4e4 || (bytes += st.size) > 4e5) continue;
+          fs.mkdirSync(`${d}/${k}`, { recursive: true });
+          fs.copyFileSync(`${from}/${k}/${f}`, `${d}/${k}/${f}`);
+        }
   }
   return l;
 }

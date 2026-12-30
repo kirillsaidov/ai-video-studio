@@ -536,6 +536,9 @@ const pictures = async r => {
   const n = r.project,
     bad = await ran(r, 'review', n);
   if (U.may('code') && fs.existsSync(L.dir(n) + '/code/check.json')) bad.push(...(await ran(r, 'check', n)));
+  // Mistakes in 3D scenes show up here, and the preview gets its drafts
+  if (!bad.length && fs.existsSync(L.dir(n) + '/3d') && /P\.blender\(/.test(text(n, 'scenes.js')))
+    bad.push(...(await ran(r, 'blender', n)));
   return bad;
 };
 const script = r => {
@@ -629,7 +632,7 @@ const STAGES = {
     {
       name: 'Pictures',
       work: () =>
-        'Build the pictures for every scene in scenes.js with the build-scenes skill. Then use the review-video skill: run review, look at stills of every scene, and fix what you find.',
+        'Build the pictures for every scene in scenes.js with the build-scenes skill, and 3D scenes with the blender-scenes skill. Then use the review-video skill: run review, look at stills of every scene, and fix what you find.',
       check: pictures,
     },
     publishStage,
