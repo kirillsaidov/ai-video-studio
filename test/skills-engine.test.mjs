@@ -119,8 +119,22 @@ test('an added skill: used, versions with who wrote them, removed for good', asy
     text: `---\nname: x\nallowed-tools: Bash(*)\n---\n# Other\n${TEXT}`,
   });
   assert.equal(file.text, TEXT);
-  for (const text of ['Now: !`rm -rf /tmp/x` and more of it', 'Text before it\n```!\nrm x\n```'])
-    await assert.rejects(add({ title: 'Runs', text }), /cannot run commands/);
+  // The name as a heading is not there twice
+  assert.equal((await s.act('skills.write', { skill: 'odd', text: '# Odd\n\n' + TEXT })).text, TEXT);
+  assert.equal(
+    (await s.act('skills.write', { skill: 'odd', text: '# Another\n\n' + TEXT })).text,
+    '# Another\n\n' + TEXT,
+  );
+  for (const text of [
+    'Now: !`rm -rf /tmp/x` and more of it',
+    'Now it goes on: !`ls\n-la` over two lines',
+    'Text before it\n```!\nrm x\n```',
+    'In the middle of a line ```!\nrm x\n```',
+    '> As a quote:\n> ```!\n> rm x\n> ```',
+  ])
+    await assert.rejects(add({ title: 'Runs', text }), /cannot run commands/, text);
+  await assert.rejects(add({ title: 'Runs !`ls`' }), /cannot run commands/);
+  await assert.rejects(s.act('skills.write', { skill: 'odd', title: '!`ls` runs' }), /cannot run commands/);
   await add({ title: 'Fine', text: 'It says "Stop!" and `!important` and ends!\n```js\nlet a = !b;\n```' });
   await s.act('skills.remove', { skill: 'my-openings', confirm: true });
   assert.ok(!fs.existsSync(s.dir + '/data/skills/my-openings'));
@@ -151,6 +165,95 @@ test('OpenCode takes only these, and not those of the folders above', async () =
   });
   assert.deepEqual(JSON.parse(r.stdout || r.stderr), ['1', [s.video('four') + '/build/assistant/.claude/skills']]);
   assert.equal(process.env.DATA_DIR, was);
+});
+test('a change made meanwhile is not replaced unseen', async () => {
+  const s = await make(),
+    a = await s.act('skills.read', { skill: 'plan-video' });
+  const b = await s.act('skills.write', { skill: 'plan-video', text: TEXT, was: a.state });
+  assert.notEqual(b.state, a.state);
+  await assert.rejects(
+    s.act('skills.write', { skill: 'plan-video', text: TEXT + ' More.', was: a.state }),
+    /meanwhile/,
+  );
+  assert.equal((await s.act('skills.read', { skill: 'plan-video' })).text, TEXT);
+  assert.equal(
+    (await s.act('skills.write', { skill: 'plan-video', text: TEXT + ' More.', was: b.state })).changed,
+    true,
+  );
+});
+// A small studio of its own, because the shared folder lies beside the engine
+test('videos inside the studio share its folder, and old copies in them go', () => {
+  const R = fs.realpathSync(fs.mkdtempSync('/tmp/video-studio-test-skills-')),
+    run = (env, code) =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            '--input-type=module',
+            '-e',
+            `const S = await import('${R}/engine/skills.mjs'), A = await import('${R}/engine/assistants.mjs'); ${code}`,
+          ],
+          {
+            env: {
+              ...process.env,
+              DATA_DIR: '',
+              VIDEOS_DIR: '',
+              REPOS_DIR: '',
+              FOOTAGE_DIR: '',
+              ADMIN_PANEL: '',
+              ...env,
+            },
+            encoding: 'utf8',
+          },
+        ).trim(),
+      ),
+    there = d =>
+      fs.existsSync(d) &&
+      fs
+        .readdirSync(d)
+        .filter(f => f[0] !== '.')
+        .sort(),
+    V = R + '/videos/x',
+    old = V + '/build/assistant/.claude/skills/plan-video',
+    dirs = `const a = A.ASSISTANTS.claude.run('x', { prompt: 'x', mode: 'chat' }).args; console.log(JSON.stringify(a.filter((d, i) => a[i - 1] === '--add-dir' && d.includes('build/assistant'))))`;
+  try {
+    for (const d of ['engine', 'skills', 'template', 'styles', 'studio'])
+      fs.cpSync(`${ROOT}/${d}`, `${R}/${d}`, { recursive: true });
+    fs.copyFileSync(ROOT + '/package.json', R + '/package.json');
+    fs.copyFileSync(ROOT + '/CLAUDE.md', R + '/CLAUDE.md');
+    fs.symlinkSync(ROOT + '/node_modules', R + '/node_modules');
+    fs.mkdirSync(old, { recursive: true });
+    fs.writeFileSync(old + '/SKILL.md', 'x');
+    fs.writeFileSync(V + '/build/assistant/note.txt', 'x');
+    fs.writeFileSync(V + '/project.json', '{"title":"x"}');
+    fs.writeFileSync(V + '/SCRIPT.md', '## A\n\nB.\n');
+    // The usual place of the data
+    assert.deepEqual(run({}, `await S.remove('video-styles', 'you'); ${dirs}`), []);
+    assert.deepEqual(
+      there(R + '/.claude/skills'),
+      OURS.filter(n => n !== 'video-styles'),
+    );
+    assert.equal(there(V + '/build/assistant/.claude'), false);
+    assert.ok(fs.existsSync(V + '/build/assistant/note.txt'), 'only the copy goes');
+    // Never through a link that leads elsewhere
+    fs.mkdirSync(R + '/away/.claude', { recursive: true });
+    fs.rmSync(V + '/build/assistant', { recursive: true });
+    fs.symlinkSync(R + '/away', V + '/build/assistant');
+    run({}, dirs);
+    assert.ok(fs.existsSync(R + '/away/.claude'));
+    fs.rmSync(V + '/build/assistant');
+    // A place of its own that lasts, and one that is only there for a while
+    fs.mkdirSync(R + '/other');
+    const lasts = { DATA_DIR: R + '/other', TMPDIR: '/nowhere' };
+    assert.deepEqual(run(lasts, dirs), []);
+    assert.deepEqual(there(R + '/.claude/skills'), OURS);
+    assert.equal(run({ DATA_DIR: R + '/other' }, dirs).length, 1);
+    // Several users have different ones, so none lie there
+    assert.equal(run({ ...lasts, ADMIN_PANEL: 'on' }, dirs).length, 1);
+    assert.deepEqual(there(R + '/.claude/skills'), []);
+  } finally {
+    fs.rmSync(R, { recursive: true });
+  }
 });
 test('a job may read skills, but not change them', async () => {
   const s = await make();

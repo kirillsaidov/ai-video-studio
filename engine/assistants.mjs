@@ -13,7 +13,7 @@ import * as U from './users.mjs';
 const V = () => `node ${C.ROOT}/video.mjs`;
 const readable = () => [L.reposDir(), L.footage()].filter(d => d && fs.existsSync(d)).map(d => path.resolve(d));
 const rules = (n, repo, film, open) =>
-  `${L.reposDir() && !film ? ` Look into ${repo ? `the repository "${repo}", which the video is about,` : "the user's repositories"} with "${V()} repo ${n} files|search|read|copy"; there is no other access.` : ''} The studio's commands work in your shell. Give each one alone, exactly like this: ${V()} ${film ? 'edit' : 'review'} ${n}. Nothing may stand before or after it: no cd, no && ; or |, no head, no > or 2>&1, or the whole line is refused. ${open ? 'Other programs do not work; for looking at files use your tools for reading and searching instead of ls, cat or grep.' : 'Simple reading commands such as ls, cat and grep work too, also one at a time.'} A refusal is about how that one line was written and does not mean that you have no shell: write the command alone and run it again. Do not ask for more rights, and do not give work back or call it unchecked because of a refusal. Files of the studio that the skills name, for example examples/videos/parts/scenes.js, are in ${C.ROOT}. "check" compiles and runs D code.`;
+  `${L.reposDir() && !film ? ` Look into ${repo ? `the repository "${repo}", which the video is about,` : "the user's repositories"} with "${V()} repo ${n} files|search|read|copy"; there is no other access.` : ''} The studio's commands work in your shell. Give each one alone, exactly like this: ${V()} ${film ? 'edit' : 'review'} ${n}. The skills write only "node video.mjs" for it; always write the whole path, from the folder you are in. Nothing may stand before or after it: no cd, no && ; or |, no head, no > or 2>&1, or the whole line is refused. ${open ? 'Other programs do not work; for looking at files use your tools for reading and searching instead of ls, cat or grep.' : 'Simple reading commands such as ls, cat and grep work too, also one at a time.'} A refusal is about how that one line was written and does not mean that you have no shell: write the command alone and run it again. Do not ask for more rights, and do not give work back or call it unchecked because of a refusal. Files of the studio that the skills name, for example examples/videos/parts/scenes.js, are in ${C.ROOT}. "check" compiles and runs D code.`;
 // The rules of the chosen video style travel with every task. Its example is read with a command, because your own styles are in the private data folder.
 const styleOf = n => {
   const s = Styles.load(L.settings(n).style || 'studio'),
@@ -105,7 +105,7 @@ export const MODELS = C.SETTINGS.find(s => s.name === 'assistant.claude').option
 export const modelText = (tool, m) => (tool === 'claude' && Object.hasOwn(MODELS, m) ? MODELS[m] : m);
 // The skills as a folder of their own, so that an assistant on its own does not need the studio's folder, where .env and the keys can be.
 // Claude Code finds those of the folders above by itself; given twice, they would have two names.
-const skillsFor = n => (Skills.above(n) ? [] : [Skills.folder(n)]);
+const skillsFor = n => (Skills.above(n) ? (Skills.clear(n), []) : [Skills.folder(n)]);
 const SECRETS = ['**/.env', '**/.env.*', '**/*keys.json', '**/*.pem', '**/.ssh/**', '**/.git/config'];
 const rule = (action, resource, effect) => ({ action, resource, effect });
 // What an assistant may do when nobody is watching: read, write inside its video, run the studio's commands
@@ -165,7 +165,7 @@ const LOOK = n => [
   // Exactly these: with more behind them, some of them change something
   ...['review', 'project', 'times', 'timeline', 'media'].map(x => `${V()} ${x} ${n}`),
   // Actions that only read
-  ...['styles.read', 'script.changes'].map(x => `${V()} do ${x} *`),
+  ...['styles.read', 'skills.list', 'skills.read', 'script.changes'].map(x => `${V()} do ${x} *`),
   ...['files', 'search', 'read'].map(x => `${V()} repo ${n} ${x} *`),
 ];
 // What stays closed in every mode: keys and the private data of the studio

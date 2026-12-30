@@ -1,6 +1,6 @@
 ---
 name: make-video
-description: Make a complete video without the user watching, one step at a time. Use when the studio starts you for a scheduled video, or when the user asks to plan or order such a video.
+description: Make a complete video without the user watching, one step at a time. Use when the studio starts you for a job. When the user in a chat wants such a video, use order-jobs instead.
 ---
 # Make a video alone
 

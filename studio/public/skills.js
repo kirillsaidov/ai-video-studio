@@ -28,7 +28,7 @@ const SIGNS = {
   NEW = '+',
   hand = by => (by === 'ai' ? 'by the AI' : 'by you');
 // Which lines went and which came: the longest common part stays
-export function lines(a, b) {
+function lines(a, b) {
   const A = a.split('\n'),
     B = b.split('\n'),
     t = Array.from({ length: A.length + 1 }, () => new Uint32Array(B.length + 1));
@@ -117,7 +117,7 @@ export function skillsPage({ $, act }) {
     a.append(sign(s), el('b', '', s.title), el('span', 'about', s.about));
     foot.append(tags(s));
     if (s.changed) {
-      const b = btn('Restore original', () => restore(s), 'quiet');
+      const b = btn('Restore original', () => restore(s));
       b.setAttribute('aria-label', `Restore original of ${s.title}`);
       foot.append(b);
     }
@@ -340,7 +340,8 @@ export function skillsPage({ $, act }) {
     const id = s?.id || NEW,
       first = s || from || { title: '', about: '', text: '' },
       had = drafts()[id],
-      f = el('form', 'skillform'),
+      was = had ? had.was : s?.state, // what it was written on
+      f = make('form', 'skillform', { noValidate: true }), // save() asks, so that a hidden field can be shown first
       field = (label, i, help) => {
         const w = el('label', 'field', label);
         w.append(i, el('small', 'dim', help));
@@ -367,7 +368,7 @@ export function skillsPage({ $, act }) {
       changed = () => ['title', 'about', 'text'].some(k => value()[k] !== plain[k].trim()),
       put = x => {
         const d = drafts();
-        if (x) d[id] = x;
+        if (x) d[id] = { ...x, was };
         else delete d[id];
         sessionStorage[KEY] = JSON.stringify(d);
       };
@@ -375,22 +376,47 @@ export function skillsPage({ $, act }) {
       id,
       changed,
       drop: () => (put(null), (form = null)),
-      async save() {
+      async save(over) {
+        // A field that is hidden cannot say that it is empty
+        if (!f.checkValidity()) show(false);
         if (!f.reportValidity()) return false;
         yes.disabled = true;
         err.textContent = '';
         try {
-          const r = s ? await act('skills.write', { skill: s.id, ...value() }) : await act('skills.add', value());
+          const r = s
+            ? await act('skills.write', { skill: s.id, ...value(), ...(over ? {} : { was }) })
+            : await act('skills.add', value());
           mine.drop();
           toast(s ? 'Saved. It counts from the next message or job step on.' : `"${r.title}" was added.`);
           return r;
         } catch (e) {
-          err.textContent = e.message;
           yes.disabled = false;
+          if (e.conflict) return mine.other();
+          err.textContent = e.message;
           return false;
         }
       },
     });
+    // It was changed while this page was open
+    mine.other = async () => {
+      const a = await choose(
+        'This skill was changed since you opened it, by you in another window or by the AI. If you open the other version, what you typed here is gone.',
+        {
+          title: 'There is a newer version',
+          answers: [
+            ['mine', 'Replace it with mine', 'primary'],
+            ['other', 'Open the other', 'danger'],
+            ['stay', 'Stay'],
+          ],
+        },
+      );
+      if (a === 'mine') return mine.save(true);
+      if (a === 'other') {
+        mine.drop();
+        go(href(s.id));
+      }
+      return false;
+    };
     const tabs = el('div', 'chips'),
       show = on => {
         text.hidden = on;

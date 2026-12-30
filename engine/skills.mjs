@@ -1,5 +1,7 @@
 // Skills: what the assistants know how to do. The studio's own are in skills/ and never change here; what a user changed, added or took away is in the data folder.
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import crypto from 'crypto';
 import * as C from './config.mjs';
 import * as L from './lib.mjs';
@@ -60,13 +62,23 @@ const line = (v, what, least, most) => {
   return v;
 };
 function clean(x) {
-  const text = String(x.text ?? '')
+  let text = String(x.text ?? '')
     .replaceAll('\r\n', '\n')
     .trim();
+  // The heading with the name is written by the studio
+  const h = /^# (.+)(?:\n|$)/.exec(text);
+  if (
+    h &&
+    h[1].trim().toLowerCase() ===
+      String(x.title ?? '')
+        .trim()
+        .toLowerCase()
+  )
+    text = text.slice(h[0].length).trim();
   if (text.length < 20) throw Error('The instructions are too short to help.');
   if (text.length > 60000) throw Error('The instructions are too long. An assistant reads all of them each time.');
   // Claude Code would run these by itself while it opens the skill, without asking what it may do
-  if (/(^|[^\\`\w])!`[^`\n]+`/m.test(text) || /^\s*```!/m.test(text))
+  if (/(^|[^\\`\w])!`[^`]+`|```!/.test(`${x.title}\n${x.about}\n${text}`))
     throw Error(
       'A skill cannot run commands by itself: take away the "!" before the command. Say in words when to run it.',
     );
@@ -100,6 +112,7 @@ const one = (id, x = index()) => {
   return {
     id,
     ...parse(raw, id),
+    state: mark(raw),
     builtin,
     ...(builtin && there ? { changed: true } : {}),
     // The studio brought another original since it was changed
@@ -130,7 +143,7 @@ const find = n => {
   if (!s) throw Error(`There is no skill called "${n}". Skills: ${l.map(s => s.id).join(', ')}.`);
   return s;
 };
-export const list = () => everything().map(({ text, ...s }) => s);
+export const list = () => everything().map(({ text, state, ...s }) => s);
 const old = (id, v) => `${mine()}/${id}/old/${v}.md`;
 export function read(n) {
   const s = find(n);
@@ -177,11 +190,16 @@ const keepOld = (m, id) => {
   for (const o of all.slice(KEPT)) fs.rmSync(old(id, o.id), { force: true });
   return all.slice(0, KEPT);
 };
-// Only what is given changes
+// Only what is given changes. With `was`, the state it was read in, nothing newer is replaced unseen.
 export const write = (n, x, by) =>
   change(m => {
     const s = find(n);
     if (s.removed) throw Error(`"${s.title}" was removed. Restore it first.`);
+    if (x.was && x.was !== s.state)
+      throw Object.assign(
+        Error(`"${s.title}" was changed ${s.by === 'ai' ? 'by the AI' : 'elsewhere'} meanwhile. Read it again first.`),
+        { status: 409 },
+      );
     const g = given(x),
       y = clean({ title: g.title ?? s.title, about: g.about ?? s.about, text: g.text ?? s.text });
     if (same(y, s)) return s;
@@ -256,13 +274,14 @@ const current = () =>
     .filter(s => !s.removed)
     .map(s => s.id);
 // Claude Code also takes the skills of every folder above. So the studio's folder has the same ones, which serves an assistant started there by hand as well.
-// Not with several users, who have different ones, and not for another data folder, such as in tests.
-const shares = () => !PANEL && C.DATA === C.ROOT + '/data',
+// Not with several users, who have different ones, and not for a data folder that is only there for a while, as in tests.
+const lasting = () => C.DATA === C.ROOT + '/data' || !(C.DATA + '/').startsWith(path.resolve(os.tmpdir()) + '/'),
+  shares = () => !PANEL && lasting(),
   SHARED = () => C.ROOT + '/.claude/skills';
 export function share() {
   try {
     if (shares()) fill(SHARED(), current());
-    else if (C.DATA === C.ROOT + '/data') fill(SHARED(), []);
+    else if (lasting()) fill(SHARED(), []);
   } catch {} // the studio's folder may be closed to writing
 }
 export const where = (n, tool) =>
@@ -272,6 +291,12 @@ export const above = n => {
   share();
   return shares() && L.dir(n).startsWith(C.ROOT + '/') && fs.existsSync(SHARED() + '/.studio');
 };
+// A project's own copy goes when it is not needed: Claude Code finds skills in the folders below as well
+export function clear(n) {
+  const b = L.dir(n) + '/build',
+    link = f => fs.lstatSync(f, { throwIfNoEntry: false })?.isSymbolicLink();
+  if (![b, b + '/assistant'].some(link)) fs.rmSync(b + '/assistant/.claude', { recursive: true, force: true });
+}
 // For a project: a folder whose .claude/skills holds them
 export function folder(n) {
   const d = L.dir(n) + '/build/assistant',

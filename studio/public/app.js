@@ -85,7 +85,7 @@ async function api(url, opt = {}) {
     const x = await r.json().catch(() => ({ error: 'The studio did not answer.' }));
     if (r.status === 401 && me?.user) location.reload();
     // A change that was refused is not on the page either. One that could not be saved is.
-    if (!r.ok) throw Object.assign(Error(x.error), { refused: r.status < 500 });
+    if (!r.ok) throw Object.assign(Error(x.error), { refused: r.status < 500, conflict: r.status === 409 });
     // Failed changes that this one replaces are done with; the others are sent once more, now that the studio answers
     if (w) {
       const same = about(opt);

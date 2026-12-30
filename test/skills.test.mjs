@@ -77,6 +77,10 @@ test('each skill makes sense by itself', () => {
     assert.ok(start.length > 150, `${n} begins without context: ${start}`);
   }
 });
+test('ordering a job belongs to one skill', () => {
+  const about = n => docs.find(d => d[0] === n)[1].match(/^description: (.*)$/m)[1];
+  for (const n of ['make-video', 'make-series']) assert.match(about(n), /use order-jobs instead/);
+});
 test('commands exist', () => {
   assert.deepEqual(
     each(t =>

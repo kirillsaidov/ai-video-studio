@@ -18,7 +18,7 @@ The user sees all skills on the **Skills** page, where they can read, change and
 2. Change an existing skill when it says something the user wants otherwise. Add a new one for something of its own. For a small wish, a sentence in the right skill is better than a new skill.
 3. Show the user the text, or for a change the sentences before and after. Write only after they agree:
    `do skills.add '{"title":"My openings","about":"...","text":"..."}'` or `do skills.write '{"skill":"my-openings","text":"..."}'`. `text` is always the whole text, so read it first and keep what should stay.
-   Long texts: `node video.mjs do skills.write - <<'JSON'` with the values on the next lines, then `JSON`.
+   Long texts too are one argument on one line: `\n` for a new line, `\u0027` for an apostrophe. Leave out the heading with the name; the studio writes it.
 4. Say what is different now, and how to take it back.
 
 Built-in skills keep their original. `do skills.restore '{"skill":"plan-video"}'` brings it back, whoever changed or removed it. Skills that were added keep their last ten versions; `skills.read` lists them.

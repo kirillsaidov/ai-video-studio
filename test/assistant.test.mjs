@@ -84,6 +84,7 @@ test(
         'times vid',
         'timeline vid',
         `do styles.read '{"style":"maps"}'`,
+        `do skills.read '{"skill":"plan-video"}'`,
         `do script.changes '{"project":"vid"}'`,
       ],
       not = [

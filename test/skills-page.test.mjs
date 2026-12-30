@@ -106,7 +106,39 @@ for (const [name, start, on, how] of [
       await p.click('[role=menu] >> text="Remove"');
       await see('dialog >> text=/deleted for good/');
       await sure('Remove');
+      await see('.skillcards');
       await see('[data-skill=my-openings]', 'detached');
+      // Changed by an AI while it is open here
+      await p.goto(s.url + '/#skills/review-video/edit');
+      const typed = 'What I typed myself, long enough.',
+        theirs = t => s.act('skills.write', { skill: 'review-video', text: t });
+      await p.fill(text, typed);
+      await theirs('Written by the other one meanwhile.');
+      await p.click('#skills >> text="Save"');
+      await see('dialog.question >> text="There is a newer version"');
+      await p.shot?.('skills-newer-' + name);
+      await sure('Stay');
+      assert.equal(await p.inputValue(text), typed);
+      await p.click('#skills >> text="Save"');
+      await sure('Open the other');
+      await see('.skilltext >> text="Written by the other one meanwhile."');
+      await p.click('text="Edit"');
+      await p.fill(text, typed);
+      await theirs('Written once more by the other one.');
+      await p.click('#skills >> text="Save"');
+      await sure('Replace it with mine');
+      await see(`.skilltext >> text="${typed}"`);
+      // Empty while the preview is shown: the field that is missing appears
+      await p.click('text="Edit"');
+      await p.fill(text, '');
+      await p.click('#skills .chips >> text="Preview"');
+      await p.click('#skills >> text="Save"');
+      await see(text);
+      await p.click('#skills >> text="Cancel"');
+      await sure('Leave without saving');
+      await see('.skilltext');
+      await p.goto(s.url + '/#skills');
+      await see('.skillcards');
       // A copy as the start; leaving it untouched asks nothing
       await p.click('[data-skill=plan-video] a');
       await p.click('#skills [aria-label^="More for"]');

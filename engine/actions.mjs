@@ -934,6 +934,7 @@ export const ACTIONS = {
       title: 'text Its name',
       about: 'text What it does and when to use it',
       text: 'text The whole new instructions',
+      was: 'text "state" from skills.read, so that a change made since then is not replaced',
     },
     run: (x, c) => Skills.write(x.skill, x, hand(c)),
   },

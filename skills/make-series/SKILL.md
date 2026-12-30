@@ -1,6 +1,6 @@
 ---
 name: make-series
-description: Plan and make a series of videos that build on each other - a thread through all of them, no repetition or contradiction, notes for the next video, a check of the whole. Use when the studio starts you for a series, or when the user wants several connected videos or to continue a folder of videos.
+description: Plan and make a series of videos that build on each other - a thread through all of them, no repetition or contradiction, notes for the next video, a check of the whole. Use when the studio starts you for a series, or when you plan connected videos together with the user. To order a series that is made without them, use order-jobs instead.
 ---
 # Make a series
 
