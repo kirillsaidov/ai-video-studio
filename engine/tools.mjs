@@ -27,7 +27,7 @@ const get = (id, l = all()) => {
   return l[id];
 };
 // Everything except the values of the keys
-const shown = ({ keys, ...x }) => ({ ...x, keys: Object.keys(keys || {}) });
+const shown = ({ keys, was, ...x }) => ({ ...x, keys: Object.keys(keys || {}) });
 export const list = () => Object.values(all()).map(shown);
 export const read = id => shown(get(id));
 export const raw = id => get(id);
@@ -144,13 +144,13 @@ export async function add(x) {
   const ids = await change(l =>
     ready.map(t => {
       const id = idFor(t.name, l);
-      l[id] = { id, ...t, on: false, jobs: false, at: Date.now() };
+      l[id] = { id, ...t, on: false, jobs: false, at: Date.now(), was: true };
       return id;
     }),
   );
   // One that answers is on: that is what it was added for
   const out = [];
-  for (const id of ids) out.push(await test(id, true).catch(e => ({ ...read(id), problem: e.message })));
+  for (const id of ids) out.push(await test(id).catch(e => ({ ...read(id), problem: e.message })));
   return { tools: out };
 }
 export async function write(id, x) {
@@ -175,11 +175,10 @@ export async function write(id, x) {
       on: false,
       jobs: old.jobs,
       at: Date.now(),
-      was: old.on,
+      was: old.was ?? old.on,
     };
   });
-  const was = get(id).was;
-  return test(id, was !== false).catch(e => ({ ...read(id), problem: e.message }));
+  return test(id).catch(e => ({ ...read(id), problem: e.message }));
 }
 export const remove = id =>
   change(l => {
@@ -191,7 +190,10 @@ export const choose = (id, x) =>
   change(l => {
     const t = get(id, l);
     if (x.on && !t.tested) throw Error('Test this tool first. It has not answered yet.');
-    if (x.on !== undefined) t.on = !!x.on;
+    if (x.on !== undefined) {
+      t.on = !!x.on;
+      delete t.was;
+    }
     if (x.jobs !== undefined) t.jobs = !!x.jobs;
     return shown(t);
   });
@@ -228,7 +230,8 @@ export const surroundings = x => ({
   ...x.keys,
 });
 // Start it or call it, and ask what it can do
-export async function test(id, on = false) {
+// was = it is meant to be on, and waits for an answer
+export async function test(id) {
   const x = get(id),
     client = new Client({ name: 'video-studio', version: '1.0.0' }),
     way =
@@ -261,6 +264,7 @@ export async function test(id, on = false) {
       // Changed meanwhile: this answer is not about it
       if (t.at !== x.at) return shown(t);
       delete t.problem;
+      if (t.was) t.on = true;
       delete t.was;
       Object.assign(t, {
         tested: Date.now(),
@@ -270,7 +274,6 @@ export async function test(id, on = false) {
             .replace(/\s+/g, ' ')
             .slice(0, 300),
         })),
-        ...(on ? { on: true } : {}),
       });
       return shown(t);
     });

@@ -554,7 +554,7 @@ export function menus(tl) {
             method: 'POST',
             body: f,
           });
-          if (A.P?.name === home && r.kind !== 'document')
+          if (A.P?.name === home && !['document', 'model'].includes(r.kind))
             await place({ file: r.file, kind: r.kind, name: f.name }, { time, lane, index, track });
         }
     } catch (x) {

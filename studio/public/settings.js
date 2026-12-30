@@ -662,6 +662,11 @@ export function settingsPage({ $, api, post, act: run }) {
           (g !== 'assistant' || c.name === val('assistant.tool') || (c.installed && c.ours)),
       );
       s.append(...c.map(component));
+      // Its settings stand on another page
+      if (s.children.length < 2) {
+        s.remove();
+        nav.lastChild.remove();
+      }
     }
     connections(sec('connections', 'Connections'));
     if (D.panel && D.me) account(sec('account', 'Your account'));

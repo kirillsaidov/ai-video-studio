@@ -331,7 +331,7 @@ const zipHead = (res, name) => {
 async function upload(req, n, name) {
   const { file, kind } = Files.place(n, name);
   await save(req, `${L.dir(n)}/${file}`);
-  const job = kind !== 'document' && !/\.svg$/i.test(file) ? J.start(C.user(), n, 'media', ['add', file]) : null;
+  const job = Files.prepares(file, kind) ? J.start(C.user(), n, 'media', ['add', file]) : null;
   return { file, kind, job: job || J.current(C.user(), n) };
 }
 async function importing(req, name) {

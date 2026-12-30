@@ -193,7 +193,7 @@ function build(ctx) {
   );
   tool(
     'upload_file',
-    'Add a file to a project: a video, photo, sound or document. Small text can be given directly; for everything else you get a link that takes the file once, within an hour. Without a project the file is for a planned video: sending it returns a name for "footage" in the order.',
+    'Add a file to a project: a video, photo, sound, 3D model or document. Small text can be given directly; for everything else you get a link that takes the file once, within an hour. Without a project the file is for a planned video: sending it returns a name for "footage" in the order.',
     {
       project: z.string().optional().describe('Id or name of the project the file goes to'),
       name: z.string().describe('File name with ending, for example beach.mp4'),
@@ -222,7 +222,7 @@ function build(ctx) {
       return text({
         link: u,
         how: `Send the file with: curl -T '<path of the file>' '${u}'`,
-        then: 'The studio prepares it for the timeline. See it with list_files.',
+        then: 'See it with list_files. Videos, photos and sounds are prepared for the timeline.',
       });
     },
   );

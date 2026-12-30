@@ -77,6 +77,10 @@ test('the Settings page', async () => {
     await p.click('#setup a');
     await p.waitForSelector('#set-schedule\\.on');
     await p.shot('settings');
+    // A part whose settings stand on another page would be empty here
+    const empty = await p.$$eval('#settings section[id^=g-]', l => l.filter(s => s.children.length < 2).map(s => s.id));
+    assert.deepEqual(empty, []);
+    assert.equal(await p.locator('#settings nav >> text=Blender').count(), 0);
     await p.fill('[id="key-elevenlabs"]', 'eleven-secret-1234');
     await p.click('[data-key=elevenlabs] button');
     await p.waitForFunction(() => /2 voices/.test(document.querySelector('[data-key=elevenlabs] .note').textContent));

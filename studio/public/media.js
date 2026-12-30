@@ -39,6 +39,7 @@ export function mediaPage(A) {
       ['video', 'Video'],
       ['image', 'Images'],
       ['audio', 'Audio'],
+      ['model', '3D models'],
       ['document', 'Documents'],
     ];
   const url = (f, dl, n = A.P.name) =>
@@ -104,6 +105,8 @@ export function mediaPage(A) {
         f => (!k || f.kind === k) && (!origin || f.origin === origin),
       ).length;
       b.setAttribute('aria-pressed', k === kind);
+      // Few videos have some
+      if (k === 'model') b.hidden = k !== kind && !list.some(f => f.kind === k);
     }
   }
   // What a file looks like, also one of another video
@@ -253,7 +256,11 @@ export function mediaPage(A) {
           ? `/videos/${n}/build/media/${f.id}/proxy.${f.kind === 'video' ? 'mp4' : 'm4a'}`
           : url(f, false, n);
       s.append(v);
-    } else
+    } else if (f.kind === 'model')
+      s.append(
+        el('p', '', 'A 3D model. The AI can put it into a 3D scene: tell it in the chat where it should stand.'),
+      );
+    else
       s.append(
         el(
           'pre',

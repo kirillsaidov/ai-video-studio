@@ -672,6 +672,8 @@ result = {"camera": bool(bpy.context.scene.camera), "seconds": (bpy.context.scen
 }
 // A 3D scene of the video as a Blender file, for the user to work on
 export async function toBlend(n, x) {
+  const no = problem();
+  if (no) throw Error(no);
   const s = shot(n, x, {});
   const to = `3d/${freeName(n, path.basename(x.file).replace(/\.\w+$/, ''))}.blend`;
   let ok = false;

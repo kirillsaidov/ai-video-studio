@@ -1,13 +1,14 @@
 // The MCP page: what the AI can use besides the studio itself. Blender has a part of its own.
 import { moment } from '/engine/dates.mjs';
-import { ask, el, icon, make, toast } from '/studio/ui.js';
+import { ask, choose, el, icon, make, toast } from '/studio/ui.js';
 const GUIDE = 'https://www.blender.org/lab/mcp-server/',
   NEW = '+',
   href = (id, how) => '#mcp' + (id ? '/' + encodeURIComponent(id) : '') + (how ? '/edit' : ''),
   link = (text, to, cls = '') => make('a', cls, { href: to, textContent: text });
 export function mcpPage({ $, act }) {
   const box = $('mcp');
-  let turn = 0;
+  let turn = 0,
+    form = null; // the open form: {changed(), save(), address}
   const btn = (text, f, cls = '') => {
     const b = make('button', cls, { type: 'button', textContent: text });
     b.onclick = async () => {
@@ -243,8 +244,10 @@ export function mcpPage({ $, act }) {
         return b;
       }),
     );
-    f.onsubmit = async e => {
-      e.preventDefault();
+    const typed = () => [name, command, address, keys, json].map(i => i.value).join('\0'),
+      first = typed();
+    // Answers with the page that shows it, or nothing when it could not be saved
+    const save = async () => {
       err.textContent = '';
       yes.disabled = true;
       yes.textContent = 'Testing. The first start can take a minute…';
@@ -262,12 +265,21 @@ export function mcpPage({ $, act }) {
           r = x ? [await act('tools.write', { tool: x.id, ...what })] : (await act('tools.add', what)).tools;
         const bad = r.find(t => t.problem);
         toast(bad ? `Saved, but "${bad.name}" does not answer yet.` : 'It answers, and the AI can use it now.', !!bad);
-        location.hash = r.length === 1 ? href(r[0].id) : href();
+        if (form === mine) form = null;
+        return r.length === 1 ? href(r[0].id) : href();
       } catch (e) {
         err.textContent = e.message;
         yes.disabled = false;
         yes.textContent = x ? 'Save and test' : 'Add and test';
+        return '';
       }
+    };
+    const mine = (form = { address: location.hash, changed: () => typed() !== first, save });
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const to = await save();
+      // Whoever went on meanwhile stays there
+      if (to && f.isConnected && !box.hidden) location.hash = to;
     };
     f.append(...(x ? [] : [tabs]), fields, err, make('div', 'row end', {}, link('Cancel', href(x?.id)), yes));
     const tips = el('aside', 'skillside'),
@@ -462,6 +474,7 @@ export function mcpPage({ $, act }) {
     const mine = ++turn,
       [, part, how] = /^#mcp\/([^/]+)(\/edit)?$/.exec(location.hash) || [],
       id = part && decodeURIComponent(part);
+    form = null;
     try {
       if (id === NEW) return edit();
       const [b, r] = await Promise.all([
@@ -479,5 +492,22 @@ export function mcpPage({ $, act }) {
       if (mine === turn) toast(e.message, true);
     }
   }
-  return { open };
+  return {
+    open,
+    typing: () => !box.hidden && !!form?.changed(),
+    address: () => form.address,
+    async leave() {
+      if (box.hidden || !form?.changed()) return ((form = null), true);
+      const a = await choose('What you entered for this tool is not saved.', {
+        title: 'Not saved yet',
+        answers: [
+          ['save', 'Save and test', 'primary'],
+          ['go', 'Leave without saving', 'danger'],
+          ['stay', 'Stay'],
+        ],
+      });
+      if (a === 'go') return ((form = null), true);
+      return a === 'save' && !!(await form.save());
+    },
+  };
 }

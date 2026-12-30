@@ -1,7 +1,7 @@
 // @ts-check
 // Everything the studio can do, in one list. The page (POST /api/do/<action>), the command line (node video.mjs do <action> '<json>') and other AIs (MCP) all use it.
 // in: {name:'type description'}; type: text, number, yes, list, object, any; * = required; a|b|c = one of these.
-// read = changes nothing. right = what the user needs (see users.mjs); admin = admins only. danger = what is lost: it needs confirm.
+// read = changes nothing. right = what the user needs (see users.mjs); admin = admins only. danger = what is lost: it needs confirm, unless it says nothing.
 // price(x) = dollars, or null when not known: it needs confirm too. job(x) = [project, command, ...arguments], long work that is queued.
 import fs from 'fs';
 import path from 'path';
@@ -467,7 +467,7 @@ export const ACTIONS = {
     read: true,
     in: {
       project: P,
-      kind: 'video|image|audio|document',
+      kind: 'video|image|audio|model|document',
       origin: Object.keys(Files.ORIGINS).join('|'),
       used: 'yes Only files that the video uses, or with false only those it does not use',
       search: 'text Part of a file name',
@@ -481,7 +481,7 @@ export const ACTIONS = {
   },
   'files.copy': {
     about:
-      'Take a picture, clip, sound, piece of music, document, recording or finished video from another video of the user, for example to keep the look of a series. files.list with the other project shows what it has. It is a copy: the other video is not changed, and nothing here is replaced. A file of the footage folder is not copied but used from there. Scripts and scenes: read them with text.read and write what fits.',
+      'Take a picture, clip, sound, piece of music, 3D model, document, recording or finished video from another video of the user, for example to keep the look of a series. files.list with the other project shows what it has. It is a copy: the other video is not changed, and nothing here is replaced. A file of the footage folder is not copied but used from there. Scripts and scenes: read them with text.read and write what fits.',
     in: {
       project: P,
       from: "text* The other project's id or name",
@@ -963,7 +963,7 @@ export const ACTIONS = {
     danger: async x =>
       x.file || x.held
         ? `Do you trust this style? It contains instructions for the AI and code for the pictures:\n${JSON.stringify(await Styles.look(styleFile(x)), null, 1)}`
-        : 'This gives a link to send the file to. Nothing is brought in yet.',
+        : '', // it only gives a link to send the file to
     run: async (x, c) => {
       if (!x.file && !x.held) {
         if (c.link) return { link: c.link({ kind: 'style' }), how: 'Send the zip there with PUT.' };
@@ -1989,7 +1989,7 @@ export async function run(name, input = {}, ctx = {}) {
   const x = check(name, a, byName(a, input));
   if (a.danger) {
     const lost = await a.danger(x);
-    if (!x.confirm) return { confirm: true, danger: lost };
+    if (lost && !x.confirm) return { confirm: true, danger: lost };
   }
   if (a.price) {
     const usd = await a.price(x);

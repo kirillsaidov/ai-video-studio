@@ -318,7 +318,7 @@ async function route() {
   leaving = true;
   try {
     const to = location.hash,
-      page = [sheets.skills, sheets.styles].find(s => s.typing()),
+      page = [sheets.skills, sheets.styles, sheets.mcp].find(s => s.typing()),
       was = page?.address();
     if (was && to !== was) {
       history.replaceState(null, '', was);
@@ -356,7 +356,11 @@ async function route() {
       a.dataset.page === (page || 'home') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'),
     );
   // On a narrow screen the row of pages can be longer than the screen
-  document.querySelector('#nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const seen = () =>
+    document.querySelector('#nav [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  seen();
+  // The letters may come later, and are wider
+  if (document.fonts.status !== 'loaded') document.fonts.ready.then(seen);
   if (page) {
     app.P = null;
     app.ready = false;
@@ -799,6 +803,7 @@ addEventListener('beforeunload', e => {
     film.waiting ||
     sheets.skills.typing() ||
     sheets.styles.typing() ||
+    sheets.mcp.typing() ||
     ui.busy() ||
     $('project').querySelector('form[data-typed]')
   )

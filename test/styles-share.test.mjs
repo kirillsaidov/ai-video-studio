@@ -134,7 +134,8 @@ test('over MCP: a link to fetch a style, a link to send one', async () => {
   };
   const out = await call('styles.export', { style: 'maps' }),
     zipped = Buffer.from(await (await fetch(out.link)).arrayBuffer());
-  const to = await call('styles.import', { confirm: true }),
+  // The link comes at once: nothing is brought in by it
+  const to = await call('styles.import', {}),
     h = await (await fetch(to.link, { method: 'PUT', body: zipped })).json();
   assert.equal(h.label, 'Maps and charts');
   assert.equal((await call('styles.import', { held: h.held })).confirm, true);

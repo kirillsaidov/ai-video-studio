@@ -2,7 +2,7 @@
 
 Videos made from code and narration, or from the user's footage. docs/GUIDE.md describes the files and the workflow; read it before changing the studio.
 User documents: README.md (short), docs/GUIDE.md, DEPLOYMENT.md, FEATURES.md (planned and available); keep them right when something changes.
-Each video is a folder in videos/ (or VIDEOS_DIR). The user sees only its name (`title` in project.json); the folder is its id. Commands take both. Use the name when you speak of a video. With a script: SCRIPT.md, scenes.js, code/. From footage: edit.json, media.json. Both: PLAN.md, assets/.
+Each video is a folder in videos/ (or VIDEOS_DIR). The user sees only its name (`title` in project.json); the folder is its id. Commands take both. Use the name when you speak of a video. With a script: SCRIPT.md, scenes.js, code/, 3d/ (Blender). From footage: edit.json, media.json. Both: PLAN.md, assets/.
 Everything the user can do in the studio is also a command: `node video.mjs`, and `node video.mjs do` for the rest. A new ability is one function in engine/ and one entry in engine/actions.mjs; the page, `node video.mjs do <action>` and MCP (engine/mcp.mjs) all use that entry.
 The only thing kept from the AI: what an assistant may do (`byPerson` in engine/actions.mjs).
 

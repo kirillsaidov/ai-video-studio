@@ -10,9 +10,15 @@ import * as Tunes from './tunes.mjs';
 import * as M from './media.mjs';
 import * as G from './generate.mjs';
 import * as Out from './output.mjs';
+// A model for 3D scenes, as one file
+const MODEL = /\.(glb|obj|stl|ply|fbx|blend)$/i;
 const DOC = /\.(md|txt|srt|json|js|d|pdf|csv|vtt|docx?|xlsx?|pptx?|html?)$/i,
   kindOf = f =>
-    /\.svg$/i.test(f) ? 'image' : Object.keys(M.TYPES).find(k => M.TYPES[k].test(f)) || (DOC.test(f) ? 'document' : '');
+    /\.svg$/i.test(f)
+      ? 'image'
+      : Object.keys(M.TYPES).find(k => M.TYPES[k].test(f)) || (MODEL.test(f) ? 'model' : DOC.test(f) ? 'document' : '');
+// Videos, photos and sounds are prepared for the timeline, everything else is not
+export const prepares = (f, kind = kindOf(f)) => !['document', 'model'].includes(kind) && !/\.svg$/i.test(f);
 const read = f => {
   try {
     return fs.readFileSync(f, 'utf8');
@@ -21,10 +27,10 @@ const read = f => {
   }
 };
 const HIDE =
-  /^(build|code|transcripts)\/|(^|\/)\.|^(edit|layers)(-history)?\.json$|^(media|generated|project|look|studio|script-changes|wording)\.json$|lines\.json$|\.part$|^audio\/over\/.*\.json$/;
+  /^(build|code|3d|transcripts)\/|(^|\/)\.|^(edit|layers)(-history)?\.json$|^(media|generated|project|look|studio|script-changes|wording)\.json$|lines\.json$|\.part$|^audio\/over\/.*\.json$/;
 // Where a file is from, as a person would say it: [name, what belongs to it]
 export const ORIGINS = {
-  upload: ['Uploaded by you', 'Videos, pictures, sounds and documents that were added to this project'],
+  upload: ['Uploaded by you', 'Videos, pictures, sounds, 3D models and documents that were added to this project'],
   footage: ['From the footage folder', 'Files that stay in your footage folder; the project only points at them'],
   generated: ['Made with AI', 'Pictures and clips that were generated'],
   recording: ['Voice recordings', 'Recorded, uploaded or generated voice, also earlier tries'],
@@ -38,11 +44,12 @@ export const groups = l =>
     .map(([origin, [name, about]]) => ({ origin, name, about, count: l.filter(f => f.origin === origin).length }))
     .filter(g => g.count);
 // The 3D scenes name their models
-const scenes3d = D =>
-  (fs.existsSync(D + '/3d') ? fs.readdirSync(D + '/3d') : [])
-    .filter(f => f.endsWith('.py'))
-    .map(f => read(`${D}/3d/${f}`))
-    .join('');
+const scripts3d = D =>
+    (fs.existsSync(D + '/3d') ? fs.readdirSync(D + '/3d') : []).filter(f => f.endsWith('.py')).map(f => '3d/' + f),
+  scenes3d = D =>
+    scripts3d(D)
+      .map(f => read(`${D}/${f}`))
+      .join('');
 export function list(n, { kind, origin, used, search } = {}) {
   const D = L.dir(n),
     media = E.media(n),
@@ -193,7 +200,8 @@ export function place(n, name, folder = '') {
   name = safe(name);
   const kind = kindOf(name);
   if (!kind) throw Error('This kind of file cannot be used.');
-  const d = folder || (kind === 'document' ? 'notes' : L.kind(n) === 'footage' ? 'footage' : 'assets'),
+  const d =
+      folder || (kind === 'document' ? 'notes' : L.kind(n) === 'footage' && kind !== 'model' ? 'footage' : 'assets'),
     ext = path.extname(name);
   fs.mkdirSync(`${L.dir(n)}/${d}`, { recursive: true });
   let f = name,
@@ -237,7 +245,7 @@ export async function copy(n, from, f, name) {
           file: y.file,
           kind: y.kind,
           same: true,
-          ...(film && !y.id && y.kind !== 'document' ? { add: y.file } : {}),
+          ...(film && !y.id && prepares(y.file, y.kind) ? { add: y.file } : {}),
         };
   }
   const made = G.made(from).find(g => g.file === x.file),
@@ -264,7 +272,7 @@ export async function copy(n, from, f, name) {
     });
   const r = music && Tunes.recordOf(from, x.file);
   if (r) Tunes.record(n, { ...r, file: p.file });
-  return { ...p, ...(film && p.kind !== 'document' && !music && !/\.svg$/i.test(t) ? { add: p.file } : {}) };
+  return { ...p, ...(film && !music && prepares(p.file, p.kind) ? { add: p.file } : {}) };
 }
 // A sound file of the project as the voice of a sentence, a scene, the whole video, or a voice-over over footage. Longer files are split at the pauses.
 export async function asVoice(
@@ -335,7 +343,8 @@ export async function rename(n, f, to) {
         t.replace(new RegExp(x.file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w.-])', 'g'), () => next),
       );
   };
-  for (const k of ['scenes.js', 'thumbnail.js', 'look.json', 'generated.json', 'audio/music.json']) swap(k);
+  for (const k of ['scenes.js', 'thumbnail.js', 'look.json', 'generated.json', 'audio/music.json', ...scripts3d(D)])
+    swap(k);
   if (L.settings(n).music?.file === x.file) L.setSettings(n, { music: { ...L.settings(n).music, file: next } });
   await E.renamed(n, x.file, next);
   return next;

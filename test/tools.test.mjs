@@ -218,6 +218,70 @@ test('a program sees its own key, and none of the studio', async () => {
     [],
   );
 });
+test('one that did not answer at first is on as soon as it does, unless it was switched off', async () => {
+  const f = s.dir + '/late.mjs',
+    good = fs.readFileSync(s.dir + '/my tool.mjs', 'utf8'),
+    of = async () => (await D('tools.list')).tools.find(t => t.id === 'late'),
+    test = () => D('tools.test', { tool: 'late' });
+  fs.writeFileSync(f, 'process.exit(1)');
+  const keys = { MY_KEY: 'secret-prog-1' };
+  await D('tools.add', { name: 'Late', command: `${process.execPath} ${f}`, keys });
+  assert.equal((await of()).on, false);
+  assert.ok((await of()).problem);
+  fs.writeFileSync(f, good);
+  await test();
+  assert.equal((await of()).on, true);
+  assert.equal((await of()).was, undefined);
+  // Two changes that fail, then one that works
+  await D('tools.write', { tool: 'late', keys: { MY_KEY: 'no' } });
+  await D('tools.write', { tool: 'late', keys: { MY_KEY: 'still no' } });
+  assert.equal((await of()).on, false);
+  assert.equal((await of()).was, undefined);
+  await D('tools.write', { tool: 'late', keys });
+  assert.equal((await of()).on, true);
+  await D('tools.set', { tool: 'late', on: false });
+  await test();
+  assert.equal((await of()).on, false);
+  await D('tools.write', { tool: 'late', name: 'Later' });
+  assert.equal((await of()).on, false);
+  await D('tools.remove', { tool: 'late', confirm: true });
+});
+test('the page asks before what was typed is lost', async () => {
+  const { p, errors, close } = await browser(s.url + '/#mcp');
+  try {
+    await p.click('text=Add a tool');
+    await p.waitForSelector('.mcpform');
+    // Nothing typed: no question
+    await p.click('.mcpform >> text=Cancel');
+    await p.waitForSelector('[data-tool=blender]');
+    await p.click('text=Add a tool');
+    await p.fill('.mcpform input >> nth=0', 'Third');
+    await p.click('#nav [data-page=styles]');
+    await p.click('dialog[open] >> text=Stay');
+    assert.equal(await p.inputValue('.mcpform input >> nth=0'), 'Third');
+    // Saving that is not possible stays here
+    await p.click('#nav [data-page=styles]');
+    await p.click('dialog[open] button.primary');
+    await p.waitForFunction(() => document.querySelector('.mcpform [role=alert]').textContent);
+    assert.equal(await p.inputValue('.mcpform input >> nth=0'), 'Third');
+    await p.fill('.mcpform input >> nth=1', prog);
+    await p.fill('.mcpform textarea', 'MY_KEY=secret-prog-1');
+    await p.click('#nav [data-page=styles]');
+    await p.click('dialog[open] button.primary');
+    await p.waitForSelector('.stylecards');
+    assert.equal((await D('tools.list')).tools.find(t => t.id === 'third').on, true);
+    await p.goto(s.url + '/#mcp/third/edit');
+    await p.fill('.mcpform input >> nth=0', 'Fourth');
+    await p.click('#nav [data-page=styles]');
+    await p.click('dialog[open] >> text=Leave without saving');
+    await p.waitForSelector('.stylecards');
+    assert.equal((await D('tools.list')).tools.find(t => t.id === 'third').name, 'Third');
+    await D('tools.remove', { tool: 'third', confirm: true });
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
 test('the page: add, look, switch, edit, remove', async () => {
   const { p, errors, close } = await browser(s.url + '/#mcp');
   try {

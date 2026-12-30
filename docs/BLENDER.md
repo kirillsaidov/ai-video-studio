@@ -33,6 +33,7 @@ Press **New video**, choose the style **3D**, and tell the AI what the video is 
 - The preview plays small **drafts**. The finished pictures are rendered with **Make video**.
 - Rendering takes time: 1 to 4 seconds for each picture without a strong graphics card, so half a minute of movement can take the better part of an hour. Pictures in which nothing moves are not rendered again, and neither is what did not change. A stopped render goes on where it was.
 - **3D rendering** on the Project page: *Fast* is the usual choice. *Realistic* has real reflections and glass, and takes many times longer.
+- **A 3D model** you have or downloaded: upload it on the Media page of the video, then tell the AI where it should stand. It takes `.glb` (best, with its colors), `.obj`, `.stl`, `.ply`, `.fbx` and `.blend`.
 - One 3D scene can also stand in a video of any other style.
 
 The 3D scenes are files in the folder `3d/` of the video: `.py`, written by the AI, or `.blend`, made by you. By command: `node video.mjs blender <video>` makes the drafts, `node video.mjs blender <video> save 3d/cube.py` makes a Blender file of a scene, to work on by hand.

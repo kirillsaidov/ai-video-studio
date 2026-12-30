@@ -22,7 +22,7 @@ The studio starts Blender itself, without a window, and puts the pictures behind
 3. Look: `node video.mjs stills <video> 1:2,1:5` renders only these moments. Then `node video.mjs blender <video> 1` makes the draft of scene 1 that plays in the preview, and says how long the finished pictures take.
 
 Units are meters, z is up, the camera looks along +y. Read `engine/stage.py` in the studio folder for all values:
-- things: `box, ball, cylinder` (`top=0` is a cone), `arrow, text, group`, and `load('assets/x.glb')` for a model the user has
+- things: `box, ball, cylinder` (`top=0` is a cone), `arrow, text, group`, and `load('assets/x.glb')` for a model the user has: they upload it on the Media page, and `do files.list '{"project":"<video>","kind":"model"}'` names it. Its `size` is its largest side in meters
 - looks, as values of each thing: `color, rough, metal, glow, alpha, glass`
 - time: `move, turn, size, pop` (appears), `leave`, `key` for anything else, `fly` for the camera. The last value is the way it moves: `soft` (without it), `out, back, bounce, even`.
 - `bpy` works too, for what is missing here. The result must depend only on the frame: no clocks, no randomness without a fixed seed.

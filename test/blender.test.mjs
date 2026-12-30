@@ -292,6 +292,56 @@ test('a window that is closed, or another program at its port, is explained', op
   assert.match(JSON.parse((await at(9)).out).window.problem, /Open Blender/);
 });
 
+test('a scene becomes a Blender file only where 3D may be used', opt, async () => {
+  await video('kept', SHOW);
+  const save = () => s.cli(['blender', 'kept', 'save', '3d/a.py']),
+    path = f => s.api('settings', { name: 'blender.path', value: f });
+  // A program that was never tested
+  const other = s.dir + '/apps/blender-5.4';
+  pretend(other, '5.4.0');
+  await path(other);
+  const r = await save();
+  assert.equal(r.code, 1);
+  assert.match(r.err, /needs Blender/);
+  assert.deepEqual(fs.readdirSync(s.video('kept') + '/3d'), ['a.py']);
+  await path(B);
+  await D('blender.test');
+});
+test('a 3D model is uploaded, shown, used, renamed, copied, and never on the timeline', async () => {
+  await video('model', SHOW, "def build(s): s.load('assets/robot.glb')");
+  const up = (n, name) =>
+    fetch(`${s.url}/api/projects/${n}/files/upload?name=${encodeURIComponent(name)}`, {
+      method: 'POST',
+      headers: { origin: s.url },
+      body: 'glTF',
+    });
+  const r = await (await up('model', 'robot.glb')).json();
+  assert.equal(r.file, 'assets/robot.glb');
+  assert.equal(r.kind, 'model');
+  assert.ok(!r.job?.id || r.job.cmd !== 'media');
+  assert.equal((await up('model', 'robot.exe')).status, 400);
+  const of = async (n, x = {}) => (await D('files.list', { project: n, kind: 'model', ...x })).files;
+  assert.deepEqual(
+    (await of('model')).map(f => [f.file, f.origin, f.used]),
+    [['assets/robot.glb', 'upload', true]],
+  );
+  await D('files.rename', { project: 'model', file: 'assets/robot.glb', name: 'bot' });
+  assert.match(fs.readFileSync(s.video('model') + '/3d/a.py', 'utf8'), /assets\/bot\.glb/);
+  await s.cli(['new', 'model2']);
+  const c = await D('files.copy', { project: 'model2', from: 'model', file: 'assets/bot.glb' });
+  assert.equal(c.file, 'assets/bot.glb');
+  assert.equal(c.job, undefined);
+  const { p, errors, close } = await browser(s.url + '/#/model/media');
+  try {
+    await p.click('#media [data-kind=model]');
+    await p.waitForSelector('#media figure >> text=bot.glb');
+    await p.click('#media figure .shot');
+    await p.waitForSelector('#mshow >> text=3D model');
+    assert.deepEqual(errors, []);
+  } finally {
+    await close();
+  }
+});
 test('the example of the style names only what there is', () => {
   const py = fs.readFileSync(ROOT + '/engine/stage.py', 'utf8'),
     has = new Set([...py.matchAll(/^ {4}def (\w+)\(self/gm)].map(m => m[1]));

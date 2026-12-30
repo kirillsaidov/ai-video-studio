@@ -2,7 +2,7 @@
 
 How to use the studio, page by page. What it is: [README.md](../README.md). How to install it: [DEPLOYMENT.md](../DEPLOYMENT.md).
 
-[Projects](#projects) · [Videos with a script](#videos-with-a-script) · [Videos from footage](#videos-from-footage) · [Video styles](#video-styles) · [Export](#export) · [Settings](#settings) · [Work](#work) · [Jobs and series](#jobs-and-series) · [Skills](#skills) · [Other AI apps (MCP)](#other-ai-apps-mcp) · [Several users](#several-users) · [Files](#files)
+[Projects](#projects) · [Videos with a script](#videos-with-a-script) · [Videos from footage](#videos-from-footage) · [Video styles](#video-styles) · [Export](#export) · [Settings](#settings) · [Work](#work) · [Jobs and series](#jobs-and-series) · [Skills](#skills) · [Tools for the AI (MCP)](#tools-for-the-ai-mcp) · [Other AI apps (MCP)](#other-ai-apps-mcp) · [Several users](#several-users) · [Files](#files)
 
 ## Projects
 
@@ -274,7 +274,7 @@ examples/        a video that shows every ready-made scene part
 test/            npm test, with stand-ins for the paid services; needs about 4 GB of free memory
                  npm run format and npm run types check the code while developing; nothing has to be built
 skills/          how the assistant plans, builds, edits, checks and publishes; yours are in data/skills/
-data/            settings, keys, spending, jobs, downloads (DATA_DIR)
+data/            settings, keys, spending, jobs, downloads, tools.json, your styles/ and skills/ (DATA_DIR)
 videos/<name>/
   SCRIPT.md, scenes.js      narration and pictures, in videos with a script
   edit.json, media.json     timeline and footage, in videos from footage
@@ -287,7 +287,7 @@ videos/<name>/
   wording.json              sentences before they were changed, so pictures tied to them keep their moment
   look.json                 look and characters, for generated styles
   generated.json            which pictures and clips were generated
-  assets/ footage/ audio/   pictures, uploaded footage, recordings and music
+  assets/ footage/ audio/   pictures and 3D models, uploaded footage, recordings and music
   3d/                       3D scenes for Blender: .py or .blend
   code/                     code shown on screen; check.json and project/ let `check` compile it
   output/                   final.mp4, final-tall.mp4, thumbnail.png, captions.srt, chapters.txt
